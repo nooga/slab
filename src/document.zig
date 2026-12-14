@@ -390,7 +390,7 @@ pub fn appendClip(alloc: std.mem.Allocator, out: *std.ArrayList(u8), t: *const t
     try appendFmt(alloc, out, ",\"start\":{d},\"len\":{d},", .{ clip.start_beat, clip.length_beats });
     if (o.identity) try appendIdentity(alloc, out, clip);
     try out.appendSlice(alloc, "\"notes\":[");
-    for (clip.notes.items, 0..) |note, ni| {
+    for (clip.notes(), 0..) |note, ni| {
         if (ni > 0) try out.append(alloc, ',');
         try appendFmt(alloc, out, "{{\"pitch\":{d},\"start\":{d},\"len\":{d},\"vel\":{d}", .{
             note.pitch, note.start_beat, note.length_beats, note.velocity,
@@ -1648,9 +1648,9 @@ test "project snapshot round-trips tracks clips notes and loop" {
     try std.testing.expectEqualStrings("Clip A", loaded_buf[0].clips.items[0].name());
     try std.testing.expectApproxEqAbs(@as(f64, 2.0), loaded_buf[0].clips.items[0].start_beat, 0.0001);
     try std.testing.expect(loaded_buf[0].clips.items[0].muted);
-    try std.testing.expectEqual(@as(usize, 1), loaded_buf[0].clips.items[0].notes.items.len);
-    try std.testing.expectEqual(@as(u8, 64), loaded_buf[0].clips.items[0].notes.items[0].pitch);
-    try std.testing.expectEqual(@as(u8, 91), loaded_buf[0].clips.items[0].notes.items[0].velocity);
+    try std.testing.expectEqual(@as(usize, 1), loaded_buf[0].clips.items[0].notes().len);
+    try std.testing.expectEqual(@as(u8, 64), loaded_buf[0].clips.items[0].notes()[0].pitch);
+    try std.testing.expectEqual(@as(u8, 91), loaded_buf[0].clips.items[0].notes()[0].velocity);
     try std.testing.expectEqual(true, loaded_transport.loopEnabled());
     try std.testing.expectApproxEqAbs(@as(f64, 1.0), loaded_transport.loopStartBeats(), 0.0001);
     try std.testing.expectApproxEqAbs(@as(f64, 9.0), loaded_transport.loopEndBeats(), 0.0001);
@@ -1756,8 +1756,8 @@ test "a clip saved as a .slabclip comes back on another track where it's put; a 
     try std.testing.expectEqualStrings("riff", got.name());
     try std.testing.expectEqual(@as(f64, 16), got.start_beat);
     try std.testing.expectEqual(@as(f64, 4), got.length_beats);
-    try std.testing.expectEqual(@as(u8, 90), got.notes.items[0].velocity);
-    try std.testing.expectEqual(@as(usize, 1), got.notes.items[0].bendPoints().len);
+    try std.testing.expectEqual(@as(u8, 90), got.notes()[0].velocity);
+    try std.testing.expectEqual(@as(usize, 1), got.notes()[0].bendPoints().len);
 
     // An audio clip whose file lives in the project's package.
     var pkb: [storage.MAX_PATH]u8 = undefined;
@@ -2243,7 +2243,7 @@ test "automation lanes round-trip in real units, effects by chain position" {
     const lclip = l0.clips.items[0].findLane(automation.Target.control(.inst, 0, "cutoff")).?;
     try std.testing.expectEqual(@as(f64, 2), lclip.points.items[0].beat);
     try std.testing.expectApproxEqAbs(@as(f32, 0.3), lclip.points.items[0].value, 1e-5);
-    const ln = l0.clips.items[0].notes.items[0];
+    const ln = l0.clips.items[0].notes()[0];
     try std.testing.expectEqual(@as(u8, 2), ln.bend_n);
     try std.testing.expectEqual(@as(f32, -7), ln.bend[1].value);
     try std.testing.expectEqual(automation.Shape.curve, ln.bend[1].shape);

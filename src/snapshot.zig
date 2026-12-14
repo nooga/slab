@@ -47,6 +47,8 @@ pub const NoteSnap = struct {
 };
 
 pub const ClipHeader = struct {
+    /// Producer-side change detection only. Never serialized.
+    revision: u64 = 0,
     start_beat: f64,
     length_beats: f64,
     notes_start: u32,

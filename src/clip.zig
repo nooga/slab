@@ -242,7 +242,9 @@ pub const Clip = struct {
     /// only for `.audio`.
     kind: ClipKind = .note,
     audio: AudioRef = .{},
-    notes: std.ArrayList(Note) = .empty,
+    // Use notes() for reads and editNotes() for in-place mutations.
+    note_storage: std.ArrayList(Note) = .empty,
+    note_revision: u64 = 0,
     /// Clip automation lanes (docs/22): beats from the clip's start; they
     /// move and copy with the clip and override the track's lane for the
     /// same target while the clip plays.
@@ -283,7 +285,7 @@ pub const Clip = struct {
     }
 
     pub fn deinit(self: *Clip, alloc: std.mem.Allocator) void {
-        self.notes.deinit(alloc);
+        self.note_storage.deinit(alloc);
         self.warp_markers.deinit(alloc);
         for (self.lanes.items) |*l| l.deinit(alloc);
         self.lanes.deinit(alloc);
@@ -297,7 +299,8 @@ pub const Clip = struct {
         c.kind = self.kind;
         c.audio = self.audio;
         errdefer c.deinit(alloc);
-        try c.notes.appendSlice(alloc, self.notes.items);
+        try c.note_storage.appendSlice(alloc, self.note_storage.items);
+        c.note_revision = self.note_revision;
         try c.warp_markers.appendSlice(alloc, self.warp_markers.items);
         for (self.lanes.items) |*l| {
             var lc = try l.clone(alloc);
@@ -369,23 +372,48 @@ pub const Clip = struct {
         return self.start_beat + self.length_beats;
     }
 
+    // A copy may diverge from its original and undo may restore a uid.
+    // Allocate revisions independently of the persisted clip identity.
+    var next_revision: std.atomic.Value(u64) = .init(1);
+
+    fn notesChanged(self: *Clip) void {
+        self.note_revision = next_revision.fetchAdd(1, .monotonic);
+    }
+
+    pub fn notes(self: *const Clip) []const Note {
+        return self.note_storage.items;
+    }
+
+    /// Borrow for one edit. Do not retain across snapshot publication.
+    pub fn editNotes(self: *Clip) []Note {
+        self.notesChanged();
+        return self.note_storage.items;
+    }
+
+    pub fn truncateNotes(self: *Clip, len: usize) void {
+        self.note_storage.shrinkRetainingCapacity(len);
+        self.notesChanged();
+    }
+
     pub fn addNote(self: *Clip, alloc: std.mem.Allocator, note: Note) !void {
-        try self.notes.append(alloc, note);
+        try self.note_storage.append(alloc, note);
+        self.notesChanged();
     }
 
     /// Delete the first note matching the predicate (returns true if
     /// one was removed).
     pub fn removeNoteAt(self: *Clip, idx: usize) void {
-        _ = self.notes.orderedRemove(idx);
+        _ = self.note_storage.orderedRemove(idx);
+        self.notesChanged();
     }
 
     pub fn deselectAll(self: *Clip) void {
-        for (self.notes.items) |*n| n.selected = false;
+        for (self.note_storage.items) |*n| n.selected = false;
     }
 
     pub fn selectedCount(self: *const Clip) usize {
         var n: usize = 0;
-        for (self.notes.items) |note| {
+        for (self.note_storage.items) |note| {
             if (note.selected) n += 1;
         }
         return n;
@@ -393,9 +421,9 @@ pub const Clip = struct {
 
     pub fn removeSelected(self: *Clip) void {
         var i: usize = 0;
-        while (i < self.notes.items.len) {
-            if (self.notes.items[i].selected) {
-                _ = self.notes.orderedRemove(i);
+        while (i < self.note_storage.items.len) {
+            if (self.note_storage.items[i].selected) {
+                self.removeNoteAt(i);
             } else {
                 i += 1;
             }

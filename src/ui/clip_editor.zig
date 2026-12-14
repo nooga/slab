@@ -110,7 +110,7 @@ fn setNoteMap(map: []const machine_mod.NoteLabel, clip: ?*const Clip) void {
     }
     // A drag keeps the lanes it began with, so they don't shift under it.
     if (fold == .clip and pane.hasActiveDrag() and collapsed_count > 0) return;
-    const notes: []const Note = if (clip) |cl| cl.notes.items else &.{};
+    const notes: []const Note = if (clip) |cl| cl.notes() else &.{};
     collapsed_count = lanesFor(fold, map, notes, &collapsed_pitches);
 }
 
@@ -326,10 +326,10 @@ fn drawGhosts(ui: *Ui, grid: c.rl.Rectangle, tracks: []track_mod.Track, clip: Cl
     if (shown_n < 2) return;
     for (shown[0..shown_n]) |ref| {
         const o = clipAt(tracks, ref);
-        if (o == &clip or (o.start_beat == clip.start_beat and o.notes.items.ptr == clip.notes.items.ptr)) continue;
+        if (o == &clip or (o.start_beat == clip.start_beat and o.notes().ptr == clip.notes().ptr)) continue;
         const off = o.start_beat - clip.start_beat;
         const col = colorOf(&tracks[ref.track]).mix(ui_style.pane, 0.55);
-        for (o.notes.items) |n| {
+        for (o.notes()) |n| {
             var g = n;
             g.start_beat += off;
             const fr = noteRect(grid, g);
@@ -347,9 +347,9 @@ fn ghostAt(grid: c.rl.Rectangle, tracks: []track_mod.Track, clip: *const Clip, x
     if (shown_n < 2) return null;
     for (shown[0..shown_n]) |ref| {
         const o = clipAt(tracks, ref);
-        if (o.notes.items.ptr == clip.notes.items.ptr and o.start_beat == clip.start_beat) continue;
+        if (o.notes().ptr == clip.notes().ptr and o.start_beat == clip.start_beat) continue;
         const off = o.start_beat - clip.start_beat;
-        for (o.notes.items) |n| {
+        for (o.notes()) |n| {
             var g = n;
             g.start_beat += off;
             if (pane.contains(noteRect(grid, g), x, y)) return ref;
@@ -367,7 +367,7 @@ fn drawClipBrackets(ui: *Ui, ruler: c.rl.Rectangle, grid: c.rl.Rectangle, tracks
         const x0 = std.math.clamp(view.beatToX(grid.x, a), grid.x, grid.x + grid.width);
         const x1 = std.math.clamp(view.beatToX(grid.x, a + o.length_beats), grid.x, grid.x + grid.width);
         if (x1 <= x0) continue;
-        const own = o.notes.items.ptr == clip.notes.items.ptr and o.start_beat == clip.start_beat;
+        const own = o.notes().ptr == clip.notes().ptr and o.start_beat == clip.start_beat;
         const col = colorOf(&tracks[ref.track]);
         ui.rect(frect(x0, ruler.y, x1 - x0, 2), if (own) col else col.alpha(110));
     }
@@ -393,7 +393,7 @@ fn hearSet(clip: *const Clip) u128 {
         var n: usize = 0;
         var pi: u8 = 0;
         while (pi < 128 and n < 8) : (pi += 1) {
-            for (clip.notes.items) |note| if (note.selected and note.pitch == pi) {
+            for (clip.notes()) |note| if (note.selected and note.pitch == pi) {
                 set |= @as(u128, 1) << @intCast(pi);
                 n += 1;
                 break;
@@ -420,7 +420,7 @@ fn handleKeyboard(kbd: c.rl.Rectangle, grid: c.rl.Rectangle, clip: *Clip, m: pan
     const p = pitchAtY(grid, m.y) orelse return;
     if (gesture.mods().shift) {
         clip.deselectAll();
-        for (clip.notes.items) |*n| {
+        for (clip.editNotes()) |*n| {
             if (n.pitch == p) n.selected = true;
         }
     }
@@ -454,7 +454,7 @@ fn selectedSpan(clip: Clip) ?[2]f64 {
     if (note_range) |nr| return nr;
     var lo: f64 = std.math.inf(f64);
     var hi: f64 = -std.math.inf(f64);
-    for (clip.notes.items) |n| {
+    for (clip.notes()) |n| {
         if (!n.selected) continue;
         lo = @min(lo, n.start_beat);
         hi = @max(hi, n.start_beat + n.length_beats);
@@ -557,14 +557,14 @@ pub fn deinit(alloc: std.mem.Allocator) void {
 pub fn cancelInteractions(tracks: []track_mod.Track, selected: ?ClipRef) bool {
     const had_active = draw_active or box.active or move_active or resize_active or velocity_active or minimap.grab != .none or vbar.dragging;
     if (resolveClip(tracks, selected)) |res| {
-        const notes = res.clip.notes.items;
+        const notes = res.clip.editNotes();
         if (move_active) for (move_snaps.items) |sn| if (sn.idx < notes.len) {
             notes[sn.idx].start_beat = sn.start_beat;
             notes[sn.idx].pitch = sn.pitch;
         };
         // An ⌥-drag's copies go again.
-        if (move_active and move_dup and move_moved and res.clip.notes.items.len > move_notes_before)
-            res.clip.notes.shrinkRetainingCapacity(move_notes_before);
+        if (move_active and move_dup and move_moved and res.clip.notes().len > move_notes_before)
+            res.clip.truncateNotes(move_notes_before);
         if (resize_active) for (resize_snaps.items) |sn| if (sn.idx < notes.len) {
             notes[sn.idx].start_beat = sn.start;
             notes[sn.idx].length_beats = sn.length;
@@ -618,7 +618,7 @@ pub fn clearSelection(tracks: []track_mod.Track, selected: ?ClipRef) bool {
 pub fn selectAllNotes(tracks: []track_mod.Track, selected: ?ClipRef) bool {
     const resolved = resolveClip(tracks, selected) orelse return false;
     var changed = false;
-    for (resolved.clip.notes.items) |*note| {
+    for (resolved.clip.editNotes()) |*note| {
         if (!note.selected) changed = true;
         note.selected = true;
     }
@@ -629,12 +629,12 @@ pub fn copySelectedNotes(tracks: []track_mod.Track, selected: ?ClipRef, alloc: s
     const resolved = resolveClip(tracks, selected) orelse return false;
     out.clearRetainingCapacity();
     var min_start: f64 = std.math.inf(f64);
-    for (resolved.clip.notes.items) |note| {
+    for (resolved.clip.notes()) |note| {
         if (!note.selected) continue;
         min_start = @min(min_start, note.start_beat);
     }
     if (min_start == std.math.inf(f64)) return false;
-    for (resolved.clip.notes.items) |note| {
+    for (resolved.clip.notes()) |note| {
         if (!note.selected) continue;
         var copied = note;
         copied.start_beat -= min_start;
@@ -674,7 +674,7 @@ pub fn pasteNotes(tracks: []track_mod.Track, selected: ?ClipRef, alloc: std.mem.
 pub fn nudgeSelectedNotes(tracks: []track_mod.Track, selected: ?ClipRef, beat_delta: f64, pitch_delta: i32) bool {
     const resolved = resolveClip(tracks, selected) orelse return false;
     var changed = false;
-    for (resolved.clip.notes.items) |*note| {
+    for (resolved.clip.editNotes()) |*note| {
         if (!note.selected) continue;
         // By the step, like a drag's delta: off-grid stays off-grid, and
         // ⌥'s fine step isn't rounded away (docs/31 §Keys).
@@ -694,7 +694,7 @@ pub fn duplicateSelectedNotes(tracks: []track_mod.Track, selected: ?ClipRef, all
 
     var first_start: f64 = std.math.inf(f64);
     var last_end: f64 = 0;
-    for (resolved.clip.notes.items) |note| {
+    for (resolved.clip.notes()) |note| {
         if (!note.selected) continue;
         first_start = @min(first_start, note.start_beat);
         last_end = @max(last_end, note.start_beat + note.length_beats);
@@ -705,13 +705,13 @@ pub fn duplicateSelectedNotes(tracks: []track_mod.Track, selected: ?ClipRef, all
     // onto the copy (docs/31 §Time selection).
     const offset = if (note_range) |nr| nr[1] - nr[0] else if (snapped_offset >= minNoteBeats(edit_snap)) snapped_offset else raw_offset;
     if (note_range) |nr| note_range = .{ nr[1], nr[1] + offset };
-    const original_len = resolved.clip.notes.items.len;
+    const original_len = resolved.clip.notes().len;
 
     var i: usize = 0;
     while (i < original_len) : (i += 1) {
-        if (!resolved.clip.notes.items[i].selected) continue;
-        var note = resolved.clip.notes.items[i];
-        resolved.clip.notes.items[i].selected = false;
+        if (!resolved.clip.notes()[i].selected) continue;
+        var note = resolved.clip.notes()[i];
+        resolved.clip.editNotes()[i].selected = false;
         note.start_beat += offset;
         note.selected = true;
         resolved.clip.addNote(alloc, note) catch |err| {
@@ -733,7 +733,7 @@ pub fn extractGroove(tracks: []track_mod.Track, selected: ?ClipRef, edit_snap: s
     var vels: [512]u8 = undefined;
     var n: usize = 0;
     const only_sel = res.clip.selectedCount() > 0;
-    for (res.clip.notes.items) |note| {
+    for (res.clip.notes()) |note| {
         if (only_sel and !note.selected) continue;
         if (n == starts.len) break;
         starts[n] = res.clip.start_beat + note.start_beat;
@@ -757,7 +757,7 @@ pub fn commitGroove(tracks: []track_mod.Track, selected: ?ClipRef) bool {
     const t = res.track;
     for (t.clips.items) |*cl| {
         if (cl.isAudio()) continue;
-        for (cl.notes.items) |*note| {
+        for (cl.editNotes()) |*note| {
             const on = cl.start_beat + note.start_beat;
             const p = groove_mod.play(cx, t.groove, on, on + note.length_beats, note.pitch, note.velocity);
             note.start_beat = @max(0, p.on - cl.start_beat);
@@ -772,7 +772,7 @@ pub fn commitGroove(tracks: []track_mod.Track, selected: ?ClipRef) bool {
 pub fn quantizeSelectedNotes(tracks: []track_mod.Track, selected: ?ClipRef, edit_snap: snap_mod.Setting) bool {
     const resolved = resolveClip(tracks, selected) orelse return false;
     var changed = false;
-    for (resolved.clip.notes.items) |*note| {
+    for (resolved.clip.editNotes()) |*note| {
         if (!note.selected) continue;
         // The straight grid: the groove moves it as it plays.
         const next_start = snap_mod.snapPositive(edit_snap, note.start_beat, false);
@@ -799,7 +799,7 @@ pub fn humanizeSelectedNotes(tracks: []track_mod.Track, selected: ?ClipRef, edit
     const step = snap_mod.activeStep(edit_snap, false) orelse 0.25;
     const time_amt = step * 0.25; // up to ±25% of a grid step
     var changed = false;
-    for (resolved.clip.notes.items) |*note| {
+    for (resolved.clip.editNotes()) |*note| {
         if (!note.selected) continue;
         const dt = (rnd.float(f64) * 2.0 - 1.0) * time_amt;
         const start = @max(0.0, note.start_beat + dt);
@@ -818,7 +818,7 @@ pub fn snapSelectedToScale(tracks: []track_mod.Track, selected: ?ClipRef) bool {
     if (!scaleActive()) return false;
     const resolved = resolveClip(tracks, selected) orelse return false;
     var changed = false;
-    for (resolved.clip.notes.items) |*note| {
+    for (resolved.clip.editNotes()) |*note| {
         if (!note.selected) continue;
         const np = snapPitchToScale(note.pitch);
         if (np != note.pitch) changed = true;
@@ -1268,7 +1268,7 @@ fn drawPianoRoll(
     exprMenuTick(clip);
     if (!in_expr) _ = menu.openContext(ui, PR_CONTEXT_KEY, bridge.fromRl(grid_rect));
     const has_selection = clip.selectedCount() > 0;
-    const has_notes = clip.notes.items.len > 0;
+    const has_notes = clip.notes().len > 0;
     // The shared order (docs/31 §Menus): edit, the notes' own, selection,
     // name.
     const pr_context_items = [_]menu.Item{
@@ -1319,10 +1319,10 @@ fn initScrollIfNeeded(grid: c.rl.Rectangle, clip: Clip) void {
 
     var lo_pitch: u8 = 60;
     var hi_pitch: u8 = 60;
-    if (clip.notes.items.len > 0) {
-        lo_pitch = clip.notes.items[0].pitch;
-        hi_pitch = clip.notes.items[0].pitch;
-        for (clip.notes.items) |note| {
+    if (clip.notes().len > 0) {
+        lo_pitch = clip.notes()[0].pitch;
+        hi_pitch = clip.notes()[0].pitch;
+        for (clip.notes()) |note| {
             if (note.pitch < lo_pitch) lo_pitch = note.pitch;
             if (note.pitch > hi_pitch) hi_pitch = note.pitch;
         }
@@ -1665,7 +1665,7 @@ fn drawClipEndOverlay(ui: *Ui, r: c.rl.Rectangle, clip: Clip) void {
 /// amber outline when selected.
 fn drawExistingNotes(ui: *Ui, grid: c.rl.Rectangle, clip: Clip, col: ui_style.Color, play: ?f64, lit: u128) void {
     const rim = col.mix(ui_style.chassis, 0.55);
-    for (clip.notes.items) |note| {
+    for (clip.notes()) |note| {
         // Sounding under the playhead: lit (docs/31 §Note editing).
         const now = if (play) |pb| pb >= note.start_beat and pb < note.start_beat + note.length_beats and lit & (@as(u128, 1) << @intCast(note.pitch)) != 0 else false;
         const fr = noteRect(grid, note);
@@ -1713,7 +1713,7 @@ fn drawVelocityLane(ui: *Ui, label_r: c.rl.Rectangle, r: c.rl.Rectangle, grid: c
     ui.rect(frect(r.x, base_y, r.width, 1), ui_style.grid_bar);
     const n = layoutStems(r, grid, clip);
     for (stems[0..n]) |st| {
-        const note = clip.notes.items[st.idx];
+        const note = clip.notes()[st.idx];
         const stem = frect(st.x, base_y - stemHeight(note, max_h), STEM_W, stemHeight(note, max_h));
         ui.rect(stem, if (note.selected) col else col.mix(ui_style.pane, 0.5));
         ui.rect(Rect.xywh(stem.x, stem.y, STEM_W, 2), if (note.selected) ui_style.accent else col);
@@ -1738,14 +1738,14 @@ fn stemHeight(note: Note, max_h: f32) f32 {
 /// there is none, the lowest velocity draws last so every cap shows.
 fn layoutStems(r: c.rl.Rectangle, grid: c.rl.Rectangle, clip: Clip) usize {
     var n: usize = 0;
-    for (clip.notes.items, 0..) |note, i| {
+    for (clip.notes(), 0..) |note, i| {
         const nr = noteRect(grid, note);
         if (nr.x + nr.width < r.x or nr.x > r.x + r.width) continue;
         if (n >= MAX_STEMS) break;
         stems[n] = .{ .idx = @intCast(i), .x = nr.x };
         n += 1;
     }
-    const notes = clip.notes.items;
+    const notes = clip.notes();
     std.sort.pdq(Stem, stems[0..n], notes, struct {
         fn before(ns: []const Note, a: Stem, b: Stem) bool {
             const na = ns[a.idx];
@@ -1914,13 +1914,13 @@ fn drawNoteDimStrip(
         if (menu.pick(DIM_MENU_KEY, &items)) |id| env_dim = @enumFromInt(id);
     }
     var first: ?usize = null;
-    for (clip.notes.items, 0..) |n, i| if (n.selected) {
+    for (clip.notes(), 0..) |n, i| if (n.selected) {
         first = i;
         break;
     };
     const ni = first orelse return;
-    const note = &clip.notes.items[ni];
-    const cv = note.dim(env_dim);
+    const note = &clip.notes()[ni];
+    const cv = note.dimConst(env_dim);
     const rg = clip_mod.dimRange(env_dim);
     dim_lane.points.clearRetainingCapacity();
     dim_lane.points.appendSlice(alloc, cv.points()) catch return;
@@ -1949,12 +1949,13 @@ fn drawNoteDimStrip(
         // Keep point selection across frames.
         const n = @min(dim_lane.points.items.len, clip_mod.MAX_BEND);
         for (dim_lane.points.items[0..n], 0..) |pt, i| if (i < cv.n) {
-            cv.pts[i].selected = pt.selected;
+            if (cv.pts[i].selected != pt.selected)
+                clip.editNotes()[ni].dim(env_dim).pts[i].selected = pt.selected;
         };
         return;
     }
     const n: u8 = @intCast(@min(dim_lane.points.items.len, clip_mod.MAX_BEND));
-    for (clip.notes.items) |*other| {
+    for (clip.editNotes()) |*other| {
         if (!other.selected) continue;
         const oc = other.dim(env_dim);
         @memcpy(oc.pts[0..n], dim_lane.points.items[0..n]);
@@ -1973,7 +1974,7 @@ pub fn deleteSelectedPoints(tracks: []track_mod.Track, selected: ?ClipRef) bool 
         any = true;
     };
     // Selected pitch and pressure/slide/gain points on notes.
-    if (expr_mode) for (res.clip.notes.items) |*n| {
+    if (expr_mode) for (res.clip.editNotes()) |*n| {
         var i: usize = n.bend_n;
         while (i > 0) {
             i -= 1;
@@ -2023,11 +2024,11 @@ fn handleVelocityLane(r: c.rl.Rectangle, grid: c.rl.Rectangle, clip: *Clip, m: p
     if (!pane.tryStartDrag(VELOCITY_KEY)) return true;
     velocity_active = true;
     velocity_drag_idx = idx;
-    if (clip.notes.items[idx].selected) {
+    if (clip.notes()[idx].selected) {
         velocity_drag_mode = .selected;
     } else {
         clip.deselectAll();
-        clip.notes.items[idx].selected = true;
+        clip.editNotes()[idx].selected = true;
         velocity_drag_mode = .one;
     }
     applyVelocityAt(r, clip, m.y);
@@ -2041,10 +2042,10 @@ fn applyVelocityAt(r: c.rl.Rectangle, clip: *Clip, y: f32) void {
     const velocity: u8 = @intFromFloat(std.math.clamp(@round(norm * 127.0), 1, 127));
     switch (velocity_drag_mode) {
         .none => {},
-        .one => if (velocity_drag_idx < clip.notes.items.len) {
-            clip.notes.items[velocity_drag_idx].velocity = velocity;
+        .one => if (velocity_drag_idx < clip.notes().len) {
+            clip.editNotes()[velocity_drag_idx].velocity = velocity;
         },
-        .selected => for (clip.notes.items) |*note| {
+        .selected => for (clip.editNotes()) |*note| {
             if (note.selected) note.velocity = velocity;
         },
     }
@@ -2059,7 +2060,7 @@ fn findVelocityBarAt(r: c.rl.Rectangle, grid: c.rl.Rectangle, clip: Clip, x: f32
     var best: ?usize = null;
     var best_d: f32 = std.math.inf(f32);
     for (stems[0..n]) |st| {
-        const note = clip.notes.items[st.idx];
+        const note = clip.notes()[st.idx];
         if (x < st.x - 2 or x > st.x + @as(f32, STEM_W) + 2) continue;
         const cap = base_y - stemHeight(note, max_h);
         // A selected stem wins a near tie: it is the one being worked.
@@ -2114,9 +2115,9 @@ fn handleInput(
             .pitch = pitchAtY(grid, m.y),
         };
         if (findNoteAt(grid, clip.*, m.x, m.y)) |h| {
-            if (!clip.notes.items[h.idx].selected) {
+            if (!clip.notes()[h.idx].selected) {
                 clip.deselectAll();
-                clip.notes.items[h.idx].selected = true;
+                clip.editNotes()[h.idx].selected = true;
             }
         }
         _ = menu.openContext(ui, PR_CONTEXT_KEY, bridge.fromRl(grid));
@@ -2155,7 +2156,7 @@ fn handleInput(
     // from that end; the same in both modes.
     if (hit) |h| {
         if (!toggle) note_range = null;
-        const n = &clip.notes.items[h.idx];
+        const n = &clip.editNotes()[h.idx];
         if (h.part != .body) {
             if (!n.selected) {
                 if (!toggle) clip.deselectAll();
@@ -2202,10 +2203,10 @@ const Hit = struct { idx: u32, part: gesture.Part };
 /// pointer wins over a neighbour's edge zone).
 fn findNoteAt(grid: c.rl.Rectangle, clip: Clip, x: f32, y: f32) ?Hit {
     for ([_]bool{ true, false }) |inside| {
-        var i: usize = clip.notes.items.len;
+        var i: usize = clip.notes().len;
         while (i > 0) {
             i -= 1;
-            const nr = noteRect(grid, clip.notes.items[i]);
+            const nr = noteRect(grid, clip.notes()[i]);
             if (inside and !pane.contains(nr, x, y)) continue;
             const part = gesture.rectPart(nr, x, y) orelse continue;
             return .{ .idx = @intCast(i), .part = part };
@@ -2253,7 +2254,7 @@ fn updateDraw(grid: c.rl.Rectangle, clip: *Clip, alloc: std.mem.Allocator, edit_
             .length_beats = len,
             .selected = true,
         }) catch |err| std.log.err("add note failed: {s}", .{@errorName(err)});
-        just_drawn = clip.notes.items.len - 1;
+        just_drawn = clip.notes().len - 1;
         draw_active = false;
         pane.cancelDrag();
         return;
@@ -2281,7 +2282,7 @@ fn updateBox(grid: c.rl.Rectangle, clip: *Clip, edit_snap: snap_mod.Setting, m: 
         note_range = if (@abs(b - a) > 1e-9) .{ @min(a, b), @max(a, b) } else null;
     }
     switch (box.finish(m)) {
-        .rect => |box_r| for (clip.notes.items) |*n| {
+        .rect => |box_r| for (clip.editNotes()) |*n| {
             if (gesture.overlaps(noteRect(grid, n.*), box_r)) n.selected = true;
         },
         .click => note_range = null,
@@ -2308,7 +2309,7 @@ fn beginMove(alloc: std.mem.Allocator, clip: Clip, m: pane.Mouse) !void {
     if (!pane.tryStartDrag(MOVE_KEY)) return;
     move_alloc = alloc;
     move_snaps.clearRetainingCapacity();
-    for (clip.notes.items, 0..) |n, i| {
+    for (clip.notes(), 0..) |n, i| {
         if (n.selected) {
             try move_snaps.append(alloc, .{
                 .idx = @intCast(i),
@@ -2339,21 +2340,22 @@ fn updateMove(grid: c.rl.Rectangle, clip: *Clip, edit_snap: snap_mod.Setting, m:
     if (!move_moved) {
         if (@abs(m.x - move_start_mouse_x) < gesture.DRAG_THRESHOLD and @abs(m.y - move_start_mouse_y) < gesture.DRAG_THRESHOLD) return;
         move_moved = true;
-        move_notes_before = clip.notes.items.len;
+        move_notes_before = clip.notes().len;
         // ⌥-drag: copies stay where the notes were (appended, so the
         // drag's indexes hold) and the originals move.
-        if (move_dup) for (move_snaps.items) |sn| if (sn.idx < clip.notes.items.len) {
-            var cp = clip.notes.items[sn.idx];
+        if (move_dup) for (move_snaps.items) |sn| if (sn.idx < clip.notes().len) {
+            var cp = clip.notes()[sn.idx];
             cp.selected = false;
-            clip.notes.append(move_alloc, cp) catch {};
+            clip.addNote(move_alloc, cp) catch {};
         };
     }
     // ⌥ that started a duplicate keeps the grid; held later, it frees it.
     const d_beats = snap_mod.snapNearest(edit_snap, @as(f64, (m.x - move_start_mouse_x) / view.px_per_beat), altBypassSnap() and !move_dup);
     const d_rows = std.math.clamp(@as(i32, @intFromFloat(@round((m.y - move_start_mouse_y) / view.row_h))), -127, 127);
+    const notes = clip.editNotes();
     for (move_snaps.items) |s| {
-        if (s.idx >= clip.notes.items.len) continue;
-        const n = &clip.notes.items[s.idx];
+        if (s.idx >= notes.len) continue;
+        const n = &notes[s.idx];
         const new_start = s.start_beat + d_beats;
         n.start_beat = if (new_start < 0) 0 else new_start;
         if (collapsed()) {
@@ -2371,7 +2373,7 @@ fn updateMove(grid: c.rl.Rectangle, clip: *Clip, edit_snap: snap_mod.Setting, m:
 fn beginResize(alloc: std.mem.Allocator, clip: Clip, m: pane.Mouse, left: bool) !void {
     if (!pane.tryStartDrag(RESIZE_KEY)) return;
     resize_snaps.clearRetainingCapacity();
-    for (clip.notes.items, 0..) |n, i| {
+    for (clip.notes(), 0..) |n, i| {
         if (n.selected) {
             try resize_snaps.append(alloc, .{
                 .idx = @intCast(i),
@@ -2399,9 +2401,10 @@ fn updateResize(grid: c.rl.Rectangle, clip: *Clip, edit_snap: snap_mod.Setting, 
     pane.requestCursor(c.rl.MOUSE_CURSOR_RESIZE_EW, 3);
     const d_beats = snap_mod.snapNearest(edit_snap, @as(f64, (m.x - resize_start_mouse_x) / view.px_per_beat), altBypassSnap());
     const min_len = resizeMinNoteBeats(edit_snap, altBypassSnap());
+    const notes = clip.editNotes();
     for (resize_snaps.items) |s| {
-        if (s.idx >= clip.notes.items.len) continue;
-        const n = &clip.notes.items[s.idx];
+        if (s.idx >= notes.len) continue;
+        const n = &notes[s.idx];
         if (resize_left) {
             // The end stays; the start moves, not past 0 or the end.
             const end = s.start + s.length;
@@ -2447,7 +2450,7 @@ fn drawOverview(
     const px_per_row_ov = inner.height / (rows + 1);
 
     // Notes as short horizontal dashes.
-    for (clip.notes.items) |note| {
+    for (clip.notes()) |note| {
         const n_x = inner.x + (@as(f32, @floatCast(note.start_beat)) - ov_lo) * px_per_beat_ov;
         const n_w = @max(@as(f32, @floatCast(note.length_beats)) * px_per_beat_ov, 1.0);
         const pitch_idx: f32 = @floatFromInt(rowOf(note.pitch) orelse continue);
@@ -2510,7 +2513,7 @@ fn drawBends(ui: *Ui, grid: c.rl.Rectangle, clip: Clip, track_col: ui_style.Colo
     const in_expr = expr_mode;
     // A machine without a note-expr word plays bends flat: mute them.
     const col = if (takes) track_col else ui_style.text_mute;
-    for (clip.notes.items) |note| {
+    for (clip.notes()) |note| {
         if (note.bend_n == 0 and !(in_expr and note.selected)) continue;
         const x0 = bendX(grid, note, 0);
         const x1 = bendX(grid, note, note.length_beats);
@@ -2547,7 +2550,7 @@ fn drawBends(ui: *Ui, grid: c.rl.Rectangle, clip: Clip, track_col: ui_style.Colo
     if (in_expr and expr_drag == .converge and pane.isDraggingKey(EXPR_KEY)) {
         const target = pitchAtYf(grid, m.y);
         const t_pitch = if (altBypassSnap()) target else @round(target);
-        for (clip.notes.items) |note| {
+        for (clip.notes()) |note| {
             if (!note.selected) continue;
             const sx = @max(expr_start_x, bendX(grid, note, 0));
             ui.line(sx, pitchY(grid, @floatFromInt(note.pitch)), m.x, pitchY(grid, t_pitch), ui_style.accent);
@@ -2563,7 +2566,7 @@ fn drawBends(ui: *Ui, grid: c.rl.Rectangle, clip: Clip, track_col: ui_style.Colo
 const BendHit = struct { note: usize, point: usize };
 
 fn bendPointAt(grid: c.rl.Rectangle, clip: *const Clip, x: f32, y: f32) ?BendHit {
-    for (clip.notes.items, 0..) |note, ni| {
+    for (clip.notes(), 0..) |note, ni| {
         if (!note.selected) continue;
         const base: f32 = @floatFromInt(note.pitch);
         for (note.bendPoints(), 0..) |pt, pi| {
@@ -2579,7 +2582,7 @@ fn bendPointAt(grid: c.rl.Rectangle, clip: *const Clip, x: f32, y: f32) ?BendHit
 /// before its first point or past its last). Selected notes win; any
 /// note's curve is clickable, so a click on it selects that note.
 fn bendCurveAt(grid: c.rl.Rectangle, clip: *const Clip, x: f32, y: f32) ?struct { note: usize, seg: ?usize } {
-    for ([_]bool{ true, false }) |want_sel| for (clip.notes.items, 0..) |note, ni| {
+    for ([_]bool{ true, false }) |want_sel| for (clip.notes(), 0..) |note, ni| {
         if (note.selected != want_sel) continue;
         if (note.bend_n == 0 and !note.selected) continue;
         const beat = @as(f64, (x - bendX(grid, note, 0)) / view.px_per_beat);
@@ -2602,9 +2605,9 @@ fn handleExpression(ui: *Ui, grid: c.rl.Rectangle, clip: *Clip, edit_snap: snap_
         const dx = m.x - expr_start_x;
         switch (expr_drag) {
             .none => {},
-            .point => if (expr_note < clip.notes.items.len and expr_point < clip.notes.items[expr_note].bend_n) {
+            .point => if (expr_note < clip.notes().len and expr_point < clip.notes()[expr_note].bend_n) {
                 pane.requestCursor(c.rl.MOUSE_CURSOR_RESIZE_ALL, 3);
-                const note = &clip.notes.items[expr_note];
+                const note = &clip.editNotes()[expr_note];
                 const pts = note.bendSlice();
                 const lo: f64 = if (expr_point > 0) pts[expr_point - 1].beat else 0;
                 const hi: f64 = if (expr_point + 1 < pts.len) pts[expr_point + 1].beat else note.length_beats;
@@ -2612,9 +2615,9 @@ fn handleExpression(ui: *Ui, grid: c.rl.Rectangle, clip: *Clip, edit_snap: snap_
                 pts[expr_point].beat = std.math.clamp(expr_orig.beat + db, lo, @max(lo, hi));
                 pts[expr_point].value = bendValueAt(grid, note.*, m.y);
             },
-            .bend => if (expr_note < clip.notes.items.len) {
+            .bend => if (expr_note < clip.notes().len) {
                 pane.requestCursor(c.rl.MOUSE_CURSOR_RESIZE_NS, 3);
-                const src = clip.notes.items[expr_note];
+                const src = clip.notes()[expr_note];
                 if (expr_point + 1 < src.bend_n) {
                     const p0 = src.bend[expr_point];
                     const p1 = src.bend[expr_point + 1];
@@ -2623,7 +2626,7 @@ fn handleExpression(ui: *Ui, grid: c.rl.Rectangle, clip: *Clip, edit_snap: snap_
                         const v = pitchAtYf(grid, m.y) - @as(f32, @floatFromInt(src.pitch));
                         const t = automation.tensionForMidpoint((v - p0.value) / span);
                         // The same segment bends on every selected note.
-                        for (clip.notes.items) |*n| {
+                        for (clip.editNotes()) |*n| {
                             if (!n.selected or expr_point + 1 >= n.bend_n) continue;
                             n.bend[expr_point].shape = .curve;
                             n.bend[expr_point].tension = t;
@@ -2639,7 +2642,7 @@ fn handleExpression(ui: *Ui, grid: c.rl.Rectangle, clip: *Clip, edit_snap: snap_
                 const e = snap_mod.snapNearest(edit_snap, beatAtX(grid, m.x), altBypassSnap());
                 const target = pitchAtYf(grid, m.y);
                 const t_pitch = if (altBypassSnap()) target else @round(target);
-                if (e > s) for (clip.notes.items) |*n| {
+                if (e > s) for (clip.editNotes()) |*n| {
                     if (!n.selected) continue;
                     const e0 = e - n.start_beat;
                     if (e0 <= 0) continue;
@@ -2676,9 +2679,9 @@ fn handleExpression(ui: *Ui, grid: c.rl.Rectangle, clip: *Clip, edit_snap: snap_
     }
     if (m.double_clicked) {
         if (hot_point) |h| {
-            clip.notes.items[h.note].removeBend(h.point);
+            clip.editNotes()[h.note].removeBend(h.point);
         } else if (hot_curve) |h| {
-            const note = &clip.notes.items[h.note];
+            const note = &clip.editNotes()[h.note];
             if (!note.selected) {
                 if (!shift) clip.deselectAll();
                 note.selected = true;
@@ -2695,7 +2698,7 @@ fn handleExpression(ui: *Ui, grid: c.rl.Rectangle, clip: *Clip, edit_snap: snap_
     expr_start_y = m.y;
     if (hot_point) |h| {
         if (!pane.tryStartDrag(EXPR_KEY)) return;
-        const note = &clip.notes.items[h.note];
+        const note = &clip.editNotes()[h.note];
         for (note.bendSlice()) |*pt| pt.selected = false;
         note.bend[h.point].selected = true;
         expr_note = h.note;
@@ -2705,7 +2708,7 @@ fn handleExpression(ui: *Ui, grid: c.rl.Rectangle, clip: *Clip, edit_snap: snap_
         return;
     }
     if (hot_curve) |h| {
-        const n = &clip.notes.items[h.note];
+        const n = &clip.editNotes()[h.note];
         if (alt) if (h.seg) |sg| {
             if (!n.selected) {
                 if (!shift) clip.deselectAll();
@@ -2729,7 +2732,7 @@ fn handleExpression(ui: *Ui, grid: c.rl.Rectangle, clip: *Clip, edit_snap: snap_
         }
     }
     if (findNoteAt(grid, clip.*, m.x, m.y)) |h| {
-        const n = &clip.notes.items[h.idx];
+        const n = &clip.editNotes()[h.idx];
         if (shift) {
             n.selected = !n.selected;
             return;
@@ -2755,11 +2758,11 @@ const E_CLEAR: u32 = 6;
 /// The bend point menu (right-click a handle in expression mode).
 fn exprMenuTick(clip: *Clip) void {
     if (!menu.isOpen(EXPR_MENU_KEY)) return;
-    if (expr_note >= clip.notes.items.len or expr_point >= clip.notes.items[expr_note].bend_n) {
+    if (expr_note >= clip.notes().len or expr_point >= clip.notes()[expr_note].bend_n) {
         menu.close();
         return;
     }
-    const note = &clip.notes.items[expr_note];
+    const note = &clip.editNotes()[expr_note];
     const items = [_]menu.Item{
         .{ .label = "Hold", .id = E_HOLD },
         .{ .label = "Linear", .id = E_LINEAR },
@@ -2915,16 +2918,16 @@ test "a chord's velocity stems fan out and the pointer picks the nearest cap" {
     const base_y = lane.y + lane.height - velBottomPad();
     const max_h = base_y - (lane.y + velTopPad());
     for (stems[0..3]) |st| {
-        const cap = base_y - stemHeight(clip.notes.items[st.idx], max_h);
+        const cap = base_y - stemHeight(clip.notes()[st.idx], max_h);
         const hit = findVelocityBarAt(lane, grid, clip, st.x + 1, cap).?;
         try std.testing.expectEqual(@as(usize, st.idx), hit);
     }
     // And with no room to fan out they stack, the nearest cap still wins.
     view.px_per_beat = 4;
-    clip.notes.items[3].start_beat = 1.1;
+    clip.editNotes()[3].start_beat = 1.1;
     _ = layoutStems(lane, grid, clip);
-    const cap = base_y - stemHeight(clip.notes.items[1], max_h);
-    const x = noteRect(grid, clip.notes.items[1]).x + 1;
+    const cap = base_y - stemHeight(clip.notes()[1], max_h);
+    const x = noteRect(grid, clip.notes()[1]).x + 1;
     try std.testing.expectEqual(@as(usize, 1), findVelocityBarAt(lane, grid, clip, x, cap).?);
 }
 

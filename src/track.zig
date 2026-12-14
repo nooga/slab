@@ -159,6 +159,10 @@ pub const Track = struct {
     /// never writes the slot held by a render worker.
     snap: [3]*snap_mod.TrackSnapshot,
     snap_slots: handoff.Slots = .{},
+    /// Producer only. Published payloads are immutable until the producer
+    /// reclaims them. The last one cannot be the current writer slot.
+    last_published: ?*const snap_mod.TrackSnapshot = null,
+    published_with_context: bool = false,
 
     /// 0..1 linear gain, bit-cast for atomic.
     volume_bits: std.atomic.Value(u32) = std.atomic.Value(u32).init(@bitCast(@as(f32, 0.8))),
@@ -681,7 +685,7 @@ pub const Track = struct {
     }
 
     /// Called by the UI thread once per frame (after all mutations) to
-    /// publish a frozen snapshot for the audio thread. Intermediate
+    /// publish changed playback data for the audio thread. Intermediate
     /// versions coalesce; the audio-owned slot is never overwritten.
     pub fn publishSnapshot(self: *Track, pool: *const audio_pool_mod.AudioPool) void {
         self.collectMachines(pool.alloc);
@@ -706,6 +710,16 @@ pub const Track = struct {
         dst.warp_point_count = 0;
         dst.stretch = self.stretch;
         self.publishLanes(dst);
+        // Changes to the groove pool, section picks, tempo or meter may
+        // change every played note without an edit to the clips.
+        const straight = if (groove_mod.active) |cx|
+            self.groove.shift_ms == 0 and self.groove.amount > 0 and !groove_mod.anyFor(cx, self.groove)
+        else
+            true;
+        if (straight and self.published_with_context == (groove_mod.active != null)) if (self.last_published) |prev| {
+            std.debug.assert(prev != dst);
+            if (self.matchesNotes(prev, dst)) return;
+        };
 
         for (self.clips.items) |*clip| {
             if (!self.plays(clip)) continue;
@@ -778,7 +792,7 @@ pub const Track = struct {
             }
             const notes_start = dst.note_count;
             var notes_added: u32 = 0;
-            for (clip.notes.items) |note| {
+            for (clip.notes()) |note| {
                 if (dst.note_count >= snap_mod.MAX_NOTES_PER_TRACK) {
                     std.debug.assert(false); // bump MAX_NOTES_PER_TRACK
                     break;
@@ -835,11 +849,47 @@ pub const Track = struct {
                 .length_beats = clip.length_beats,
                 .notes_start = notes_start,
                 .notes_count = notes_added,
+                .revision = clip.note_revision,
             };
             dst.clip_count += 1;
         }
 
+        self.last_published = if (straight) dst else null;
+        self.published_with_context = groove_mod.active != null;
         self.snap_slots.publish();
+    }
+
+    /// Compare playable clip headers and note revisions, never the note
+    /// arrays. Mixed audio tracks still need fresh analysis/asset pointers.
+    /// Lanes are already resolved in next, including rack control indices.
+    fn matchesNotes(self: *const Track, prev: *const snap_mod.TrackSnapshot, next: *const snap_mod.TrackSnapshot) bool {
+        if (prev.audio_clip_count != 0 or prev.frozen != null or next.frozen != null or
+            prev.stretch != next.stretch or !prev.time.eql(next.time) or next.time.rate() != 1) return false;
+        if (prev.lane_count != next.lane_count or prev.auto_point_count != next.auto_point_count) return false;
+        for (prev.lanes[0..prev.lane_count], next.lanes[0..next.lane_count]) |a, b| {
+            if (!std.meta.eql(a, b)) return false;
+        }
+        if (!samePoints(prev.auto_points[0..prev.auto_point_count], next.auto_points[0..next.auto_point_count])) return false;
+
+        var ci: usize = 0;
+        for (self.clips.items) |*clip| {
+            if (!self.plays(clip)) continue;
+            if (clip.isAudio() or ci >= prev.clip_count) return false;
+            const header = prev.clips[ci];
+            ci += 1;
+            if (header.start_beat != clip.start_beat or header.length_beats != clip.length_beats or
+                header.notes_count != clip.notes().len) return false;
+            if (header.revision != clip.note_revision) return false;
+        }
+        return ci == prev.clip_count;
+    }
+
+    fn samePoints(a: []const automation.Point, b: []const automation.Point) bool {
+        if (a.len != b.len) return false;
+        for (a, b) |x, y| {
+            if (x.beat != y.beat or x.value != y.value or x.shape != y.shape or x.tension != y.tension) return false;
+        }
+        return true;
     }
 
     /// Whether `clip` reaches the audio thread: not muted, and selected
@@ -1210,7 +1260,11 @@ test "handoff: repeated UI snapshots cannot recycle an active track block" {
     defer pool.deinit();
     t.publishSnapshot(&pool);
     const held = t.currentSnapshot();
-    for (0..100) |_| t.publishSnapshot(&pool);
+    for (0..100) |i| {
+        // Exercise actual exchanges even when unchanged notes are reused.
+        t.time.num = if (i % 2 == 0) 3 else 4;
+        t.publishSnapshot(&pool);
+    }
     try testing.expectEqual(@as(usize, 0), held.note_count);
     try testing.expectEqual(@as(usize, 0), held.clip_count);
     try testing.expect(held != t.snap[t.snap_slots.writer]);
@@ -1262,4 +1316,148 @@ test "realtime: track handles keep project load stack usage bounded" {
     // Project load and main both keep 32 handles in stack arrays. Large
     // handoff payloads must stay in their stable UI-allocated storage.
     try std.testing.expect(@sizeOf(Track) <= 16 * 1024);
+}
+
+test "snapshot reuse: unchanged pending and adopted notes, in-place expression edits and undo" {
+    const alloc = testing.allocator;
+    var pool = audio_pool_mod.AudioPool.init(alloc);
+    defer pool.deinit();
+    var t = try Track.init(alloc, "notes", .{ .r = 0, .g = 0, .b = 0 }, testMachine());
+    defer t.deinit(alloc);
+    try t.addClip(alloc, clip_mod.Clip.init("A", 0, 4));
+    const clip = &t.clips.items[0];
+    try clip.addNote(alloc, .{ .pitch = 60, .start_beat = 0, .length_beats = 1 });
+    const n = &clip.editNotes()[0];
+    try testing.expect(n.addBend(.{ .beat = 0, .value = 0.5 }));
+    try testing.expect(n.dim(.slide).add(.{ .beat = 0, .value = 0.6 }, 0, 1));
+    t.publishSnapshot(&pool);
+    const writer = t.snap_slots.writer;
+    clip.selected = true;
+    t.publishSnapshot(&pool);
+    try testing.expectEqual(writer, t.snap_slots.writer);
+    const held = t.currentSnapshot();
+    t.publishSnapshot(&pool);
+    try testing.expect(!t.snap_slots.pending());
+
+    clip.editNotes()[0].bend[0].value = 1;
+    t.publishSnapshot(&pool);
+    try testing.expect(t.snap_slots.pending());
+    clip.editNotes()[0].bend[0].value = 0.5;
+    t.publishSnapshot(&pool);
+    try testing.expectEqual(@as(f32, 0.5), held.expr_points[0].value);
+    const undo = t.currentSnapshot();
+    try testing.expect(undo != held);
+    try testing.expectEqual(@as(f32, 0.5), undo.expr_points[0].value);
+    clip.editNotes()[0].dim(.slide).pts[0].value = 0.8;
+    t.publishSnapshot(&pool);
+    const s = t.currentSnapshot();
+    try testing.expectEqual(@as(f32, 0.8), s.notes[0].dimPoints(s, 1)[0].value);
+    clip.editNotes()[0].velocity = 57;
+    t.publishSnapshot(&pool);
+    try testing.expectEqual(@as(u8, 57), t.currentSnapshot().notes[0].velocity);
+    clip.muted = true;
+    t.publishSnapshot(&pool);
+    try testing.expectEqual(@as(u32, 0), t.currentSnapshot().clip_count);
+}
+
+test "snapshot reuse: resolved automation and clip timing stay live" {
+    const alloc = testing.allocator;
+    var pool = audio_pool_mod.AudioPool.init(alloc);
+    defer pool.deinit();
+    var t = try Track.init(alloc, "lane", .{ .r = 0, .g = 0, .b = 0 }, testMachine());
+    defer t.deinit(alloc);
+    try t.addClip(alloc, clip_mod.Clip.init("C", 32, 4));
+    const clip = &t.clips.items[0];
+    const lane = try clip.laneFor(alloc, automation.Target.volume(), false);
+    _ = try lane.insert(alloc, .{ .beat = 0, .value = 0.25 });
+    t.publishSnapshot(&pool);
+    _ = t.currentSnapshot();
+    t.publishSnapshot(&pool);
+    try testing.expect(!t.snap_slots.pending());
+    lane.points.items[0].value = 0.9;
+    t.publishSnapshot(&pool);
+    try testing.expectEqual(@as(f32, 0.9), t.currentSnapshot().auto_points[0].value);
+    clip.start_beat = 48;
+    t.publishSnapshot(&pool);
+    try testing.expectEqual(@as(f64, 48), t.currentSnapshot().lanes[0].clip_start);
+    clip.removeLane(alloc, 0);
+    t.publishSnapshot(&pool);
+    try testing.expectEqual(@as(u32, 0), t.currentSnapshot().lane_count);
+}
+
+test "snapshot reuse: straight timing, section swing and track ratio" {
+    const alloc = testing.allocator;
+    var pool = audio_pool_mod.AudioPool.init(alloc);
+    defer pool.deinit();
+    var t = try Track.init(alloc, "groove", .{ .r = 0, .g = 0, .b = 0 }, testMachine());
+    defer t.deinit(alloc);
+    var grooves = groove_mod.Pool.init();
+    var marks: @import("markers.zig").Markers = .{};
+    _ = marks.addSection(0, "A");
+    var cx = groove_mod.Context{ .pool = &grooves, .markers = &marks };
+    const saved = groove_mod.active;
+    groove_mod.active = &cx;
+    defer groove_mod.active = saved;
+    try t.addClip(alloc, clip_mod.Clip.init("A", 64, 4));
+    try t.clips.items[0].addNote(alloc, .{ .pitch = 60, .start_beat = 0.25, .length_beats = 0.001 });
+    t.publishSnapshot(&pool);
+    try testing.expectEqual(@as(f64, 1.0 / 64.0), t.currentSnapshot().notes[0].length_beats);
+    t.publishSnapshot(&pool);
+    try testing.expect(!t.snap_slots.pending());
+    marks.sections[0].groove = groove_mod.PICK_POOL + 1;
+    t.publishSnapshot(&pool);
+    try testing.expectApproxEqAbs(@as(f64, 0.29), t.currentSnapshot().notes[0].start_beat, 1e-6);
+    marks.sections[0].groove = groove_mod.PICK_NONE;
+    t.publishSnapshot(&pool);
+    try testing.expectEqual(@as(f64, 0.25), t.currentSnapshot().notes[0].start_beat);
+    t.time.p = 2;
+    t.publishSnapshot(&pool);
+    try testing.expectEqual(@as(f64, 0.125), t.currentSnapshot().notes[0].start_beat);
+}
+
+test "snapshot reuse: audio and selected-only bounce changes reach the engine" {
+    const alloc = testing.allocator;
+    var pool = audio_pool_mod.AudioPool.init(alloc);
+    defer pool.deinit();
+    var t = try Track.init(alloc, "mixed", .{ .r = 0, .g = 0, .b = 0 }, testMachine());
+    defer t.deinit(alloc);
+    try t.addClip(alloc, clip_mod.Clip.init("A", 0, 4));
+    try t.addClip(alloc, clip_mod.Clip.initAudio("B", 4, 4, 0));
+    t.play_selected = true;
+    t.clips.items[0].selected = true;
+    t.publishSnapshot(&pool);
+    try testing.expectEqual(@as(u32, 1), t.currentSnapshot().clip_count);
+    t.clips.items[0].selected = false;
+    t.publishSnapshot(&pool);
+    try testing.expectEqual(@as(u32, 0), t.currentSnapshot().clip_count);
+    t.play_selected = false;
+    t.publishSnapshot(&pool);
+    try testing.expectEqual(@as(u32, 1), t.currentSnapshot().audio_clip_count);
+    t.clips.items[1].audio.gain = 0.375;
+    t.publishSnapshot(&pool);
+    try testing.expectEqual(@as(f32, 0.375), t.currentSnapshot().audio_clips[0].gain);
+}
+
+test "snapshot reuse: a replacement clip with the same uid and size can have different notes" {
+    const alloc = testing.allocator;
+    var pool = audio_pool_mod.AudioPool.init(alloc);
+    defer pool.deinit();
+    var t = try Track.init(alloc, "copies", .{ .r = 0, .g = 0, .b = 0 }, testMachine());
+    defer t.deinit(alloc);
+    try t.addClip(alloc, clip_mod.Clip.init("A", 0, 4));
+    const a = &t.clips.items[0];
+    try a.addNote(alloc, .{ .pitch = 60, .start_beat = 0, .length_beats = 1 });
+    var b = try a.clone(alloc);
+    defer b.deinit(alloc);
+    b.uid = a.uid;
+    a.editNotes()[0].pitch = 64;
+    b.editNotes()[0].pitch = 67;
+    t.publishSnapshot(&pool);
+    try testing.expectEqual(@as(u8, 64), t.currentSnapshot().notes[0].pitch);
+    std.mem.swap(clip_mod.Clip, a, &b);
+    t.publishSnapshot(&pool);
+    try testing.expectEqual(@as(u8, 67), t.currentSnapshot().notes[0].pitch);
+    a.truncateNotes(0);
+    t.publishSnapshot(&pool);
+    try testing.expectEqual(@as(u32, 0), t.currentSnapshot().note_count);
 }

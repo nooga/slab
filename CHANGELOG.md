@@ -6,6 +6,7 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Large note arrangements use less UI time during playback by reusing unchanged note data.
 - Smoother arrangement and mixer redraws during playback, especially in dense projects with many clips.
 
 ## 0.0.24 — 2026-11-16

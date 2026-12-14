@@ -18,6 +18,20 @@ destroys a retired object, or spins waiting for those operations.
    acknowledgement for context lifetime. The rendering thread adopts track
    snapshots before latency calculation;
    every worker holds that same version until the chunk is finished.
+
+   For straight, normal-speed note tracks, the UI compares playable clip
+   headers, note revisions and resolved automation with the last version
+   it published. That version stays immutable even if audio has yet to
+   adopt it. The comparison never reads the consumer's slot index. An
+   unchanged track skips the note copy and slot exchange. Machine updates
+   and retirement still run every frame. Audio clips, frozen audio, timing
+   shifts, active grooves and non-unit tempo ratios use the full path.
+
+   Read notes with `Clip.notes()`. For an in-place edit, borrow
+   `Clip.editNotes()` for that edit only, then discard the mutable slice
+   before publication. Adding, removing and truncating notes also advance
+   the revision. Revisions are transient and independent of saved clip IDs
+   so copies and undo can diverge safely.
 2. **Assets and racks.** UI builds decoded assets, keymaps, anti-alias pools
    and wavetable levels before publishing coherent bindings. Old storage
    enters a bounded UI retirement list and cannot be collected before audio

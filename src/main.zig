@@ -2384,7 +2384,7 @@ pub fn main(init: std.process.Init) !void {
         // has opened it (opening a clip clears its selection).
         if (shot_frame == 5) if (std.c.getenv("SLAB_SHOT_SELECT")) |sel| {
             if (std.mem.endsWith(u8, std.mem.span(sel), ":notes")) if (selected_clip) |ref| {
-                for (tracks[ref.track].clips.items[ref.clip].notes.items) |*n| n.selected = true;
+                for (tracks[ref.track].clips.items[ref.clip].editNotes()) |*n| n.selected = true;
             };
         };
         devScreenshot(&shot_frame);
@@ -2773,8 +2773,8 @@ test "slicePattern: a track at 3:2 slices into a pattern in song beats" {
     defer p.deinit(alloc);
     try std.testing.expectApproxEqAbs(@as(f64, 8), p.start_beat, 1e-12);
     try std.testing.expectApproxEqAbs(@as(f64, 4), p.length_beats, 1e-12);
-    try std.testing.expectEqual(@as(usize, 6), p.notes.items.len);
-    const last = p.notes.items[n - 1];
+    try std.testing.expectEqual(@as(usize, 6), p.notes().len);
+    const last = p.notes()[n - 1];
     // Content beat 7 is 10/3 song beats into the clip; one content beat
     // to the end is 2/3 of a song beat, ending with the pattern.
     try std.testing.expectApproxEqAbs(@as(f64, 10.0 / 3.0), last.start_beat, 1e-9);
@@ -3352,7 +3352,7 @@ fn audioToNotesOr(
         status.set("No notes found in {s}", .{clip.name()});
         return null;
     }
-    const bass = extract_mod.medianPitch(pattern.notes.items) < 48;
+    const bass = extract_mod.medianPitch(pattern.notes()) < 48;
 
     const before = try document_mod.serialize(alloc, tracks_buf[0..track_count.*], transport);
     errdefer alloc.free(before);
@@ -3461,12 +3461,12 @@ test "audio to notes: a sung line lands as notes on its beats, on a track under 
     try std.testing.expectEqual(@as(f64, 4), pat.start_beat);
     try std.testing.expectEqual(@as(f64, 3), pat.length_beats);
     // The A is trimmed off; C and E on the clip's beats 0 and 1.
-    try std.testing.expectEqual(@as(usize, 2), pat.notes.items.len);
-    try std.testing.expectEqual(@as(u8, 60), pat.notes.items[0].pitch);
-    try std.testing.expectEqual(@as(u8, 64), pat.notes.items[1].pitch);
-    try std.testing.expect(@abs(pat.notes.items[0].start_beat) < 0.06);
-    try std.testing.expect(@abs(pat.notes.items[1].start_beat - 1) < 0.06);
-    try std.testing.expect(@abs(pat.notes.items[1].length_beats - 0.9) < 0.1);
+    try std.testing.expectEqual(@as(usize, 2), pat.notes().len);
+    try std.testing.expectEqual(@as(u8, 60), pat.notes()[0].pitch);
+    try std.testing.expectEqual(@as(u8, 64), pat.notes()[1].pitch);
+    try std.testing.expect(@abs(pat.notes()[0].start_beat) < 0.06);
+    try std.testing.expect(@abs(pat.notes()[1].start_beat - 1) < 0.06);
+    try std.testing.expect(@abs(pat.notes()[1].length_beats - 0.9) < 0.1);
     try std.testing.expectEqual(@as(usize, 1), history.undo_stack.items.len);
     try std.testing.expectEqual(@as(?clip_mod.ClipRef, .{ .track = 1, .clip = 0 }), sel_clip);
 }
@@ -3864,7 +3864,7 @@ test "chords to notes: a progression lands chord by chord on a track under the c
     // Roots in octave 3, two beats each.
     var roots: [4]u8 = undefined;
     var nr: usize = 0;
-    for (pat.notes.items) |n| if (n.pitch < 60) {
+    for (pat.notes()) |n| if (n.pitch < 60) {
         roots[nr] = n.pitch;
         try std.testing.expectApproxEqAbs(@as(f64, 2), n.length_beats, 1e-9);
         try std.testing.expectApproxEqAbs(@as(f64, @floatFromInt(nr * 2)), n.start_beat, 1e-9);
@@ -3979,8 +3979,8 @@ test "drums to a kit: pads on GM keys, every hit on its drum's key, the clip mut
     std.mem.sort(f64, keys[0..km.count], {}, std.sort.asc(f64));
     try std.testing.expectEqualSlices(f64, &.{ 36, 38, 42, 46 }, keys[0..km.count]);
     const pat = &b.tracks_buf[1].clips.items[0];
-    try std.testing.expectEqual(@as(usize, 16), pat.notes.items.len);
-    for (pat.notes.items, 0..) |n, i| {
+    try std.testing.expectEqual(@as(usize, 16), pat.notes().len);
+    for (pat.notes(), 0..) |n, i| {
         const pos = i % 8;
         const want: u8 = if (pos == 0 or pos == 3) 36 else if (pos == 2 or pos == 6) 38 else if (i == 15) 46 else 42;
         try std.testing.expectEqual(want, n.pitch);
@@ -7953,7 +7953,7 @@ test "synthpop demo notes fit a 4-bar loop and span bass to lead range" {
     for (t.clips.items) |*clip| {
         try std.testing.expectEqual(@as(f64, 0), clip.start_beat);
         try std.testing.expectEqual(@as(f64, 16), clip.length_beats);
-        for (clip.notes.items) |note| {
+        for (clip.notes()) |note| {
             lo = @min(lo, note.pitch);
             hi = @max(hi, note.pitch);
             try std.testing.expect(note.start_beat >= 0);

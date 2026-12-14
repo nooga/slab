@@ -5984,9 +5984,9 @@ test "stuck notes: an edit under the playhead never strands a note" {
             0 => clips[0].removeNoteAt(0),
             1 => try clips[0].addNote(alloc, .{ .pitch = 38, .start_beat = 0.5, .length_beats = 0.25, .velocity = 100 }),
             // Shortened to end behind the playhead, deleted, retuned.
-            2 => clips[1].notes.items[0].length_beats = 0.5,
+            2 => clips[1].editNotes()[0].length_beats = 0.5,
             3 => clips[1].removeNoteAt(0),
-            else => clips[1].notes.items[0].pitch = 50,
+            else => clips[1].editNotes()[0].pitch = 50,
         }
         tracks[0].publishSnapshot(&pool);
         playTo(eng, 2.1);

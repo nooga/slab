@@ -93,14 +93,14 @@ pub fn splitOff(alloc: std.mem.Allocator, clip: *Clip, beat: f64, tmap: *const t
     right.selected = clip.selected;
     right.muted = clip.muted;
     var ni: usize = 0;
-    while (ni < clip.notes.items.len) {
-        var note = clip.notes.items[ni];
+    while (ni < clip.notes().len) {
+        var note = clip.notes()[ni];
         if (note.start_beat >= local) {
-            _ = clip.notes.orderedRemove(ni);
+            clip.removeNoteAt(ni);
             note.start_beat -= local;
             try right.addNote(alloc, note);
         } else {
-            if (note.start_beat + note.length_beats > local) clip.notes.items[ni].length_beats = local - note.start_beat;
+            if (note.start_beat + note.length_beats > local) clip.editNotes()[ni].length_beats = local - note.start_beat;
             ni += 1;
         }
     }
@@ -725,7 +725,7 @@ const Fixture = struct {
     /// Every note's song beat and pitch, in order.
     fn notes(f: *Fixture, out: *[32][2]f64) usize {
         var n: usize = 0;
-        for (f.tracks[0].clips.items) |*c| for (c.notes.items) |nt| {
+        for (f.tracks[0].clips.items) |*c| for (c.notes()) |nt| {
             out[n] = .{ c.start_beat + nt.start_beat, @floatFromInt(nt.pitch) };
             n += 1;
         };
@@ -884,9 +884,9 @@ test "copy a stretch: pieces cut at its edges, the clip untouched" {
     try testing.expectEqual(@as(f64, 0), c.start_beat);
     try testing.expectEqual(@as(f64, 8), c.length_beats);
     // The notes at 8 and 12 land at 2 and 6.
-    try testing.expectEqual(@as(usize, 2), c.notes.items.len);
-    try testing.expectEqual(@as(f64, 2), c.notes.items[0].start_beat);
-    try testing.expectEqual(@as(f64, 6), c.notes.items[1].start_beat);
+    try testing.expectEqual(@as(usize, 2), c.notes().len);
+    try testing.expectEqual(@as(f64, 2), c.notes()[0].start_beat);
+    try testing.expectEqual(@as(f64, 6), c.notes()[1].start_beat);
     try testing.expectEqual(@as(usize, 1), f.tracks[0].clips.items.len);
     try testing.expectEqual(@as(f64, 32), f.tracks[0].clips.items[0].length_beats);
 }
@@ -971,7 +971,7 @@ test "trim overlaps: the clip on top keeps its stretch, the others are cut aroun
     // The cut clip keeps the notes that are still under it: beats 0, 8.
     var kept: usize = 0;
     for (t.clips.items) |*cl| if (std.mem.eql(u8, cl.name(), "under")) {
-        kept += cl.notes.items.len;
+        kept += cl.notes().len;
     };
     try testing.expectEqual(@as(usize, 2), kept);
     // Nothing to do on a second run.
