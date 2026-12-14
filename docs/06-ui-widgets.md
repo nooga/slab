@@ -495,8 +495,14 @@ pub fn tip(ui: *Ui, r: Rect, text: []const u8) void;
   the push-pixels escape hatch.
 - **One atlas:** fonts, halos, the noise tile and every control sprite
   share one texture, and raylib's shapes texture points at the atlas's
-  white texel, so fills batch with sprites. A frame is one texture bind
-  and close to one draw call.
+  white texel, so fills batch with sprites.
+- **Clipping:** each push intersects its parent in logical pixels. At
+  integer zoom the renderer crops fills, screen-anchored tiles and
+  unscaled glyphs before submission. This keeps them in the same batch
+  across clip boundaries. An edge that needs hardware clipping (such as
+  a partially visible gradient) starts a scissor for that clip. Popping
+  it leaves the parent on the logical stack. At fractional zoom the
+  renderer uses hardware clipping to preserve device-pixel rounding.
 - **Redraw on demand.** The frame is rebuilt when there's input, when the
   transport plays, or when something calls `ui.animate()` (afterglow,
   blinking, tooltips pending). Otherwise the loop waits for events

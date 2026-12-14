@@ -135,6 +135,7 @@ test {
     _ = @import("formula.zig");
     _ = @import("ui/sprites.zig");
     _ = @import("ui/core.zig");
+    _ = ui_draw;
     _ = @import("ui/controls.zig");
     _ = @import("ui/geom.zig");
     _ = @import("ui/atlas.zig");
