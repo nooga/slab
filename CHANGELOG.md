@@ -6,6 +6,9 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- **No stuck notes when a MIDI source goes away.** Unplugging a device,
+  or quitting a program that sends MIDI, lets go of the notes it held,
+  even with other devices still connected.
 - **No stuck keys when tracks move.** A key held while a track is moved,
   deleted, grouped, duplicated or inserted (a bounce) above it now lets go
   when released, instead of sounding until panic.
