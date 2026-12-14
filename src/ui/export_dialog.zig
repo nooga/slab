@@ -109,7 +109,7 @@ pub const Card = struct {
     stem_lufs: [MAX_STEMS]f64 = undefined,
     stem_count: usize = 0,
 
-    pub const MAX_STEMS = 32;
+    pub const MAX_STEMS = routing.MAX_TRACKS;
 
     pub fn addStem(self: *Card, name: []const u8, lufs: f64) void {
         if (self.stem_count == MAX_STEMS) return;
@@ -836,7 +836,8 @@ pub fn drawProgress(ui: *Ui, body_in: Rect, p: Progress) void {
 /// loudness as a bar against the loudest.
 fn drawCard(ui: *Ui, screen: Rect, state: *State, card: *const Card) Result {
     // Sized to what it shows.
-    const stem_rows: i32 = @intCast((card.stem_count + 1) / 2);
+    const columns: i32 = if (card.stem_count > 32) 4 else 2;
+    const stem_rows = @divFloor(@as(i32, @intCast(card.stem_count)) + columns - 1, columns);
     const h = dialog.TITLE_H + dialog.BUTTONS_H + 12 + ROW_H + 8 +
         (if (card.has_mix) 18 + ctl.LEGEND_H + ctl.displayHeight(true) + 12 else 0) +
         (if (stem_rows > 0) 18 + stem_rows * 16 else 0) + 8;
@@ -877,20 +878,20 @@ fn drawCard(ui: *Ui, screen: Rect, state: *State, card: *const Card) Result {
         dialog.section(ui, &body, "STEMS, AGAINST THE LOUDEST");
         var loudest: f64 = -70;
         for (card.stem_lufs[0..card.stem_count]) |l| loudest = @max(loudest, l);
-        const rows: i32 = @intCast((card.stem_count + 1) / 2);
-        const rh: i32 = @min(16, @divFloor(body.h, @max(1, rows)));
-        const col_w = @divFloor(body.w - 16, 2);
+        const rh: i32 = @min(16, @divFloor(body.h, @max(1, stem_rows)));
+        const col_w = @divFloor(body.w - 16 * (columns - 1), columns);
+        const name_w: i32 = if (columns == 4) 60 else 100;
         for (0..card.stem_count) |i| {
             const k: i32 = @intCast(i);
-            const x = body.x + @mod(k, 2) * (col_w + 16);
-            const y = body.y + @divFloor(k, 2) * rh;
+            const x = body.x + @mod(k, columns) * (col_w + 16);
+            const y = body.y + @divFloor(k, columns) * rh;
             const name = card.stem_names[i][0..card.stem_name_len[i]];
-            ui.textIn(&ui.fonts.legend, Rect.xywh(x, y, 100, rh), name, style.text, .left, false);
+            ui.textIn(&ui.fonts.legend, Rect.xywh(x, y, name_w, rh), name, style.text, .left, false);
             const lu = card.stem_lufs[i] - loudest;
             const v = if (card.stem_lufs[i] <= -70) "-" else std.fmt.bufPrint(&buf, "{d:.1}", .{lu}) catch "";
             ui.textIn(&ui.fonts.legend, Rect.xywh(x + col_w - 36, y, 36, rh), v, style.text_dim, .right, false);
             // 0 LU fills the bar; -30 LU leaves it empty.
-            const bar = Rect.xywh(x + 104, y + @divFloor(rh - 8, 2), col_w - 104 - 42, 8);
+            const bar = Rect.xywh(x + name_w + 4, y + @divFloor(rh - 8, 2), col_w - name_w - 46, 8);
             const inner = ui.well(bar, style.well).inset(1);
             const frac: f64 = if (card.stem_lufs[i] <= -70) 0 else std.math.clamp(1 + lu / 30, 0, 1);
             ui.rect(Rect.xywh(inner.x, inner.y, @intFromFloat(@round(frac * @as(f64, @floatFromInt(inner.w)))), inner.h), style.vfd.mix(style.well, 0.2));

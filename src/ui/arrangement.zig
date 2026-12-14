@@ -68,7 +68,7 @@ fn rowH(t: *const Track) f32 {
 // Display order (docs/23 §Arrangement, ui/track_order.zig): tracks with
 // their groups above them, then a RETURNS divider and the returns. Members
 // of a folded group aren't shown. It follows index order; a header drag
-// renumbers the tracks (headerDrop). Cheap enough (32 tracks) to rebuild
+// renumbers the tracks (headerDrop). Cheap enough (64 tracks) to rebuild
 // on every call.
 
 /// Height of the strip that opens the returns section.

@@ -77,8 +77,9 @@ for retry. Insert chains have a 128-effect limit; a project beyond that
 limit fails explicitly with `TooManyEffects`. Saved syntax/control IDs are
 unchanged. Extra owned snapshots trade preallocated memory for safe lifetime.
 Large chain snapshots, retirement storage and adoption scratch are allocated on UI
-at track creation; small track handles keep 32-track project loading within
-the stack budget.
+at track creation. Both the app and headless exporter allocate the engine
+on the heap before playback so the 64 tracks' block buffers stay off the
+main thread stack.
 
 Document/track-array replacement, device reconfiguration and explicit offline
 bounce retain their device-stopped lifecycle. Workgroups are reassigned with

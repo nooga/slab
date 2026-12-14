@@ -135,7 +135,7 @@ The document is JSON. Top level:
 | `end` | the END marker in beats: the song's end and the export's PROJECT range |
 | `groove` | the song's groove and the seed of its random timing, `{"song": "MPC 58 1/16", "seed": 1234}` (docs/28 §Groove); missing: straight |
 | `grooves` | the project's own grooves (extracted from clips): `name`, `cycle` (beats; 0 follows the meter's groups), `sub`, `cells` of `steps` with per-step `shift`, `vel`, `rand` |
-| `tracks` | at most 32, including buses; the master is separate (`src/routing.zig`) |
+| `tracks` | at most 64, including buses; the master is separate (`src/routing.zig`) |
 | `assets` | written on save: every file the project names, by its reference, with its `sha256`, the `origin` a collected copy came from, and an SFZ's or a folder's member `files` ([25-storage.md](25-storage.md) §The asset table). The loader doesn't need it. |
 | `master` | the master bus: `volume` (linear gain, default 1.0), `pan` (a balance control, not a pan law), `subsonic` (`true` turns on the 30 Hz subsonic filter, default `false`), `effects` |
 | `export` | the Export sheet's last settings ([27-bounce-export.md](27-bounce-export.md) §Export): `preset` (its name, or `CUSTOM`), what's written (`mix`, `mix_channels`, `stems`, `stem_signal` `instr`\|`fx`\|`fader`, `stem_channels` `stereo`\|`mono`\|`auto`), the range (`range`, `tail_auto`, `tail_sec`, `wrap`), the format (`container`, `bits`, `rate`, `flac_level`, `aac_kbps`, `dither`), the level (`normalize`, `lufs_target`, `peak_target`, `ceiling`, `stem_gain`), the names (`folder`, `mix_name`, `stem_name`, `exists`) and the tags (`title`, `artist`, `album`, `year`), and `reveal`. Indexes pick from the sheet's lists. Missing = the defaults (MASTER). |

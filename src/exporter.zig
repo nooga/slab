@@ -171,11 +171,11 @@ pub fn stemsOf(tracks: []track_mod.Track, kind: Stems, tap: engine_mod.CaptureTa
 
 /// The tracks `kind` takes: tracks that sound (audible, with clips that
 /// play) and/or buses that are audible.
-pub fn stemSet(tracks: []track_mod.Track, stems: Stems) u32 {
+pub fn stemSet(tracks: []track_mod.Track, stems: Stems) routing.Mask {
     if (stems == .none) return 0;
     var nodes: [routing.MAX_TRACKS]routing.Node = undefined;
-    var muted: u32 = 0;
-    var soloed: u32 = 0;
+    var muted: routing.Mask = 0;
+    var soloed: routing.Mask = 0;
     for (tracks, 0..) |*t, i| {
         nodes[i] = t.routingNode();
         if (t.mute.load(.monotonic)) muted |= routing.bit(@intCast(i));
@@ -183,7 +183,7 @@ pub fn stemSet(tracks: []track_mod.Track, stems: Stems) u32 {
     }
     const graph = routing.Routing.build(nodes[0..tracks.len]);
     const heard = graph.audible(muted, soloed);
-    var set: u32 = 0;
+    var set: routing.Mask = 0;
     for (tracks, 0..) |*t, i| {
         if (heard & routing.bit(@intCast(i)) == 0) continue;
         const want = if (t.isBus()) stems != .tracks else stems != .buses and hasPlayingClips(t);
@@ -514,8 +514,8 @@ test "run: the mix and a stem per playing track, every file one length" {
     var pool = @import("audio_pool.zig").AudioPool.init(alloc);
     defer pool.deinit();
     for (&tracks) |*t| t.publishSnapshot(&pool);
-    try testing.expectEqual(@as(u32, 0b011), stemSet(&tracks, .tracks));
-    try testing.expectEqual(@as(u32, 0), stemSet(&tracks, .buses));
+    try testing.expectEqual(@as(routing.Mask, 0b011), stemSet(&tracks, .tracks));
+    try testing.expectEqual(@as(routing.Mask, 0), stemSet(&tracks, .buses));
 
     var transport = @import("transport.zig").Transport{};
     transport.sample_rate = 48_000;
@@ -728,4 +728,23 @@ test "run: SECTIONS writes a file per section that join back into the song, with
     defer alloc.free(vb);
     try testing.expect(std.mem.indexOf(u8, vb, "acid") == null);
     try testing.expect(std.mem.indexOf(u8, vb, "verse\x00") != null);
+}
+
+test "64 tracks: stem selection keeps the last track distinct from track 32" {
+    const alloc = testing.allocator;
+    const tracks = try alloc.alloc(track_mod.Track, 64);
+    defer alloc.free(tracks);
+    var n: usize = 0;
+    defer for (tracks[0..n]) |*t| t.deinit(alloc);
+    var level: f32 = 0.25;
+    for (tracks) |*t| {
+        t.* = try track_mod.Track.init(alloc, "Voice", .{ .r = 0, .g = 0, .b = 0, .a = 255 }, dcMachine(&level));
+        n += 1;
+    }
+    const Clip = @import("clip.zig").Clip;
+    for ([_]usize{ 31, 32, 63 }) |i| try tracks[i].addClip(alloc, Clip.init("note", 0, 1));
+    tracks[31].mute.store(true, .monotonic);
+    try testing.expectEqual(routing.bit(32) | routing.bit(63), stemSet(tracks, .tracks));
+    tracks[63].solo.store(true, .monotonic);
+    try testing.expectEqual(routing.bit(63), stemSet(tracks, .tracks));
 }

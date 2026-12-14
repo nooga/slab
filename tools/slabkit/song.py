@@ -20,7 +20,7 @@ from .machines import ROOT, SLAB, SlabError, library_path, machine, ref as file_
 from .rack import Rack, rack as make_rack
 from .theory import Chord, Key, guitar_voicing, note, voice_lead
 
-MAX_TRACKS = 32  # buses count (docs/23)
+MAX_TRACKS = 64  # buses count (docs/23)
 MAX_CLIPS = 64
 MAX_NOTES = 2048
 

@@ -77,7 +77,7 @@ parallel, eight macro knobs, and rigs saved as presets.
 
 ### A studio around them
 
-- **Arrange.** Up to 32 tracks, including buses. Clips and folding
+- **Arrange.** Up to 64 tracks, including buses. Clips and folding
   groups, sections and locators, tempo changes and ramps, meters, groove
   and swing, polymeter and polytempo per track, a metronome.
 - **Write notes.** A piano roll with velocity and per-note pitch,

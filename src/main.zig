@@ -1092,7 +1092,10 @@ pub fn main(init: std.process.Init) !void {
     var held: HeldNotes = .{};
     live_held = &held;
     defer live_held = null;
-    var engine = engine_mod.Engine{
+    // Keep the per-track audio buffers off the main thread stack.
+    const engine = try alloc.create(engine_mod.Engine);
+    defer alloc.destroy(engine);
+    engine.* = .{
         .transport = &transport,
         .tracks = tracks_buf[0..track_count],
         .master = &master,
@@ -1120,7 +1123,7 @@ pub fn main(init: std.process.Init) !void {
         audio.setRender(null, null);
         audio.deinit();
     }
-    audio.setRender(&engine, engine_mod.Engine.renderCallback);
+    audio.setRender(engine, engine_mod.Engine.renderCallback);
     var audio_gen = audio.device_gen;
     var watchdog_seen: u32 = 0;
     if (engine.pool) |p| {
@@ -1239,7 +1242,7 @@ pub fn main(init: std.process.Init) !void {
             defer alloc.free(data);
             useProject(path);
             var boot_tracks = tracks_buf[0..track_count];
-            applyProjectBytes(alloc, data, &reg, &tracks_buf, &track_count, &boot_tracks, &transport, &engine, &audio, &selected_track, &selected_clip, &prev_selected_clip, false) catch |err| {
+            applyProjectBytes(alloc, data, &reg, &tracks_buf, &track_count, &boot_tracks, &transport, engine, &audio, &selected_track, &selected_clip, &prev_selected_clip, false) catch |err| {
                 std.log.err("open {s} failed: {s}", .{ path, @errorName(err) });
             };
             replaceProjectPath(alloc, &project_path, try alloc.dupe(u8, path));
@@ -1252,7 +1255,7 @@ pub fn main(init: std.process.Init) !void {
         splash.bootFrame(ui, screenRect(), "RESTORING UNSAVED WORK", 0);
         if (r.chosen) useProject(r.path) else storage.setProject(null);
         var boot_tracks = tracks_buf[0..track_count];
-        if (applyProjectBytes(alloc, r.doc, &reg, &tracks_buf, &track_count, &boot_tracks, &transport, &engine, &audio, &selected_track, &selected_clip, &prev_selected_clip, false)) {
+        if (applyProjectBytes(alloc, r.doc, &reg, &tracks_buf, &track_count, &boot_tracks, &transport, engine, &audio, &selected_track, &selected_clip, &prev_selected_clip, false)) {
             replaceProjectPath(alloc, &project_path, try alloc.dupe(u8, r.path));
             project_path_chosen = r.chosen;
             dirty = true;
@@ -1290,7 +1293,7 @@ pub fn main(init: std.process.Init) !void {
             document_mod.progress = .{ .ctx = ui, .step = loadingStep };
             defer document_mod.progress = null;
             var open_tracks = tracks_buf[0..track_count];
-            try openProjectPath(alloc, &history, &tracks_buf, &track_count, &open_tracks, &transport, &engine, &audio, &reg, &selected_track, &selected_clip, &prev_selected_clip, &project_path, &project_path_chosen, &dirty, &status, path);
+            try openProjectPath(alloc, &history, &tracks_buf, &track_count, &open_tracks, &transport, engine, &audio, &reg, &selected_track, &selected_clip, &prev_selected_clip, &project_path, &project_path_chosen, &dirty, &status, path);
             splash.finishBoot();
         }
         const sw: f32 = @floatFromInt(c.rl.GetScreenWidth());
@@ -1364,7 +1367,7 @@ pub fn main(init: std.process.Init) !void {
             &track_count,
             &tracks,
             &transport,
-            &engine,
+            engine,
             &audio,
             &reg,
             &selected_track,
@@ -1525,7 +1528,7 @@ pub fn main(init: std.process.Init) !void {
         tres.render_audio = tres.render_audio or menu_cmds.has(.render_audio);
         tres.toggle_browser = tres.toggle_browser or menu_cmds.has(.toggle_browser);
         if (menu_cmds.has(.undo) or menu_cmds.has(.redo)) {
-            try undoRedo(alloc, &history, &tracks_buf, &track_count, &tracks, &transport, &engine, &audio, &reg, &selected_track, &selected_clip, &prev_selected_clip, &project_path, &project_path_chosen, &dirty, &status, menu_cmds.has(.redo));
+            try undoRedo(alloc, &history, &tracks_buf, &track_count, &tracks, &transport, engine, &audio, &reg, &selected_track, &selected_clip, &prev_selected_clip, &project_path, &project_path_chosen, &dirty, &status, menu_cmds.has(.redo));
         }
         if (tres.toggle_browser) {
             layout.browser_visible = !layout.browser_visible;
@@ -1637,7 +1640,7 @@ pub fn main(init: std.process.Init) !void {
         }
 
         // The library browser (docs/25 §The browser).
-        previewer.collect(&engine);
+        previewer.collect(engine);
         // A pack import that finished brings its presets and samples.
         if (lib.packs.poll()) {
             lib_stale = true;
@@ -1649,7 +1652,7 @@ pub fn main(init: std.process.Init) !void {
                 lib_stale = false;
             }
             const items = lib.items.items;
-            br.play_at = previewer.at(&engine);
+            br.play_at = previewer.at(engine);
             br.playing = if (br.play_at == null) null else br.playing;
             br.wave = .{};
             if (br.current()) |cur| if (cur < items.len) if (previewer.cur) |*s| {
@@ -1678,12 +1681,12 @@ pub fn main(init: std.process.Init) !void {
             }
             if (bres.selected) |sel| if (sel < items.len) {
                 const k = items[sel].kind;
-                if (k == .sample or k == .table) _ = previewer.select(&engine, items[sel].path);
+                if (k == .sample or k == .table) _ = previewer.select(engine, items[sel].path);
             };
-            if (bres.stop_audition) previewer.stop(&engine);
+            if (bres.stop_audition) previewer.stop(engine);
             if (bres.audition) |a| if (a < items.len and items[a].kind == .sample) {
-                if (previewer.select(&engine, items[a].path) != null) {
-                    previewer.play(&engine);
+                if (previewer.select(engine, items[a].path) != null) {
+                    previewer.play(engine);
                     br.playing = a;
                 } else status.set("Can't play {s}", .{items[a].name});
             };
@@ -1694,7 +1697,7 @@ pub fn main(init: std.process.Init) !void {
                     .preset, .table => if (sel_t) |t| .{ .header = t } else .new_track,
                     else => if (sel_t) |t| .{ .lane = .{ .track = t, .beat = trackEnd(&tracks[t]) } } else .new_track,
                 };
-                const app = App{ .alloc = alloc, .history = &history, .tracks_buf = &tracks_buf, .track_count = &track_count, .tracks = &tracks, .transport = &transport, .engine = &engine, .audio = &audio, .reg = &reg, .pool = &audio_pool, .selected_track = &selected_track, .selected_clip = &selected_clip, .prev_selected_clip = &prev_selected_clip, .project_path = &project_path, .project_path_chosen = &project_path_chosen, .dirty = &dirty, .status = &status, .edit_snap = edit_snap, .master = &master };
+                const app = App{ .alloc = alloc, .history = &history, .tracks_buf = &tracks_buf, .track_count = &track_count, .tracks = &tracks, .transport = &transport, .engine = engine, .audio = &audio, .reg = &reg, .pool = &audio_pool, .selected_track = &selected_track, .selected_clip = &selected_clip, .prev_selected_clip = &prev_selected_clip, .project_path = &project_path, .project_path_chosen = &project_path_chosen, .dirty = &dirty, .status = &status, .edit_snap = edit_snap, .master = &master };
                 if (browserDrop(app, &lib, br.selection(), cur, target)) lib_stale = true;
                 rects = layout.compute(sw, sh);
             };
@@ -1728,7 +1731,7 @@ pub fn main(init: std.process.Init) !void {
             if (recorder.isRecording()) {
                 status.set("Stop recording to move tracks", .{});
             } else {
-                moveTracks(alloc, &history, &audio, &engine, &tracks_buf, track_count, &transport, &mv, &selected_track, &selected_clip, &prev_selected_clip, &rename) catch |err| status.set("Move failed: {s}", .{@errorName(err)});
+                moveTracks(alloc, &history, &audio, engine, &tracks_buf, track_count, &transport, &mv, &selected_track, &selected_clip, &prev_selected_clip, &rename) catch |err| status.set("Move failed: {s}", .{@errorName(err)});
                 dirty = true;
             }
         }
@@ -1780,7 +1783,7 @@ pub fn main(init: std.process.Init) !void {
         if (ares.command == .bounce) {
             openBounce(&bounce_dlg, tracks, &status);
         } else if (ares.command == .rebounce) {
-            startRebounce(alloc, &engine, &audio, &audio_pool, &transport, tracks, &selected_clip, &bounce_job, &bounce_dlg, &status);
+            startRebounce(alloc, engine, &audio, &audio_pool, &transport, tracks, &selected_clip, &bounce_job, &bounce_dlg, &status);
         } else if (ares.command == .thaw) {
             thawBounce(alloc, &history, &status, tracks, &transport, &selected_clip, &dirty) catch |err| status.set("Thaw failed: {s}", .{@errorName(err)});
         } else if (ares.command == .import_audio) {
@@ -1789,7 +1792,7 @@ pub fn main(init: std.process.Init) !void {
                 status.set("Audio import failed", .{});
             };
         } else if (ares.command == .slice_to_sampler) {
-            sliceToSampler(alloc, &history, &status, &engine, &audio, &reg, &audio_pool, &tracks_buf, &track_count, &transport, &selected_track, &selected_clip, &dirty);
+            sliceToSampler(alloc, &history, &status, engine, &audio, &reg, &audio_pool, &tracks_buf, &track_count, &transport, &selected_track, &selected_clip, &dirty);
             tracks = tracks_buf[0..track_count];
             engine.tracks = tracks;
         } else if (ares.command == .audio_to_notes) {
@@ -1799,7 +1802,7 @@ pub fn main(init: std.process.Init) !void {
         } else if (ares.command == .explode or ares.command == .split_stems) {
             openExplode(&explode_dlg, &explode_uid, &stems_job, alloc, &audio_pool, tracks, selected_clip, ares.command == .split_stems, &status);
         } else if (ares.command == .chords_to_notes or ares.command == .drums_to_kit) {
-            extractTrack(alloc, ares.command, &history, &status, &engine, &audio, &reg, &audio_pool, &tracks_buf, &track_count, &transport, &selected_track, &selected_clip, &dirty, null);
+            extractTrack(alloc, ares.command, &history, &status, engine, &audio, &reg, &audio_pool, &tracks_buf, &track_count, &transport, &selected_track, &selected_clip, &dirty, null);
             tracks = tracks_buf[0..track_count];
             engine.tracks = tracks;
         } else if (ares.command != .none) {
@@ -1809,7 +1812,7 @@ pub fn main(init: std.process.Init) !void {
             }, tracks, &transport, &selected_track, &selected_clip, &rename, &dirty);
         }
         if (ares.add_track or ares.add_bus) {
-            if (appendTrack(alloc, &history, &audio, &engine, &tracks_buf, &track_count, &transport, ares.add_bus)) |ti| {
+            if (appendTrack(alloc, &history, &audio, engine, &tracks_buf, &track_count, &transport, ares.add_bus)) |ti| {
                 selected_track = ti;
                 selected_clip = null;
                 tracks = tracks_buf[0..track_count];
@@ -1839,7 +1842,7 @@ pub fn main(init: std.process.Init) !void {
                 status.set("Stop recording to group tracks", .{});
             } else if (edit.track < track_count) {
                 const set = actionSet(tracks, selected_track, edit.track, edit.selection);
-                groupTracks(alloc, &history, &status, &audio, &engine, &tracks_buf, &track_count, &transport, &set, &selected_track, &selected_clip, &prev_selected_clip, &rename) catch |err| status.set("Can't group: {s}", .{@errorName(err)});
+                groupTracks(alloc, &history, &status, &audio, engine, &tracks_buf, &track_count, &transport, &set, &selected_track, &selected_clip, &prev_selected_clip, &rename) catch |err| status.set("Can't group: {s}", .{@errorName(err)});
                 tracks = tracks_buf[0..track_count];
                 dirty = true;
             }
@@ -1848,7 +1851,7 @@ pub fn main(init: std.process.Init) !void {
                 status.set("Wait for the render to finish", .{});
             } else {
                 const set = actionSet(tracks, selected_track, edit.track, edit.selection);
-                startFreeze(alloc, &engine, &audio, &audio_pool, &transport, tracks, &set, &bounce_job, &status) catch |err| status.set("Freeze failed: {s}", .{@errorName(err)});
+                startFreeze(alloc, engine, &audio, &audio_pool, &transport, tracks, &set, &bounce_job, &status) catch |err| status.set("Freeze failed: {s}", .{@errorName(err)});
             }
         } else if (edit.what == .time) {
             // Every track it takes gets the meter or ratio picked (the other
@@ -1889,7 +1892,7 @@ pub fn main(init: std.process.Init) !void {
                 while (k > 0) {
                     k -= 1;
                     if (!set[k]) continue;
-                    duplicateTrack(alloc, &history, &status, &audio, &engine, &reg, &tracks_buf, &track_count, &transport, k, &selected_track, &selected_clip, &prev_selected_clip, false) catch break;
+                    duplicateTrack(alloc, &history, &status, &audio, engine, &reg, &tracks_buf, &track_count, &transport, k, &selected_track, &selected_clip, &prev_selected_clip, false) catch break;
                     n += 1;
                 }
                 history.pushUndo(alloc, before) catch alloc.free(before);
@@ -1911,7 +1914,7 @@ pub fn main(init: std.process.Init) !void {
                 pending_delete_set = set;
             }
         } else if (edit.what == .duplicate) {
-            duplicateTrack(alloc, &history, &status, &audio, &engine, &reg, &tracks_buf, &track_count, &transport, edit.track, &selected_track, &selected_clip, &prev_selected_clip, true) catch |err| status.set("Duplicate failed: {s}", .{@errorName(err)});
+            duplicateTrack(alloc, &history, &status, &audio, engine, &reg, &tracks_buf, &track_count, &transport, edit.track, &selected_track, &selected_clip, &prev_selected_clip, true) catch |err| status.set("Duplicate failed: {s}", .{@errorName(err)});
             tracks = tracks_buf[0..track_count];
             dirty = true;
         } else if (edit.what == .delete) {
@@ -1919,13 +1922,13 @@ pub fn main(init: std.process.Init) !void {
                 status.set("Stop recording before deleting a track", .{});
             } else if (edit.track < track_count) {
                 if (trackContents(tracks, edit.track, &delete_msg)) pending_delete = edit.track else {
-                    deleteTrack(alloc, &history, &status, &audio, &engine, &tracks_buf, &track_count, &transport, edit.track, &selected_track, &selected_clip, &prev_selected_clip, &rename, true) catch |err| status.set("Delete failed: {s}", .{@errorName(err)});
+                    deleteTrack(alloc, &history, &status, &audio, engine, &tracks_buf, &track_count, &transport, edit.track, &selected_track, &selected_clip, &prev_selected_clip, &rename, true) catch |err| status.set("Delete failed: {s}", .{@errorName(err)});
                     tracks = tracks_buf[0..track_count];
                     dirty = true;
                 }
             }
         } else {
-            applyRouteEdit(alloc, &history, &status, &audio, &engine, edit, &tracks_buf, &track_count, &transport) catch |err| {
+            applyRouteEdit(alloc, &history, &status, &audio, engine, edit, &tracks_buf, &track_count, &transport) catch |err| {
                 status.set("Routing failed: {s}", .{@errorName(err)});
             };
             tracks = tracks_buf[0..track_count];
@@ -1940,7 +1943,7 @@ pub fn main(init: std.process.Init) !void {
         // The clip editor closed: only the computer keyboard holds notes,
         // on the selected track.
         const typed = musical_keys.sounding();
-        if (!layout.clipShown()) holdNotes(&engine, &held, playableTrack(tracks, selected_track), 0, typed, musical_keys.velocity);
+        if (!layout.clipShown()) holdNotes(engine, &held, playableTrack(tracks, selected_track), 0, typed, musical_keys.velocity);
         if (layout.clipShown()) {
             const play_beat: ?f64 = if (transport.isPlaying()) transport.beats() else null;
             const cres = if (selectedClipIsAudio(tracks, selected_clip))
@@ -1957,9 +1960,9 @@ pub fn main(init: std.process.Init) !void {
                 selected_clip = f;
                 selected_track = f.track;
             }
-            holdNotes(&engine, &held, if (selected_clip) |s| s.track else playableTrack(tracks, selected_track), cres.hear, typed, musical_keys.velocity);
+            holdNotes(engine, &held, if (selected_clip) |s| s.track else playableTrack(tracks, selected_track), cres.hear, typed, musical_keys.velocity);
             if (cres.command == .slice_to_sampler) {
-                sliceToSampler(alloc, &history, &status, &engine, &audio, &reg, &audio_pool, &tracks_buf, &track_count, &transport, &selected_track, &selected_clip, &dirty);
+                sliceToSampler(alloc, &history, &status, engine, &audio, &reg, &audio_pool, &tracks_buf, &track_count, &transport, &selected_track, &selected_clip, &dirty);
                 tracks = tracks_buf[0..track_count];
                 engine.tracks = tracks;
             } else if (cres.command == .audio_to_notes) {
@@ -1969,7 +1972,7 @@ pub fn main(init: std.process.Init) !void {
             } else if (cres.command == .explode or cres.command == .split_stems) {
                 openExplode(&explode_dlg, &explode_uid, &stems_job, alloc, &audio_pool, tracks, selected_clip, cres.command == .split_stems, &status);
             } else if (cres.command == .chords_to_notes or cres.command == .drums_to_kit) {
-                extractTrack(alloc, cres.command, &history, &status, &engine, &audio, &reg, &audio_pool, &tracks_buf, &track_count, &transport, &selected_track, &selected_clip, &dirty, null);
+                extractTrack(alloc, cres.command, &history, &status, engine, &audio, &reg, &audio_pool, &tracks_buf, &track_count, &transport, &selected_track, &selected_clip, &dirty, null);
                 tracks = tracks_buf[0..track_count];
                 engine.tracks = tracks;
             } else if (cres.command != .none) {
@@ -2264,7 +2267,7 @@ pub fn main(init: std.process.Init) !void {
             } else if (!ui.raw_in.down) {
                 browser.endDrag(ui, &br);
                 if (drop_ok) {
-                    const app = App{ .alloc = alloc, .history = &history, .tracks_buf = &tracks_buf, .track_count = &track_count, .tracks = &tracks, .transport = &transport, .engine = &engine, .audio = &audio, .reg = &reg, .pool = &audio_pool, .selected_track = &selected_track, .selected_clip = &selected_clip, .prev_selected_clip = &prev_selected_clip, .project_path = &project_path, .project_path_chosen = &project_path_chosen, .dirty = &dirty, .status = &status, .edit_snap = edit_snap, .master = &master };
+                    const app = App{ .alloc = alloc, .history = &history, .tracks_buf = &tracks_buf, .track_count = &track_count, .tracks = &tracks, .transport = &transport, .engine = engine, .audio = &audio, .reg = &reg, .pool = &audio_pool, .selected_track = &selected_track, .selected_clip = &selected_clip, .prev_selected_clip = &prev_selected_clip, .project_path = &project_path, .project_path_chosen = &project_path_chosen, .dirty = &dirty, .status = &status, .edit_snap = edit_snap, .master = &master };
                     if (browserDrop(app, &lib, br.selection(), cur, target)) lib_stale = true;
                     rects = layout.compute(sw, sh);
                 }
@@ -2335,7 +2338,7 @@ pub fn main(init: std.process.Init) !void {
                 },
                 .go => {
                     if (ref) |r| selected_clip = r;
-                    startExplode(alloc, &explode_dlg, explode_uid, &stems_job, &history, &status, &engine, &audio, &reg, &audio_pool, &tracks_buf, &track_count, &transport, &selected_track, &selected_clip, &dirty, &notes_jobs);
+                    startExplode(alloc, &explode_dlg, explode_uid, &stems_job, &history, &status, engine, &audio, &reg, &audio_pool, &tracks_buf, &track_count, &transport, &selected_track, &selected_clip, &dirty, &notes_jobs);
                     tracks = tracks_buf[0..track_count];
                     engine.tracks = tracks;
                 },
@@ -2482,7 +2485,7 @@ pub fn main(init: std.process.Init) !void {
                 while (k > 0) {
                     k -= 1;
                     if (!set[k]) continue;
-                    deleteTrack(alloc, &history, &status, &audio, &engine, &tracks_buf, &track_count, &transport, k, &selected_track, &selected_clip, &prev_selected_clip, &rename, false) catch break;
+                    deleteTrack(alloc, &history, &status, &audio, engine, &tracks_buf, &track_count, &transport, k, &selected_track, &selected_clip, &prev_selected_clip, &rename, false) catch break;
                     n += 1;
                 }
                 history.pushUndo(alloc, before) catch alloc.free(before);
@@ -2494,7 +2497,7 @@ pub fn main(init: std.process.Init) !void {
             const ti = pending_delete.?;
             pending_delete = null;
             if (yes) {
-                deleteTrack(alloc, &history, &status, &audio, &engine, &tracks_buf, &track_count, &transport, ti, &selected_track, &selected_clip, &prev_selected_clip, &rename, true) catch |err| status.set("Delete failed: {s}", .{@errorName(err)});
+                deleteTrack(alloc, &history, &status, &audio, engine, &tracks_buf, &track_count, &transport, ti, &selected_track, &selected_clip, &prev_selected_clip, &rename, true) catch |err| status.set("Delete failed: {s}", .{@errorName(err)});
                 dirty = true;
             }
         }
@@ -2519,7 +2522,7 @@ pub fn main(init: std.process.Init) !void {
             if (analysesSettled(tracks)) {
                 render_wait = false;
                 std.log.info("export: analyses settled, starting the worker", .{});
-                startRender(alloc, &engine, &audio, &transport, tracks, &export_cfg, project_path, &render_job, &status) catch |err| {
+                startRender(alloc, engine, &audio, &transport, tracks, &export_cfg, project_path, &render_job, &status) catch |err| {
                     std.log.err("render start failed: {s}", .{@errorName(err)});
                     status.set("Render failed", .{});
                     render_dlg.active = false;
@@ -2535,7 +2538,7 @@ pub fn main(init: std.process.Init) !void {
                 } else bounce_dlg.active = false;
             },
             .bounce => if (!bounce_job.active) {
-                startBounce(alloc, &engine, &audio, &audio_pool, &transport, tracks, bounce_dlg, &bounce_job, &status, 0) catch |err| {
+                startBounce(alloc, engine, &audio, &audio_pool, &transport, tracks, bounce_dlg, &bounce_job, &status, 0) catch |err| {
                     std.log.err("bounce start failed: {s}", .{@errorName(err)});
                     status.set("Bounce failed", .{});
                 };
@@ -2548,7 +2551,7 @@ pub fn main(init: std.process.Init) !void {
             status.set("Freezing\u{2026} {d}%", .{bounce_job.progress.load(.monotonic) * 100 / total});
         }
         if (bounce_job.active and bounce_job.done.load(.acquire)) {
-            finishBouncePass(alloc, &history, &status, &audio, &engine, &audio_pool, &tracks_buf, &track_count, &transport, &bounce_job, &selected_track, &selected_clip, &prev_selected_clip, &dirty);
+            finishBouncePass(alloc, &history, &status, &audio, engine, &audio_pool, &tracks_buf, &track_count, &transport, &bounce_job, &selected_track, &selected_clip, &prev_selected_clip, &dirty);
             tracks = tracks_buf[0..track_count];
             if (!bounce_job.active) bounce_dlg.active = false;
         }
@@ -2593,7 +2596,7 @@ pub fn main(init: std.process.Init) !void {
         // Stems, once separated: their tracks, then what Explode asked for.
         if (stems_job.active) {
             if (stems_job.done.load(.acquire)) {
-                finishStems(alloc, &stems_job, &history, &status, &engine, &audio, &reg, &audio_pool, &tracks_buf, &track_count, &transport, &selected_track, &selected_clip, &dirty, &notes_jobs);
+                finishStems(alloc, &stems_job, &history, &status, engine, &audio, &reg, &audio_pool, &tracks_buf, &track_count, &transport, &selected_track, &selected_clip, &dirty, &notes_jobs);
                 tracks = tracks_buf[0..track_count];
                 engine.tracks = tracks;
                 explode_dlg.active = false;
@@ -2608,7 +2611,7 @@ pub fn main(init: std.process.Init) !void {
         // Audio to notes, once its source's pitch is found.
         for (&notes_jobs.items) |*slot| if (slot.*) |job| if (audio_pool.get(job.source)) |src| if (src.pitch() != null) {
             slot.* = null;
-            audioToNotes(alloc, &history, &status, &engine, &audio, &reg, &audio_pool, &tracks_buf, &track_count, &transport, &selected_track, &selected_clip, &dirty, job);
+            audioToNotes(alloc, &history, &status, engine, &audio, &reg, &audio_pool, &tracks_buf, &track_count, &transport, &selected_track, &selected_clip, &dirty, job);
             tracks = tracks_buf[0..track_count];
             engine.tracks = tracks;
         };
@@ -2644,7 +2647,7 @@ pub fn main(init: std.process.Init) !void {
             if (project_path_chosen and !dirty) cleanUpProject(alloc, project_path, &status);
         }
         if (tres.new_project) {
-            try newProject(alloc, &history, &tracks_buf, &track_count, &tracks, &transport, &engine, &audio, &reg, &selected_track, &selected_clip, &prev_selected_clip, &project_path, &project_path_chosen, &dirty, &status);
+            try newProject(alloc, &history, &tracks_buf, &track_count, &tracks, &transport, engine, &audio, &reg, &selected_track, &selected_clip, &prev_selected_clip, &project_path, &project_path_chosen, &dirty, &status);
         }
         if (try native_app.takeOpenedPath(alloc)) |path| {
             defer alloc.free(path);
@@ -4883,7 +4886,7 @@ fn finishRender(alloc: std.mem.Allocator, audio: *audio_mod.Audio, engine_pool: 
 /// One bounced clip written to disk, waiting to be placed: the source
 /// tracks it holds and its file.
 const BounceOut = struct {
-    sources: u32 = 0,
+    sources: routing_mod.Mask = 0,
     path_buf: [storage.MAX_PATH]u8 = undefined,
     path_len: usize = 0,
 
@@ -4901,14 +4904,14 @@ const BounceJob = struct {
     thread: ?std.Thread = null,
     opts: bounce_dialog.State = .{},
     /// Tracks with selected clips.
-    sources: u32 = 0,
+    sources: routing_mod.Mask = 0,
     /// A re-bounce (docs/27 §Provenance): the bounced clip it renders
     /// into again, by id; its muted originals play. 0 for a bounce.
     replace: u32 = 0,
     /// Freezing (docs/28 §Freeze): every source's audio after its inserts
     /// from the song's start, becoming its frozen audio.
     freeze: bool = false,
-    passes: [MAX_TRACKS]u32 = undefined,
+    passes: [MAX_TRACKS]routing_mod.Mask = undefined,
     pass_count: usize = 0,
     pass: usize = 0,
     start_sample: u64 = 0,
@@ -4931,14 +4934,14 @@ fn bounceWorker(engine: *engine_mod.Engine, job: *BounceJob) void {
     job.done.store(true, .release);
 }
 
-fn bit(i: usize) u32 {
-    return @as(u32, 1) << @intCast(i);
+fn bit(i: usize) routing_mod.Mask {
+    return routing_mod.bit(@intCast(i));
 }
 
 /// The tracks a bounce takes: those with selected clips, unmuted unless
 /// `muted` (a re-bounce).
-fn bounceSources(tracks: []const track_mod.Track, muted: bool) u32 {
-    var set: u32 = 0;
+fn bounceSources(tracks: []const track_mod.Track, muted: bool) routing_mod.Mask {
+    var set: routing_mod.Mask = 0;
     for (tracks, 0..) |*t, ti| {
         if (t.isBus()) continue;
         for (t.clips.items) |*cl| if (cl.selected and (muted or !cl.muted)) {
@@ -4949,8 +4952,8 @@ fn bounceSources(tracks: []const track_mod.Track, muted: bool) u32 {
 }
 
 /// The buses the sends of the tracks in `set` reach.
-fn sendBuses(tracks: []const track_mod.Track, set: u32) u32 {
-    var buses: u32 = 0;
+fn sendBuses(tracks: []const track_mod.Track, set: routing_mod.Mask) routing_mod.Mask {
+    var buses: routing_mod.Mask = 0;
     for (tracks, 0..) |*t, ti| if (set & bit(ti) != 0) {
         for (t.sends[0..t.send_count]) |s| buses |= bit(s.bus);
     };
@@ -5093,8 +5096,8 @@ fn endBounce(audio: ?*audio_mod.Audio, engine: *engine_mod.Engine, pool: *audio_
 }
 
 /// The groups of tapped tracks that each become one clip this pass.
-fn bounceGroups(job: *const BounceJob, tracks: []const track_mod.Track, out: *[MAX_TRACKS]u32) usize {
-    var tapped: u32 = 0;
+fn bounceGroups(job: *const BounceJob, tracks: []const track_mod.Track, out: *[MAX_TRACKS]routing_mod.Mask) usize {
+    var tapped: routing_mod.Mask = 0;
     for (job.cap.tap[0..tracks.len], 0..) |tp, ti| {
         if (tp != .none) tapped |= bit(ti);
     }
@@ -5187,7 +5190,7 @@ fn finishBouncePass(
 /// project's audio folder.
 fn writeBounceClips(alloc: std.mem.Allocator, tracks: []const track_mod.Track, job: *BounceJob) !void {
     const cap = &job.cap;
-    var groups: [MAX_TRACKS]u32 = undefined;
+    var groups: [MAX_TRACKS]routing_mod.Mask = undefined;
     const n = bounceGroups(job, tracks, &groups);
     var dir_buf: [storage.MAX_PATH]u8 = undefined;
     const dir = storage.recordingsDir(&dir_buf);
@@ -5261,7 +5264,7 @@ fn startFreeze(
     job: *BounceJob,
     status: *StatusMessage,
 ) !void {
-    var sources: u32 = 0;
+    var sources: routing_mod.Mask = 0;
     if (!analysesSettled(tracks)) {
         status.set("Analyzing sources\u{2026} try again in a moment", .{});
         return;
@@ -5386,7 +5389,7 @@ fn placeBounce(
     const n = job.out_count;
     if (n == 0) return;
     if (track_count.* + n > MAX_TRACKS) return error.TooManyTracks;
-    var sources: [MAX_TRACKS]u32 = undefined;
+    var sources: [MAX_TRACKS]routing_mod.Mask = undefined;
     var srcs: [MAX_TRACKS]u32 = undefined;
     for (job.outs[0..n], 0..) |*o, k| {
         srcs[k] = try pool.loadFile(o.path());
@@ -6690,7 +6693,10 @@ fn renderHeadless(alloc: std.mem.Allocator, project: []const u8, cli: Cli) !void
     for (tracks) |*t| t.publishSnapshot(&pool);
     master.publishSnapshot(&pool);
 
-    var engine = engine_mod.Engine{
+    // Keep the per-track audio buffers off the main thread stack.
+    const engine = try alloc.create(engine_mod.Engine);
+    defer alloc.destroy(engine);
+    engine.* = .{
         .transport = &transport,
         .tracks = tracks,
         .master = &master,
@@ -6760,7 +6766,7 @@ fn renderHeadless(alloc: std.mem.Allocator, project: []const u8, cli: Cli) !void
         .target = cli.norm_target,
     };
     const t0 = nowNs();
-    const r = try exporter.run(alloc, &engine, tracks, opts, null, null);
+    const r = try exporter.run(alloc, engine, tracks, opts, null, null);
     const secs = @as(f64, @floatFromInt(r.frames)) / @as(f64, @floatFromInt(r.sample_rate));
     const took = @as(f64, @floatFromInt(nowNs() - t0)) / 1e9;
     if (cli.render) |out| {

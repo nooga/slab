@@ -7,6 +7,7 @@
 //! deterministic, so a matching fingerprint means a re-bounce would make
 //! the same clip; a changed one marks the clip stale.
 
+const routing = @import("routing.zig");
 const std = @import("std");
 const clip_mod = @import("clip.zig");
 const track_mod = @import("track.zig");
@@ -27,11 +28,11 @@ pub fn find(tracks: []const track_mod.Track, uid: u32) ?Found {
 }
 
 /// The tracks holding the recipe's sources; null when one is gone.
-pub fn sourceTracks(tracks: []const track_mod.Track, r: *const clip_mod.Recipe) ?u32 {
-    var set: u32 = 0;
+pub fn sourceTracks(tracks: []const track_mod.Track, r: *const clip_mod.Recipe) ?routing.Mask {
+    var set: routing.Mask = 0;
     for (r.ids()) |id| {
         const f = find(tracks, id) orelse return null;
-        set |= @as(u32, 1) << @intCast(f.track);
+        set |= routing.bit(@intCast(f.track));
     }
     return set;
 }
@@ -63,14 +64,14 @@ pub fn fingerprint(alloc: std.mem.Allocator, tracks: []const track_mod.Track, tr
             h.update(&.{sec.groove});
         };
     }
-    var buses: u32 = 0;
-    for (tracks, 0..) |*t, ti| if (set & (@as(u32, 1) << @intCast(ti)) != 0) {
+    var buses: routing.Mask = 0;
+    for (tracks, 0..) |*t, ti| if (set & routing.bit(@intCast(ti)) != 0) {
         try hashTrack(alloc, &out, &h, t, tap != .instr and tap != .fx, tap == .sends);
         if (tap == .sends) for (t.sends[0..t.send_count]) |s| {
-            buses |= @as(u32, 1) << @intCast(s.bus);
+            buses |= routing.bit(@intCast(s.bus));
         };
     };
-    for (tracks, 0..) |*t, ti| if (buses & (@as(u32, 1) << @intCast(ti)) != 0) {
+    for (tracks, 0..) |*t, ti| if (buses & routing.bit(@intCast(ti)) != 0) {
         try hashTrack(alloc, &out, &h, t, true, false);
     };
     for (r.ids()) |id| {

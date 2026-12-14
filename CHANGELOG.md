@@ -17,6 +17,7 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 - **Long-held keys keep their tail.** Stopped, a key held past 30 s on a
   track that feeds a bus or send now rings out after release instead of
   being cut.
+- Slab and slabkit now support 64 tracks per project, including buses.
 
 ## 0.0.24 — 2026-11-16
 

@@ -192,7 +192,7 @@ and third harmonics land in the 150–400 Hz range that small speakers
 reproduce. After rendering, measure the stem's lowest strong peak in
 the spectrum and compare it with the line you wrote.
 
-There are **32 tracks including buses**, with **64 note clips and 2,048
+There are **64 tracks including buses**, with **64 note clips and 2,048
 notes per track**. Eight bars of straight sixteenth notes use 128 notes;
 128 bars use the whole 2,048-note budget before any extra layer. More
 clips on that same track do not raise the note limit. Split long parts

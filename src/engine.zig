@@ -81,8 +81,8 @@ pub const Scratch = struct {
 /// opens, read-only while it runs.
 const Block = struct {
     graph: *const routing.Routing = undefined,
-    live: u32 = 0,
-    heard: u32 = 0,
+    live: routing.Mask = 0,
+    heard: routing.Mask = 0,
     frames: u32 = 0,
     block_start: u64 = 0,
     sr: u32 = 48_000,
@@ -143,7 +143,7 @@ pub const Capture = struct {
     /// Non-zero: only these tracks are heard. Every other track is muted
     /// (still rendering when it keys something), buses keep their mute,
     /// solos are ignored, and these render even if their mute is on.
-    sources: u32 = 0,
+    sources: routing.Mask = 0,
     /// Stop the render once every tap (and the master, with
     /// `watch_master`) has stayed below `QUIET` for `hold` frames past the
     /// first `min_frames`; `hold` 0 renders it all.
@@ -341,7 +341,7 @@ pub const Engine = struct {
     /// come, and each node's post-fader signal, summed after it renders.
     blk: Block = .{},
     node_state: [routing.MAX_TRACKS]std.atomic.Value(u8) = @splat(.init(NODE_WAIT)),
-    node_pending: [routing.MAX_TRACKS]std.atomic.Value(u8) = @splat(.init(0)),
+    node_pending: [routing.MAX_TRACKS]std.atomic.Value(u16) = @splat(.init(0)),
     post_l: [routing.MAX_TRACKS][MAX_BLOCK]f32 = undefined,
     post_r: [routing.MAX_TRACKS][MAX_BLOCK]f32 = undefined,
     /// Each node's place in the render order.
@@ -350,8 +350,8 @@ pub const Engine = struct {
     /// how far each is summed, and who is summing it.
     contribs: [routing.MAX_TRACKS * (routing.MAX_SENDS + 1)]Contrib = undefined,
     dest_start: [MASTER_DEST + 1]u16 = @splat(0),
-    dest_len: [MASTER_DEST + 1]u8 = @splat(0),
-    dest_cursor: [MASTER_DEST + 1]std.atomic.Value(u8) = @splat(.init(0)),
+    dest_len: [MASTER_DEST + 1]u16 = @splat(0),
+    dest_cursor: [MASTER_DEST + 1]std.atomic.Value(u16) = @splat(.init(0)),
     dest_busy: [MASTER_DEST + 1]std.atomic.Value(bool) = @splat(.init(false)),
     nodes_done: std.atomic.Value(usize) = .init(0),
     /// Each node's smoothed render time (timebase ticks) and its priority this block:
@@ -1309,9 +1309,9 @@ pub const Engine = struct {
 
         var fallback: routing.Routing = undefined;
         const graph = self.currentGraph(&fallback);
-        var muted: u32 = 0;
-        var soloed: u32 = 0;
-        const sources: u32 = if (self.capture) |cap| cap.sources else 0;
+        var muted: routing.Mask = 0;
+        var soloed: routing.Mask = 0;
+        const sources: routing.Mask = if (self.capture) |cap| cap.sources else 0;
         for (self.tracks[0..graph.count], 0..) |*t, i| {
             const b = routing.bit(@intCast(i));
             if (sources != 0) {
@@ -1324,7 +1324,7 @@ pub const Engine = struct {
         }
         const target = graph.audible(muted, soloed);
         // Fading out: still mixed (at a falling gate) for this chunk.
-        var fading: u32 = 0;
+        var fading: routing.Mask = 0;
         for (0..graph.count) |i| {
             const on = target & routing.bit(@intCast(i)) != 0;
             if (self.gate_snap) {
@@ -1422,7 +1422,7 @@ pub const Engine = struct {
         self.blk_at = at;
         self.buildContribs(order);
         for (order) |ti| {
-            var n: u8 = self.dest_len[ti];
+            var n: u16 = self.dest_len[ti];
             for (graph.nodes[ti].keySlots()) |ks| {
                 if (at[ks.src] < at[ti]) n += 1;
             }
@@ -1505,7 +1505,7 @@ pub const Engine = struct {
             }
         }
         for (&self.dest_len, counts, &self.dest_cursor, &self.dest_busy) |*l, cnt, *cur, *busy| {
-            l.* = @intCast(cnt);
+            l.* = cnt;
             cur.store(0, .monotonic);
             busy.store(false, .monotonic);
         }
@@ -2343,7 +2343,7 @@ const Keys = struct {
     pre_l: *const [routing.MAX_TRACKS][MAX_BLOCK]f32,
     pre_r: *const [routing.MAX_TRACKS][MAX_BLOCK]f32,
     /// Sources rendered this block (the rest hold a stale block).
-    live: u32,
+    live: routing.Mask,
     /// Delay compensation: a key is read late by how much earlier it is
     /// than the keyed effect's input, `lat` at the chain's start.
     hist: ?*const PdcHistory = null,

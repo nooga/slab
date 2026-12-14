@@ -253,12 +253,12 @@ pub fn tapOf(s: Signal) engine_mod.CaptureTap {
 
 /// Whether track `ti` writes a stem: its own choice, or by default every
 /// track that plays (audible, with clips), and no bus.
-pub fn stemOn(tracks: []track_mod.Track, ti: usize, auto_set: u32) bool {
+pub fn stemOn(tracks: []track_mod.Track, ti: usize, auto_set: routing.Mask) bool {
     return tracks[ti].stem.on orelse (auto_set & routing.bit(@intCast(ti)) != 0);
 }
 
 /// The default rule's tracks (`stemOn`): exporter.stemSet's tracks.
-pub fn autoSet(tracks: []track_mod.Track) u32 {
+pub fn autoSet(tracks: []track_mod.Track) routing.Mask {
     return exporter.stemSet(tracks, .tracks);
 }
 
