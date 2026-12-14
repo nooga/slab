@@ -6,6 +6,7 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- The instrument note LED now flashes on tracks 17–32 too.
 - Large note arrangements use less UI time during playback by reusing unchanged note data.
 - Smoother arrangement and mixer redraws during playback, especially in dense projects with many clips.
 - **No stuck notes when a MIDI source goes away.** Unplugging a device,

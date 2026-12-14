@@ -14,6 +14,7 @@ const pane = @import("pane_input.zig");
 const menu = @import("menu.zig");
 const arp_panel = @import("arp_panel.zig");
 const bridge = @import("bridge.zig");
+const routing = @import("../routing.zig");
 const track_mod = @import("../track.zig");
 const Track = track_mod.Track;
 const Effect = track_mod.Effect;
@@ -177,8 +178,32 @@ fn markSelected(ui: *Ui, card: Rect) void {
 
 // Note-activity LED glow, keyed by track index. Bumped to 1.0 when the
 // engine's note sequence advances, decayed each frame for a soft pulse.
-var led_seen: [16]u32 = @splat(0);
-var led_glow: [16]f32 = @splat(0);
+const NoteLed = struct {
+    seen: u32 = 0,
+    glow: f32 = 0,
+
+    fn update(self: *NoteLed, seq: u32) f32 {
+        if (seq != self.seen) {
+            self.glow = 1;
+            self.seen = seq;
+        } else self.glow = @max(0, self.glow - 0.05);
+        return self.glow;
+    }
+};
+var note_leds: [routing.MAX_TRACKS]NoteLed = @splat(.{});
+
+test "note LED pulses independently on every track including the last" {
+    var leds: @TypeOf(note_leds) = @splat(.{});
+    for (0..routing.MAX_TRACKS) |ti| {
+        try std.testing.expectEqual(@as(f32, 0), leds[ti].update(0));
+        try std.testing.expectEqual(@as(f32, 1), leds[ti].update(1));
+    }
+    const last = &leds[routing.MAX_TRACKS - 1];
+    for (0..21) |_| _ = last.update(1);
+    try std.testing.expectEqual(@as(f32, 0), last.glow);
+    try std.testing.expectEqual(@as(f32, 1), leds[0].glow);
+    try std.testing.expectEqual(@as(f32, 1), last.update(2));
+}
 
 pub fn panelW(mach: *const Machine) i32 {
     if (mach.panel_w_fn) |f| return @intFromFloat(@round(f(mach.state)));
@@ -275,16 +300,8 @@ pub fn draw(ui: *Ui, r_legacy: c.rl.Rectangle, device: ?*Track, track_idx: ?usiz
     }
 
     if (has_instrument) {
-        var glow: f32 = 0;
-        if (track_idx) |ti| if (ti < led_glow.len) {
-            const seq = t.noteSeq();
-            if (seq != led_seen[ti]) {
-                led_glow[ti] = 1.0;
-                led_seen[ti] = seq;
-            } else led_glow[ti] = @max(0, led_glow[ti] - 0.05);
-            glow = led_glow[ti];
-            if (glow > 0) ui.animate();
-        };
+        const glow = if (track_idx) |ti| note_leds[ti].update(t.noteSeq()) else 0;
+        if (glow > 0) ui.animate();
         const card = Rect.xywh(x, area.y, inst_w, area.h);
         const out = drawDevice(ui, card, &t.machine, .instrument, null, t.isEnabled(), glow, reg, &result);
         if (out.toggle) t.toggleEnabled();
