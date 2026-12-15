@@ -136,6 +136,7 @@ test {
     _ = @import("ui/sprites.zig");
     _ = @import("ui/core.zig");
     _ = ui_draw;
+    _ = machine_bay;
     _ = @import("ui/controls.zig");
     _ = @import("ui/geom.zig");
     _ = @import("ui/atlas.zig");

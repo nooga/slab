@@ -681,8 +681,9 @@ the grid is quiet.
 - The clip editor opens when a clip is selected and collapses when empty.
 - The machine bay shows the selected track's chain; machines are added
   from its "+" menu. Each machine is a faceplate with a title strip
-  (name, title display, preset, bypass) and its declared panel. Effect
-  cards end in an I/O column: IN and OUT stereo bargraphs around a shared
+  (name, title display, preset, bypass) and its declared panel. The green LED beside
+  the instrument name flashes on note-on events for the selected track.
+  Effect cards end in an I/O column: IN and OUT stereo bargraphs around a shared
   dB scale, fed by block peaks the engine writes per effect
   (`Effect.io_peak`), so every effect meters without kernel support.
 - Mixer view (Tab, planned): channel strips per track + master, built
