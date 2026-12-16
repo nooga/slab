@@ -358,6 +358,7 @@ const DisplaySnapshot = struct {
     failed: bool = false,
     scope: [SCOPE_LEN]f32 = @splat(0),
     scope_head: usize = 0,
+    kit_hits: u16 = 0,
     graphics: [machine_desc.MAX_DISPLAYS]?[2][]const f64 = @splat(null),
 };
 const GraphicProbe = struct { display: usize, buffer: usize, wpos: usize };
@@ -494,6 +495,7 @@ pub const FyRawMachine = struct {
     // A scope-display's ring: the audio thread appends each block's
     // output, mono, and moves the head. UI reads an owned telemetry copy.
     has_scope: bool = false,
+    kit_piece: ?usize = null,
     tail_trace: ?TailTrace = null,
     show_decay: bool = false, // UI only
     scope_buf: [SCOPE_LEN]f32 = @splat(0),
@@ -723,6 +725,7 @@ pub const FyRawMachine = struct {
             .pool = @max(desc.voices, 1),
         };
         for (desc.displays[0..desc.display_count]) |*d| {
+            if (d.kind == .kit) self.kit_piece = d.offsets[0];
             if (d.kind == .scope) self.has_scope = true;
             if (d.kind == .decay and desc.stereo) {
                 if (prefixedCtl(self, d.sourceSlice(), "-mix")) |i|
@@ -1445,6 +1448,17 @@ pub const FyRawMachine = struct {
         v.tempo = self.synced_tempo;
         v.failed = self.failed;
         v.voice = newestAudioVoice(self);
+        if (self.kit_piece) |off| {
+            // Read the kernel's resolved piece, including alternate and folded
+            // notes. The voice clock keeps coincident strikes independent.
+            v.kit_hits = 0;
+            const duration: u64 = @intFromFloat(v.sr * 0.12);
+            for (0..self.regionCount()) |i| {
+                if (self.voice_pitch[i] < 0 or self.clock -| self.voice_on_clock[i] >= duration) continue;
+                const piece = self.readStateF64(i, off);
+                if (piece >= 0 and piece < 16) v.kit_hits |= @as(u16, 1) << @as(u4, @intFromFloat(piece));
+            }
+        }
         v.pitch = if (v.voice) |vi| self.voice_pitch[vi] else 48;
         for (&v.state) |*state| @memset(state, 0);
         const shown = @min(self.desc.state_size, MAX_STATE);
@@ -3791,6 +3805,7 @@ fn itemNatural(self: *const FyRawMachine, ui: *const Ui, it: machine_desc.Layout
         .sweep => .{ 200, 60 },
         .heads => .{ 360, 52 },
         .tape => .{ 304, 44 },
+        .kit => .{ 456, 48 },
         .rotor => .{ 200, 68 },
         .taps => .{ 188, 64 },
         .decay => .{ 208, 112 },
@@ -4249,6 +4264,7 @@ fn drawDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void
         .segments => drawSegmentDisplay(self, ui, r, disp.sourceSlice()),
         .meter => drawMeterDisplay(self, ui, r, disp),
         .response => drawResponseDisplay(self, ui, r),
+        .kit => drawKitDisplay(self, ui, r),
         .dynamics => drawDynamicsDisplay(self, ui, r, disp),
         .tape, .rotor, .heads, .sideband, .tuning, .sweep => drawEffectReadout(self, ui, r, disp),
         .chorus => drawChorusDisplay(self, ui, r, disp.sourceSlice()),
@@ -5246,6 +5262,27 @@ fn modalComb(self: *FyRawMachine, ui: *Ui, r: Rect, pre: []const u8, hz: f64) vo
         const x = rulerX(area, @log2(rel), 5);
         const h: i32 = @intFromFloat(@round(@as(f64, @floatFromInt(area.h)) / (1 + 0.7 * damp * k)));
         ui.rect(Rect.xywh(x - 1, area.bottom() - h, 3, h), if (i == 0) ui_style.vfd else ui_style.mod);
+    }
+}
+
+fn drawKitDisplay(self: *FyRawMachine, ui: *Ui, r: Rect) void {
+    const field = ui.well(r, ui_style.well).inset(3);
+    const notes = self.desc.noteLabels();
+    const count: i32 = @intCast(@min(16, notes.len));
+    if (count == 0 or field.h < 32) return;
+    const hits = self.display().kit_hits;
+    for (notes[0..@intCast(count)], 0..) |note, i| {
+        const col: i32 = @intCast(i);
+        const x = @divFloor(col * field.w, count);
+        const w = @divFloor((col + 1) * field.w, count) - x;
+        var pad = Rect.xywh(field.x + x + 1, field.y, w - 2, field.h);
+        const lit = hits & (@as(u16, 1) << @intCast(i)) != 0;
+        ui.rect(pad, if (lit) ui_style.vfd.alpha(50) else ui_style.text.alpha(12));
+        ui.rect(pad.cutTop(3), if (lit) ui_style.vfd else ui_style.text_mute.alpha(95));
+        var buf: [4]u8 = undefined;
+        const key = std.fmt.bufPrint(&buf, "{d}", .{note.pitch}) catch "";
+        ui.textIn(&ui.fonts.legend, pad.cutTop(@divFloor(pad.h, 2)), key, if (lit) ui_style.vfd else ui_style.text_dim, .center, false);
+        ui.textIn(&ui.fonts.legend, pad, note.labelSlice(), if (lit) ui_style.vfd else ui_style.text, .center, false);
     }
 }
 
@@ -7536,6 +7573,25 @@ test "Hammerwork Grand: a struck note rings and the damper stops it" {
     _ = try testEnergy(mach, &off, 300); // 1.6 s
     const after = try testEnergy(mach, on[0..0], 20);
     try testing.expect(after < 0.001 * struck);
+}
+
+test "Skinwork display follows simultaneous mapped hits and expires" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/kit/kit.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    var hits = [_]machine.NoteEvent{
+        .{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = 1, .pitch = 35, .velocity = 1 },
+        .{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = 2, .pitch = 42, .velocity = 1 },
+    };
+    inst.requestDisplay();
+    _ = try testEnergy(mach, &hits, 1);
+    inst.requestDisplay();
+    try testing.expectEqual(@as(u16, 1 | (1 << 6)), inst.display().kit_hits);
+    _ = try testEnergy(mach, &.{}, 24);
+    inst.requestDisplay();
+    _ = try testEnergy(mach, &.{}, 1);
+    inst.requestDisplay();
+    try testing.expectEqual(@as(u16, 0), inst.display().kit_hits);
 }
 
 test "Skinwork Kit: every piece of the GM map sounds and stays finite" {

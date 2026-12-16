@@ -256,7 +256,7 @@ pub const Strip = struct {
     }
 };
 
-pub const DisplayKind = enum { adsr, waveform, meter, response, algo, eg4, zones, segments, dynamics, taps, decay, graphic, wavetable, filter, lfo, env, dock, scope, matrix, chorus, heads, sideband, tuning, rotor, sweep, tape };
+pub const DisplayKind = enum { adsr, waveform, meter, response, algo, eg4, zones, segments, dynamics, taps, decay, graphic, wavetable, filter, lfo, env, dock, scope, matrix, chorus, heads, sideband, tuning, rotor, sweep, tape, kit };
 
 /// Wavetable display slots: the newest voice's position and warp amount
 /// (state byte offsets), then the frames in each bank table.
@@ -866,6 +866,7 @@ pub fn read(host: *FyHost) !Desc {
             23 => .rotor,
             24 => .sweep,
             25 => .tape,
+            26 => .kit,
             else => return error.InvalidMachineDesc,
         };
         out.source_len = try copyText(&out.source, cstrSlice(disp.sources));
@@ -890,7 +891,7 @@ pub fn read(host: *FyHost) !Desc {
             },
             else => {},
         }
-        if (out.kind == .rotor or out.kind == .heads) {
+        if (out.kind == .rotor or out.kind == .heads or out.kind == .kit) {
             const raw = [_]Fy.Value{ disp.off0, disp.off1, disp.off2, disp.off3 };
             const count: usize = if (out.kind == .rotor) 4 else 1;
             for (out.offsets[0..count], raw[0..count]) |*o, v| {
