@@ -177,15 +177,22 @@ display|EG|adsr|FLT ENV,AMP ENV       # one field, two overlaid labelled curves
 cell|1.6|HPF*4/EG*1                    # short display under a taller HPF
 ```
 
-- `kind` selects a built-in renderer (`adsr` today; `lfo`, `scope`,
-  `schematic`, `vu` are the obvious next ones — each is a new `switch` arm).
+- `kind` selects a built-in renderer from the list below.
 - `source` names the module(s) the renderer reads. Comma-separated sources
   are **overlaid** in the one field, one accent pen each, labelled inline.
 - `adsr` reads the source module's ATK/DEC/SUS/REL (or A/D/S/R) knob norms and draws the
   cap-discharge envelope shape, reacting live as the knobs move.
 - `eg4-display ( name module -- )` draws a DX-style four-rate / four-level
-  envelope from the module's R1..R4 (level per sample) and L1..L4 controls;
-  segment widths follow each segment's duration on a log scale.
+  envelope from the module's R1..R4 and L1..L4 controls. Segment widths
+  approximate duration on a log scale.
+- `fm-env-display ( name module stage down -- )` adds live stage and
+  key-state offsets. FM-7.11 shows all four rate/level pairs on each
+  operator and pitch page. HOLD L3 lasts until key-up, when R4 begins.
+- `drum-display ( name module kick snare clap closed tom open snap -- )`
+  reads the seven DS-404 state offsets in note-map order plus snap.
+  The six bars show envelope levels before the mixer on a −80 to 0 dB
+  scale. The snare uses the larger of body and snap. Closing the hat
+  cuts the open envelope.
 - `algo-display ( name selector ops stride matrix carriers feedback -- )`
   draws an operator-routing graph from the machine's derive-data table: the
   row is the `selector` int-step's value, and the row holds a modulation
@@ -309,13 +316,24 @@ shared with the gallery's CONCOCTION page:
   decay at 1. Delay precedes attack. Hold extends the gate after key-up.
   SM-24, Ju-Know, Profit-5 and Mog Passenger use this display.
 
-Both live envelope displays highlight the newest voice's stage and
+- `jp-env-display ( name module level stage key-rate -- )` follows
+  Juniper-8's polarity switch. KEY scales the displayed times for
+  the newest voice using its keyboard rate multiplier.
+- `cb-env-display ( name module level stage -- )` shows each C-Beam 80
+  channel's VCF in volts and VCA in percent. The filter starts at IL,
+  attacks to AL, decays to zero and releases back to IL.
+
+These live envelope displays highlight the newest voice's stage and
 meter its level on the right, including releases from a partial attack.
 The curve illustrates a complete note. Stage widths follow knob travel
 with a minimum width for short transients. The horizontal axis is
 schematic. Sustain occupies a fixed span. Where space permits, the
 footer shows the control settings in stage order, in ms, seconds or
 percent. DLY and HOLD appear when their times are nonzero.
+
+- `pitch-display ( name prefix level -- )` draws Concoction's pitch
+  envelope on a ±48 semitone scale. TIME is the time to reach 1% of
+  the original pitch offset. The marker shows the latest voice.
 - `mod-dock ( name -- )` is the modulation dock (§Modulation).
 - `matrix-display ( name -- )` is the mod matrix on one display
   (§Modulation).
@@ -332,6 +350,11 @@ These visualizers are **drawn in Zig today** (selected by the manifest kind).
 They are the visual reference for the planned fy-drawn displays.
 
 ## Modulation
+
+In Concoction, drag any of the nine sources, including PRESS and SLIDE,
+to a destination knob or a matrix slot. ENV2 drives the filter and ENV3
+is the modulation envelope. The first eight routes are assignable.
+Built-in routes have fixed endpoints and editable amounts.
 
 In Concoction, HZ uses RATE. Every other SYNC choice sets the cycle
 length in beats. FREE starts at the transport phase for that division.

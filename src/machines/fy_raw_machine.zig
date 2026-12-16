@@ -3806,7 +3806,9 @@ fn itemNatural(self: *const FyRawMachine, ui: *const Ui, it: machine_desc.Layout
         .heads => .{ 360, 52 },
         .tape => .{ 304, 44 },
         .kit => .{ 456, 48 },
-        .rc_env => .{ 152, 52 },
+        .rc_env, .jp_env, .cb_env => .{ 152, 52 },
+        .drums => .{ 420, 50 },
+        .pitch => .{ 184, 60 },
         .rotor => .{ 200, 68 },
         .taps => .{ 188, 64 },
         .decay => .{ 208, 112 },
@@ -4273,12 +4275,14 @@ fn drawDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void
         .decay => drawDecayDisplay(self, ui, r, disp),
         .graphic => drawGraphicDisplay(self, ui, r, disp),
         .algo => drawAlgoDisplay(self, ui, r, disp),
-        .eg4 => drawEg4Display(self, ui, r, disp.sourceSlice()),
+        .eg4, .fm_env => drawEg4Display(self, ui, r, disp),
         .zones => drawZoneDisplay(self, ui, r, disp.sourceSlice()),
         .wavetable => drawWavetableDisplay(self, ui, r, disp),
         .filter => drawFilterDisplay(self, ui, r, disp),
         .lfo => drawLfoDisplay(self, ui, r, disp),
-        .env, .rc_env => drawEnvDisplay(self, ui, r, disp),
+        .pitch => drawPitchDisplay(self, ui, r, disp),
+        .drums => drawDrumDisplay(self, ui, r, disp),
+        .env, .rc_env, .jp_env, .cb_env => drawEnvDisplay(self, ui, r, disp),
         .dock => drawDockDisplay(self, ui, r),
         .scope => drawScopeDisplay(self, ui, r),
         .matrix => drawMatrixDisplay(self, ui, r),
@@ -4324,7 +4328,7 @@ fn newestVoice(self: *const FyRawMachine) ?usize {
 /// The newest voice's state f64 at `off`, null when nothing sounds.
 fn liveF64(self: *const FyRawMachine, off: usize) ?f64 {
     const view = self.display();
-    if (view.voice == null or off + @sizeOf(f64) > self.desc.state_size) return null;
+    if (view.voice == null or off + @sizeOf(f64) > @min(MAX_STATE, self.desc.state_size)) return null;
     const p: *align(1) const f64 = @ptrCast(&view.selected_state[off]);
     return p.*;
 }
@@ -4533,7 +4537,10 @@ fn drawMatrixDisplay(self: *FyRawMachine, ui: *Ui, r: Rect) void {
     for (0..ncol) |ci| {
         var col = Rect.xywh(g.x + @as(i32, @intCast(ci)) * cw, g.y + 2, cw, g.h - 2);
         if (ci > 0) ui.rect(Rect.xywh(col.x, col.y + 2, 1, col.h - 6), ui_style.vfd.alpha(30));
-        synth_views.matrixHeader(ui, col.cutTop(16), srcs, dsts);
+        const header = col.cutTop(16);
+        if (ci * per >= n) {
+            ui.textIn(&ui.fonts.legend, header.insetXY(6, 0), "BUILT-IN ROUTES     DRAG AMOUNT", ui_style.text_dim, .left, false);
+        } else synth_views.matrixHeader(ui, header, srcs, dsts);
         for (ci * per..@min(total, (ci + 1) * per)) |ri| {
             const row = col.cutTop(synth_views.MATRIX_ROW);
             if (ri < n) matrixSlotRow(self, ui, row, ri, drop, srcs, dsts) else matrixFixedRow(self, ui, row, fixed[ri - n], srcs, dsts);
@@ -4586,6 +4593,10 @@ fn drawDockDisplay(self: *FyRawMachine, ui: *Ui, r: Rect) void {
         const names = [_][]const u8{ "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
         break :blk std.fmt.bufPrint(&buf, "VOICE {d} {s}{d}", .{ v + 1, names[k % 12], @as(i32, k / 12) - 1 }) catch "";
     } else "";
+    if (body.w >= 316) {
+        const hint = if (self.mod_drag != 0) "DROP ON A RING OR MATRIX SLOT" else "DRAG A SOURCE TO A KNOB";
+        ui.textIn(&ui.fonts.legend, body.cutLeft(206).insetXY(8, 0), hint, ui_style.text_dim, .left, false);
+    }
     if (body.w > 16) ui_ctl.display(ui, body.insetXY(4, 3), s, .{ .align_ = .right });
 }
 
@@ -4693,16 +4704,58 @@ fn drawLfoDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) v
     var buf: [32]u8 = undefined;
     const mode = if (prefixedOption(self, prefix, "-mode")) |o| o.label else "";
     const sync = prefixedOption(self, prefix, "-sync");
+    const rate = if (prefixedCtl(self, prefix, "-rate")) |i| blk: {
+        if (modDestFor(self, i)) |dest| {
+            if (liveF64(self, dest.offset)) |hz| break :blk hz;
+        }
+        break :blk prefixedValue(self, prefix, "-rate", 1);
+    } else 1;
     const caption = if (sync != null and sync.?.index > 0)
-        std.fmt.bufPrint(&buf, "{s} {s}", .{ sync.?.label, mode }) catch ""
+        std.fmt.bufPrint(&buf, "{s}  {s}  SYNC", .{ sync.?.label, mode }) catch ""
     else
-        std.fmt.bufPrint(&buf, "{d:.2}HZ {s}", .{ prefixedValue(self, prefix, "-rate", 1), mode }) catch "";
+        std.fmt.bufPrint(&buf, "{d:.2} Hz  {s}", .{ rate, mode }) catch "";
     var live: ?[2]f32 = null;
     if (liveF64(self, disp.liveOffset(.a))) |ph| {
         live = .{ @floatCast(ph), @floatCast(liveF64(self, disp.liveOffset(.b)) orelse 0) };
         ui.animate();
     }
     synth_views.lfoView(ui, r, shape, uni, caption, live);
+}
+
+// The pitch envelope reaches one percent at TIME. Plot a fixed +/-48
+// semitone range and show the actual excursion of the latest voice.
+fn drawPitchDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void {
+    var area = ui.well(r, ui_style.well).inset(4);
+    if (area.w < 152 or area.h < 28) return;
+    const pre = disp.sourceSlice();
+    const amt = prefixedValue(self, pre, "-amt", 0);
+    const time = prefixedValue(self, pre, "-time", 0.05);
+    const header = area.cutTop(15);
+    var buf: [32]u8 = undefined;
+    const title = std.fmt.bufPrint(&buf, "PITCH  {d:.1} st", .{amt}) catch "";
+    ui.textIn(&ui.fonts.legend, header, title, ui_style.vfd, .left, false);
+    const length = std.fmt.bufPrint(&buf, "{d:.0} ms", .{time * 1000}) catch "";
+    ui.textIn(&ui.fonts.legend, header, length, ui_style.text_dim, .right, false);
+    const mid = area.y + @divFloor(area.h, 2);
+    const base: f32 = @floatFromInt(mid);
+    const h: f32 = @floatCast(amt * @as(f64, @floatFromInt(area.h - 4)) / 96);
+    ui.rect(Rect.xywh(area.x, mid, area.w, 1), ui_style.text_mute);
+    const width: f32 = @floatFromInt(area.w - 6);
+    const x: f32 = @floatFromInt(area.x);
+    var px = x;
+    var py = base - h;
+    for (1..33) |i| {
+        const t = @as(f32, @floatFromInt(i)) / 32;
+        const nx = x + width * t;
+        const ny = base - h * @exp(-4.60517 * t);
+        ui.line(px, py, nx, ny, ui_style.vfd);
+        px = nx;
+        py = ny;
+    }
+    if (liveF64(self, disp.offsets[0])) |pe| {
+        const y: i32 = @intFromFloat(base - h * @as(f32, @floatCast(std.math.clamp(pe, 0, 1))));
+        ui.rect(Rect.xywh(area.right() - 4, y - 1, 4, 3), ui_style.text);
+    }
 }
 
 const EnvStage = enum { delay, attack, hold, decay, sustain, release };
@@ -4728,43 +4781,70 @@ test "envelope displays distinguish delayed gates, key-up hold and digital peak 
 fn drawEnvDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void {
     var area = ui.well(r, ui_style.well).inset(3);
     if (area.w < 72 or area.h < 26) return;
-    const rc = disp.kind == .rc_env;
+    const rc = disp.kind != .env;
+    const jp = disp.kind == .jp_env;
+    const cb = disp.kind == .cb_env;
     const module = disp.sourceSlice();
     const names = [_][]const u8{ "DLY", "ATK", "HOLD", "DEC", "SUS", "REL" };
+    const legends = if (cb or jp) [_][]const u8{ "DLY", "A", "HOLD", "D", "S", "R" } else names;
     var norm: [6]f32 = @splat(0);
     var value: [6]f64 = @splat(0);
+    var initial: f32 = 0;
+    var peak: f32 = 1;
+    const bipolar = cb and std.mem.startsWith(u8, module, "VCF");
+    var inverse = false;
+    var follow = false;
     for (self.desc.controls[0..self.desc.control_count], 0..) |*ctl, i| {
         if (!std.mem.eql(u8, ctl.moduleSlice(), module)) continue;
-        for (names, 0..) |name, j| {
-            if (!std.mem.eql(u8, ctl.label[0..ctl.label_len], name)) continue;
+        const label = ctl.label[0..ctl.label_len];
+        if (bipolar and std.mem.eql(u8, label, "IL")) initial = 0.5 - self.shownNorm(i) * 0.5;
+        if (bipolar and std.mem.eql(u8, label, "AL")) peak = 0.5 + self.shownNorm(i) * 0.5;
+        if (jp and std.mem.eql(u8, label, "KEY")) follow = self.shownNorm(i) > 0;
+        if (jp and std.mem.eql(u8, label, "POL")) inverse = self.shownNorm(i) > 0;
+        for (legends, 0..) |name, j| {
+            if (!std.mem.eql(u8, label, name)) continue;
             norm[j] = self.shownNorm(i);
             value[j] = normToValue(ctl.*, norm[j]);
             break;
         }
     }
 
-    const level = std.math.clamp(liveF64(self, disp.offsets[0]) orelse 0, 0, 1);
+    if (jp or cb) value[4] = norm[4];
+    if (follow) {
+        const rate = liveF64(self, disp.offsets[2]) orelse 1;
+        if (rate > 0) {
+            for ([_]usize{ 1, 3, 5 }) |j| value[j] /= rate;
+        }
+    }
+    const raw = liveF64(self, disp.offsets[0]);
+    const level = std.math.clamp(if (bipolar) (raw orelse 0) * 0.1 + 0.5 else raw orelse 0, 0, 1);
     const stage = liveF64(self, disp.offsets[1]) orelse 0;
-    const gate = if (rc) liveF64(self, disp.offsets[2]) orelse 0 else 0;
-    const timer = if (rc) liveF64(self, disp.offsets[3]) orelse 0 else 0;
-    const active: ?EnvStage = if (level > 0.0001 or stage > 0 or timer > 0)
-        envelopeStage(rc, stage, gate, timer, level, value[4])
+    const gate = if (disp.kind == .rc_env) liveF64(self, disp.offsets[2]) orelse 0 else 0;
+    const timer = if (disp.kind == .rc_env) liveF64(self, disp.offsets[3]) orelse 0 else 0;
+    const active: ?EnvStage = if (raw != null and (@abs(level - initial) > 0.0001 or stage > 0 or timer > 0))
+        envelopeStage(rc, stage, gate, timer, level, if (bipolar) 0.5 else value[4])
     else
         null;
-    const pen = if (std.mem.startsWith(u8, module, "AMP") or std.mem.startsWith(u8, module, "A ") or std.mem.startsWith(u8, module, "L ")) ui_style.mod else ui_style.vfd;
+    const pen = if (std.mem.startsWith(u8, module, "VCA") or std.mem.eql(u8, module, "ENV-2") or std.mem.startsWith(u8, module, "AMP") or std.mem.startsWith(u8, module, "A ") or std.mem.startsWith(u8, module, "L ")) ui_style.mod else ui_style.vfd;
     const font = &ui.fonts.legend;
     const header = area.cutTop(13);
-    const title = if (std.mem.eql(u8, module, "ENV")) "ENVELOPE" else if (rc) disp.nameSlice() else module;
-    ui.textIn(font, header, title, pen, .left, false);
+    const title = if (std.mem.eql(u8, module, "ENV")) "ENVELOPE" else disp.nameSlice();
+    var heading: [32]u8 = undefined;
+    const caption = if (jp) std.fmt.bufPrint(&heading, "{s}{s}{s}", .{ title, if (inverse) " INV" else "", if (follow) " KEY" else "" }) catch title else if (cb) module else title;
+    ui.textIn(font, header, caption, pen, .left, false);
     var buf: [32]u8 = undefined;
     if (active) |a| {
-        const txt = std.fmt.bufPrint(&buf, "{s} {d:.0}%", .{ names[@backingInt(a)], level * 100 }) catch "";
-        if (font.measure(title) + font.measure(txt) + 4 <= header.w) ui.textIn(font, header, txt, ui_style.text, .right, false);
+        const txt = if (bipolar)
+            std.fmt.bufPrint(&buf, "{s} {d:.1}V", .{ if (a == .sustain) "ZERO" else names[@backingInt(a)], raw.? }) catch ""
+        else
+            std.fmt.bufPrint(&buf, "{s} {d:.0}%", .{ names[@backingInt(a)], level * (if (inverse) @as(f64, -100) else 100) }) catch "";
+        if (font.measure(caption) + font.measure(txt) + 4 <= header.w) ui.textIn(font, header, txt, ui_style.text, .right, false);
     }
     const bar = area.cutRight(4);
     ui.rect(bar, pen.alpha(33));
     const height: i32 = @intFromFloat(@round(level * @as(f64, @floatFromInt(bar.h))));
-    if (height > 0) ui.rect(Rect.xywh(bar.x, bar.bottom() - height, bar.w, height), pen);
+    const zero = if (bipolar) @divFloor(bar.h, 2) else 0;
+    if (raw != null) ui.rect(Rect.xywh(bar.x, if (inverse) bar.y else bar.bottom() - @max(zero, height), bar.w, @intCast(@abs(height - zero))), pen);
     _ = area.cutRight(4);
     const order: [6]EnvStage = if (rc) .{ .delay, .attack, .decay, .sustain, .hold, .release } else .{ .delay, .attack, .hold, .decay, .sustain, .release };
     var widths: [6]f32 = .{ norm[0], norm[1], norm[2], norm[3], 0.4, norm[5] };
@@ -4781,18 +4861,22 @@ fn drawEnvDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) v
     const plot = area.inset(2);
     const base: f32 = @floatFromInt(plot.bottom());
     const h: f32 = @floatFromInt(plot.h);
-    const sus = norm[4];
+    const sus = if (bipolar) 0.5 else if (inverse) 1 - norm[4] else norm[4];
+    if (inverse) {
+        initial = 1;
+        peak = 0;
+    }
     ui.rect(Rect.xywh(plot.x, @intFromFloat(base - sus * h), plot.w, 1), pen.alpha(50));
     var x: f32 = @floatFromInt(plot.x);
-    var y: f32 = 0;
+    var y: f32 = initial;
     for (order) |part| {
         const i = @backingInt(part);
         if (widths[i] == 0) continue;
         const end = x + widths[i] / total * @as(f32, @floatFromInt(plot.w));
         const target: f32 = switch (part) {
-            .attack => 1,
+            .attack => peak,
             .decay => sus,
-            .release => 0,
+            .release => initial,
             else => y,
         };
         const left: i32 = @intFromFloat(@round(x));
@@ -4824,7 +4908,7 @@ fn drawEnvDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) v
                 .sustain => "S",
                 .release => "R",
             };
-            const txt = if (part == .sustain)
+            const txt = if (bipolar and part == .sustain) "0V" else if (part == .sustain)
                 std.fmt.bufPrint(&buf, "{s}{d:.0}%", .{ tag, v * 100 }) catch ""
             else if (v >= 1)
                 std.fmt.bufPrint(&buf, "{s}{d:.1}s", .{ tag, v }) catch ""
@@ -5035,8 +5119,22 @@ fn drawAlgoDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) 
 // back to L4 at R4. Segment widths follow each segment's duration on a
 // compressed (log) scale so fast and slow segments both stay readable.
 
-fn drawEg4Display(self: *FyRawMachine, ui: *Ui, r: Rect, module: []const u8) void {
-    const field = ui.well(r, ui_style.well);
+fn drawEg4Display(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void {
+    const module = disp.sourceSlice();
+    var field = ui.well(r, ui_style.well).inset(3);
+    if (field.w < 72 or field.h < 32) return;
+    const stage = if (disp.kind == .fm_env) liveF64(self, disp.offsets[0]) orelse -1 else -1;
+    const held = stage == 3 and (liveF64(self, disp.offsets[1]) orelse 0) > 0.5;
+    const pitch = std.mem.eql(u8, module, "PEG");
+    const col = if (pitch) ui_style.mod else ui_style.vfd;
+    const font = &ui.fonts.legend;
+    const header = field.cutTop(14);
+    ui.textIn(font, header, module, col, .left, false);
+    const stages = [_][]const u8{ "STAGE 1", "STAGE 2", "STAGE 3", "RELEASE" };
+    const status = if (held) "HOLD L3" else if (stage >= 0 and stage < 4) stages[@intFromFloat(stage)] else "";
+    ui.textIn(font, header, status, ui_style.text, .right, false);
+    const details = field.w >= 280 and field.h >= 42;
+    var footer = field.cutBottom(if (details) 15 else 0);
     // DX7 units: rates and levels 0..99. A pitch EG [module "PEG"] centres
     // at level 50.
     var rate: [4]f64 = undefined;
@@ -5044,16 +5142,14 @@ fn drawEg4Display(self: *FyRawMachine, ui: *Ui, r: Rect, module: []const u8) voi
     inline for (0..4) |k| {
         var lb: [2]u8 = undefined;
         lb = .{ 'R', '1' + k };
-        rate[k] = controlValueByLabel(self, module, &lb) orelse 50;
+        rate[k] = integerByLabel(self, module, &lb) orelse 50;
         lb = .{ 'L', '1' + k };
-        level[k] = (controlValueByLabel(self, module, &lb) orelse 50) / 99.0;
+        level[k] = (integerByLabel(self, module, &lb) orelse 50) / 99.0;
     }
-    ui.clip(field);
-    defer ui.unclip();
     const x0: f32 = @as(f32, @floatFromInt(field.x)) + 2.5;
     const w: f32 = @as(f32, @floatFromInt(field.w)) - 5;
-    const top: f32 = @as(f32, @floatFromInt(field.y)) + 12.5;
-    const h: f32 = @as(f32, @floatFromInt(field.h)) - 15;
+    const top: f32 = @as(f32, @floatFromInt(field.y)) + 2.5;
+    const h: f32 = @as(f32, @floatFromInt(field.h)) - 5;
     if (w <= 1 or h <= 1) return;
     const base = top + h;
     // Segment starts/ends: L4→L1, L1→L2, L2→L3, [hold L3], L3→L4.
@@ -5069,26 +5165,41 @@ fn drawEg4Display(self: *FyRawMachine, ui: *Ui, r: Rect, module: []const u8) voi
     }
     const hold: f32 = 1.2;
     const total = seg_w[0] + seg_w[1] + seg_w[2] + hold + seg_w[3];
-    const col = ui_style.vfd;
+    for ([_]f32{ 0.25, 0.5, 0.75 }) |line| {
+        ui.rect(Rect.xywh(field.x, @intFromFloat(base - h * line), field.w, 1), col.alpha(if (pitch and line == 0.5) 100 else 30));
+    }
     var x = x0;
     for (0..4) |k| {
         if (k == 3) {
             const hx = x + w * hold / total;
             const ly = base - @as(f32, @floatCast(level[2])) * h;
-            ui.line(x, ly, hx, ly, col.alpha(150));
+            ui.line(x, ly, hx, ly, if (held) ui_style.text else col.alpha(125));
             x = hx;
         }
         const nx = x + w * seg_w[k] / total;
-        ui.line(x, base - @as(f32, @floatCast(from[k])) * h, nx, base - @as(f32, @floatCast(to[k])) * h, col);
+        const lit = !held and stage == @as(f64, @floatFromInt(k));
+        const y = base - @as(f32, @floatCast(to[k])) * h;
+        const edge: i32 = @intFromFloat(nx);
+        if (lit) ui.rect(Rect.xywh(@intFromFloat(x), field.y, edge - @as(i32, @intFromFloat(x)), field.h), col.alpha(44));
+        ui.rect(Rect.xywh(edge, field.y, 1, field.h), col.alpha(54));
+        ui.line(x, base - @as(f32, @floatCast(from[k])) * h, nx, y, if (lit) ui_style.text else col);
+        ui.rect(Rect.xywh(edge - 1, @as(i32, @intFromFloat(y)) - 1, 3, 3), col);
         x = nx;
     }
-    _ = ui.text(&ui.fonts.legend, field.x + 2, field.y, module, col.alpha(150));
+    if (details) {
+        for (0..4) |k| {
+            const slot = footer.cutLeft(@divFloor(footer.w, @as(i32, @intCast(4 - k))));
+            var buf: [24]u8 = undefined;
+            const text = std.fmt.bufPrint(&buf, "R{d} {d:.0} L{d} {d:.0}", .{ k + 1, rate[k], k + 1, level[k] * 99 }) catch "";
+            ui.textIn(font, slot, text, if ((held and k == 2) or (!held and stage == @as(f64, @floatFromInt(k)))) col else ui_style.text_dim, .center, false);
+        }
+    }
 }
 
-fn controlValueByLabel(self: *const FyRawMachine, module: []const u8, label: []const u8) ?f64 {
+fn integerByLabel(self: *const FyRawMachine, module: []const u8, label: []const u8) ?f64 {
     for (self.desc.controls[0..self.desc.control_count], 0..) |*ctl, i| {
         if (std.mem.eql(u8, ctl.moduleSlice(), module) and std.mem.eql(u8, ctl.label[0..ctl.label_len], label))
-            return normToValue(ctl.*, self.controlNorm(i));
+            return intRangeValue(ctl.*, self.shownNorm(i));
     }
     return null;
 }
@@ -5367,6 +5478,35 @@ fn modalComb(self: *FyRawMachine, ui: *Ui, r: Rect, pre: []const u8, hz: f64) vo
         const x = rulerX(area, @log2(rel), 5);
         const h: i32 = @intFromFloat(@round(@as(f64, @floatFromInt(area.h)) / (1 + 0.7 * damp * k)));
         ui.rect(Rect.xywh(x - 1, area.bottom() - h, 3, h), if (i == 0) ui_style.vfd else ui_style.mod);
+    }
+}
+
+// The 404 runs all six triggers in one state. Read the actual envelopes,
+// including both snare components and the closed hat choking the open hat.
+fn drawDrumDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void {
+    var field = ui.well(r, ui_style.well).inset(3);
+    const notes = self.desc.noteLabels();
+    if (notes.len != 6 or field.h < 32) return;
+    for (notes, 0..) |note, i| {
+        var pad = field.cutLeft(@divFloor(field.w, @as(i32, @intCast(6 - i)))).insetXY(2, 0);
+        const body = self.uiStateF64(0, disp.offsets[i]);
+        const env = if (i == 1) @max(body, self.uiStateF64(0, disp.offsets[6])) else body;
+        const level = tailHeight(@floatCast(env), 16);
+        const pen = if (i == 3 or i == 5) ui_style.mod else ui_style.vfd;
+        const header = pad.cutTop(16);
+        var buf: [24]u8 = undefined;
+        const name = switch (note.pitch) {
+            42 => "CLOSED HAT",
+            46 => "OPEN HAT",
+            else => note.labelSlice(),
+        };
+        const key = std.fmt.bufPrint(&buf, "{d}  {s}", .{ note.pitch, name }) catch "";
+        ui.textIn(&ui.fonts.legend, header, key, if (level > 0) pen else ui_style.text_dim, .center, false);
+        for (0..16) |k| {
+            const step: i32 = @intCast(k);
+            const seg = pad.cutLeft(@divFloor(pad.w, 16 - step));
+            ui.rect(Rect.xywh(seg.x, seg.y + 2, seg.w - 1, seg.h - 4), if (step < level) pen else pen.alpha(32));
+        }
     }
 }
 

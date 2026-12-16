@@ -256,7 +256,7 @@ pub const Strip = struct {
     }
 };
 
-pub const DisplayKind = enum { adsr, waveform, meter, response, algo, eg4, zones, segments, dynamics, taps, decay, graphic, wavetable, filter, lfo, env, dock, scope, matrix, chorus, heads, sideband, tuning, rotor, sweep, tape, kit, rc_env };
+pub const DisplayKind = enum { adsr, waveform, meter, response, algo, eg4, zones, segments, dynamics, taps, decay, graphic, wavetable, filter, lfo, env, dock, scope, matrix, chorus, heads, sideband, tuning, rotor, sweep, tape, kit, rc_env, jp_env, cb_env, fm_env, drums, pitch };
 
 /// Wavetable display slots: the newest voice's position and warp amount
 /// (state byte offsets), then the frames in each bank table.
@@ -868,6 +868,11 @@ pub fn read(host: *FyHost) !Desc {
             25 => .tape,
             26 => .kit,
             27 => .rc_env,
+            28 => .jp_env,
+            29 => .cb_env,
+            30 => .fm_env,
+            31 => .drums,
+            32 => .pitch,
             else => return error.InvalidMachineDesc,
         };
         out.source_len = try copyText(&out.source, cstrSlice(disp.sources));
@@ -892,10 +897,17 @@ pub fn read(host: *FyHost) !Desc {
             },
             else => {},
         }
-        if (out.kind == .rotor or out.kind == .heads or out.kind == .kit or out.kind == .rc_env) {
-            const raw = [_]Fy.Value{ disp.off0, disp.off1, disp.off2, disp.off3 };
-            const count: usize = if (out.kind == .rotor or out.kind == .rc_env) 4 else 1;
-            for (out.offsets[0..count], raw[0..count]) |*o, v| {
+        const offset_count: usize = switch (out.kind) {
+            .rotor, .rc_env => 4,
+            .jp_env => 3,
+            .cb_env, .fm_env => 2,
+            .heads, .kit, .pitch => 1,
+            .drums => 7,
+            else => 0,
+        };
+        if (offset_count > 0) {
+            const raw = [_]Fy.Value{ disp.off0, disp.off1, disp.off2, disp.off3, disp.off4, disp.off5, disp.off6 };
+            for (out.offsets[0..offset_count], raw[0..offset_count]) |*o, v| {
                 const off = asInt(v);
                 if (off < 0 or @as(usize, @intCast(off)) + 8 > d.state_size) return error.InvalidMachineDesc;
                 o.* = @intCast(off);
@@ -1177,7 +1189,8 @@ test "descriptor walker reads the drum2 note map" {
     try testing.expectEqual(@as(usize, 30), d.control_count);
     try testing.expectEqual(@as(usize, 7), d.strip_count);
     try testing.expectEqual(@as(usize, 2), d.const_count);
-    try testing.expectEqual(@as(usize, 1), d.row_count);
+    try testing.expectEqual(@as(usize, 2), d.row_count);
+    try testing.expectEqual(DisplayKind.drums, d.displays[0].kind);
 
     // Snare controls land past the kick params region (offset computed in
     // fy as KickParams.size + SnareParams.field).

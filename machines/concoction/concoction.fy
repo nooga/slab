@@ -57,7 +57,7 @@ include "../lib/manifest.fy"
   8 voices!
   ConcoctionState.size  state-size!
   ConcoctionParams.size params-size!
-  1240.0 panel-w!
+  1140.0 panel-w!
 
   "bank" ConcoctionParams.bank ConcoctionParams.bank-frames "assets/bank.wav" wavetable
   "wt-a" ConcoctionParams.wt-a ConcoctionParams.wt-a-frames "assets/kick.wav" wavetable
@@ -77,7 +77,7 @@ include "../lib/manifest.fy"
   "OSC A" "FILT"  "cn-a-filt"  ConcoctionParams.a-filt  1 switch cn-onoff as-button
 
   ( ── OSC B ── )
-  "OSC B" "ON"    "cn-b-on"    ConcoctionParams.b-on    0 switch cn-onoff as-button
+  "OSC B" "ON"    "cn-b-on"    ConcoctionParams.b-on    0 switch cn-onoff as-button span-rows
   "OSC B" "TABLE" "cn-b-table" ConcoctionParams.b-table 0 switch cn-tables
   "OSC B" "POS"   "cn-b-pos"   ConcoctionParams.b-pos   0.0 1.0 0.0 curve-lin knob
   "OSC B" "OCT"   "cn-b-oct"   ConcoctionParams.b-oct   -4.0 4.0 0.0 int-step
@@ -109,7 +109,7 @@ include "../lib/manifest.fy"
   "FILTER" "RES"    "cn-f-res"  ConcoctionParams.f-res   0.0 1.0 0.0 curve-lin knob
   "FILTER" "DRIVE"  "cn-f-drive" ConcoctionParams.f-drive 0.0 1.0 0.0 curve-lin knob
   "FILTER" "KEY"    "cn-f-key"  ConcoctionParams.f-key   0.0 1.0 0.0 curve-lin knob
-  "FILTER" "ENV"    "cn-f-env"  ConcoctionParams.f-env   -1.0 1.0 0.0 curve-lin knob
+  "FILTER" "ENV2"    "cn-f-env"  ConcoctionParams.f-env   -1.0 1.0 0.0 curve-lin knob
 
   ( ── envelopes ── )
   "AMP" "ATK"  "cn-e1-a" ConcoctionParams.e1-a 0.0005 10.0 0.0005 curve-exp knob as-fader
@@ -176,8 +176,8 @@ include "../lib/manifest.fy"
   "SLOT 8" "AMT" "cn-m8-amt" ConcoctionParams.m-amt  56 + -1.0 1.0 0.0 curve-lin knob
 
   ( ── strips ── )
-  "OSC A" 6 strip  "OSC B" 6 strip
-  "SUB" 5 strip  "NOISE" 3 strip  "FILTER" 6 strip
+  "OSC A" 6 strip  "OSC B" 7 strip
+  "SUB" 5 strip  "NOISE" 3 strip  "FILTER" 3 strip
   "AMP" 5 strip  "FILTER ENV" 4 strip  "PITCH" 5 strip  "OUT" 2 strip
   "LFO 1" 5 strip  "LFO 2" 5 strip  "MOD ENV" 4 strip
   "SLOT 1" 3 strip  "SLOT 2" 3 strip  "SLOT 3" 3 strip  "SLOT 4" 3 strip
@@ -190,6 +190,8 @@ include "../lib/manifest.fy"
   "ENV3" 2 ConcoctionState.e3 EnvD.level + 0 mod-source
   "VEL"  5 ConcoctionState.velo 0 mod-source
   "NOTE" 6 ConcoctionState.note 1 mod-source
+  "PRESS" 7 ConcoctionState.press 0 mod-source
+  "SLIDE" 8 ConcoctionState.slide 0 mod-source
   "RAND" 9 ConcoctionState.rnd 1 mod-source
   "cn-a-pos"     1 ConcoctionState.a-pos  mod-dest
   "cn-b-pos"     2 ConcoctionState.b-pos  mod-dest
@@ -218,9 +220,10 @@ include "../lib/manifest.fy"
   "FILTER VIEW" "cn-f" ConcoctionState.cut-hz ConcoctionState.res-v filter-display
   "LFO 1 VIEW" "cn-l1" ConcoctionState.l1-ph ConcoctionState.l1-v lfo-display
   "LFO 2 VIEW" "cn-l2" ConcoctionState.l2-ph ConcoctionState.l2-v lfo-display
-  "AMP ADSR" "AMP" ConcoctionState.e1 EnvD.level + ConcoctionState.e1 EnvD.stage + env-display
-  "FILTER ADSR" "FILTER ENV" ConcoctionState.e2 EnvD.level + ConcoctionState.e2 EnvD.stage + env-display
-  "MOD ADSR" "MOD ENV" ConcoctionState.e3 EnvD.level + ConcoctionState.e3 EnvD.stage + env-display
+  "ENV1  AMP" "AMP" ConcoctionState.e1 EnvD.level + ConcoctionState.e1 EnvD.stage + env-display
+  "ENV2  FILTER" "FILTER ENV" ConcoctionState.e2 EnvD.level + ConcoctionState.e2 EnvD.stage + env-display
+  "ENV3  MOD" "MOD ENV" ConcoctionState.e3 EnvD.level + ConcoctionState.e3 EnvD.stage + env-display
+  "PITCH EG" "cn-p" ConcoctionState.pe pitch-display
   "SCOPE" scope-display
   "MATRIX" matrix-display
 
@@ -228,20 +231,20 @@ include "../lib/manifest.fy"
   "OSC" page
     0.2 row  1.0 cell  "MOD DOCK" 1.0 item
     1.0 row  1.0 cell  "OSC A" 1.0 item  "OSC A VIEW" 1.2 item
-             1.0 cell  "OSC B" 1.0 item  "OSC B VIEW" 1.2 item
+             1.2 cell  "OSC B" 1.0 item  "OSC B VIEW" 1.2 item
              0.5 cell  "SUB" 1.0 item  "NOISE" 1.0 item
-             0.9 cell  "FILTER" 1.0 item  "FILTER VIEW" 1.2 item
+             0.6 cell  "FILTER" 1.0 item  "FILTER VIEW" 1.2 item
   "MOD" page
     0.2 row  1.0 cell  "MOD DOCK" 1.0 item
     1.0 row  1.0 cell  "LFO 1" 1.0 item  "LFO 1 VIEW" 1.0 item
              1.0 cell  "LFO 2" 1.0 item  "LFO 2 VIEW" 1.0 item
-             1.0 cell  "FILTER ENV" 1.0 item  "FILTER ADSR" 0.8 item
-             1.0 cell  "MOD ENV" 1.0 item  "MOD ADSR" 0.8 item
+             1.0 cell  "FILTER ENV" 1.0 item  "ENV2  FILTER" 0.8 item
+             1.0 cell  "MOD ENV" 1.0 item  "ENV3  MOD" 0.8 item
     0.6 row  1.0 cell  "MATRIX" 1.0 item
   "VOICE" page
     0.2 row  1.0 cell  "MOD DOCK" 1.0 item
-    1.0 row  1.0 cell  "AMP" 1.0 item  "AMP ADSR" 0.8 item
-             0.9 cell  "PITCH" 1.0 item  "OUT" 1.0 item
+    1.0 row  1.0 cell  "AMP" 1.0 item  "ENV1  AMP" 0.8 item
+             0.9 cell  "PITCH" 0.0 item  "PITCH EG" 1.0 item  "OUT" 0.0 item
              1.3 cell  "SCOPE" 1.0 item
 
   machine-desc

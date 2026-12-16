@@ -112,7 +112,10 @@ pub fn wavetableView(ui: *Ui, r: Rect, o: Osc) void {
     const side = area.cutRight(side_w);
     _ = area.cutRight(2);
     waterfall(ui, area, o);
-    cycleView(ui, side, o);
+    var cycle = side;
+    _ = cycle.cutTop(18);
+    ui.rect(side.takeTop(18), style.well);
+    cycleView(ui, cycle, o);
 }
 
 /// Every frame stacked in depth, the front frame at the bottom left and
@@ -125,7 +128,7 @@ pub fn waterfall(ui: *Ui, r: Rect, o: Osc) void {
     ui.clip(inner);
     defer ui.unclip();
     const fw: f32 = @floatFromInt(inner.w);
-    const fh: f32 = @floatFromInt(inner.h);
+    const fh: f32 = @floatFromInt(@max(1, inner.h - 14));
     const depth_x = fw * 0.22;
     const depth_y = fh * 0.42;
     const g = Geom{
@@ -308,10 +311,11 @@ pub fn response(kind: FilterKind, hz: f32, fc: f32, res: f32) Cx {
 /// have it (blue when something moves it) and, lit, where it is now.
 /// `knob` and `live` are cutoff Hz and resonance.
 pub fn filterView(ui: *Ui, r: Rect, kind: FilterKind, caption: []const u8, knob: [2]f32, live: ?[2]f32) void {
-    const inner = ui.well(r, style.well);
+    var inner = ui.well(r, style.well);
     if (inner.w < 16 or inner.h < 16) return;
     ui.clip(inner);
     defer ui.unclip();
+    const header = inner.cutTop(14);
     const fx: f32 = @floatFromInt(inner.x);
     const fw: f32 = @floatFromInt(inner.w);
     const fy: f32 = @floatFromInt(inner.y);
@@ -343,10 +347,10 @@ pub fn filterView(ui: *Ui, r: Rect, kind: FilterKind, caption: []const u8, knob:
     var buf: [32]u8 = undefined;
     const hz = (live orelse knob)[0];
     const s = if (hz >= 1000)
-        std.fmt.bufPrint(&buf, "{s} {d:.2}K", .{ caption, hz / 1000 }) catch ""
+        std.fmt.bufPrint(&buf, "{s}  {d:.2} kHz", .{ caption, hz / 1000 }) catch ""
     else
-        std.fmt.bufPrint(&buf, "{s} {d:.0}", .{ caption, hz }) catch "";
-    ui.textIn(&ui.fonts.legend, Rect.xywh(inner.x + 3, inner.y + 2, inner.w, 10), s, style.vfd.alpha(170), .left, false);
+        std.fmt.bufPrint(&buf, "{s}  {d:.0} Hz", .{ caption, hz }) catch "";
+    ui.textIn(&ui.fonts.legend, header.insetXY(3, 0), s, style.vfd, .left, false);
 }
 
 // ── LFO ──────────────────────────────────────────────────────────────
@@ -391,10 +395,12 @@ pub fn lfoValue(shape: LfoShape, ph: f32, cycle: u64) f32 {
 /// voice plays, its phase and value riding it. `live` is phase, value.
 /// S&H holds one value a cycle: the voice's, or a preview without one.
 pub fn lfoView(ui: *Ui, r: Rect, shape: LfoShape, uni: bool, caption: []const u8, live: ?[2]f32) void {
-    const inner = ui.well(r, style.well);
+    var inner = ui.well(r, style.well);
     if (inner.w < 16 or inner.h < 12) return;
     ui.clip(inner);
     defer ui.unclip();
+    if (inner.h < 24) return;
+    const header = inner.cutTop(14);
     const v = inner.insetXY(2, 3);
     const fx: f32 = @floatFromInt(v.x);
     const fw: f32 = @floatFromInt(v.w);
@@ -424,7 +430,7 @@ pub fn lfoView(ui: *Ui, r: Rect, shape: LfoShape, uni: bool, caption: []const u8
         const on = if (shape == .sh) l[1] else if (uni) (raw + 1) / 2 else raw;
         ui.rect(Rect.xywh(@as(i32, @intFromFloat(px)) - 1, @as(i32, @intFromFloat(Y.of(on, uni, fy, fh))) - 1, 3, 3), style.text);
     }
-    ui.textIn(&ui.fonts.legend, Rect.xywh(inner.x + 3, inner.y + 2, inner.w, 10), caption, style.vfd.alpha(170), .left, false);
+    ui.textIn(&ui.fonts.legend, header.insetXY(3, 0), caption, style.vfd, .left, false);
 }
 
 // ── Modulation ───────────────────────────────────────────────────────

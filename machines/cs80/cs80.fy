@@ -98,7 +98,7 @@ include "../lib/manifest.fy"
   stereo
   CbState.size  state-size!
   CbParams.size params-size!
-  1090.0 panel-w!
+  1220.0 panel-w!
   "bbd" CbState.buf CbState.buf-len 0.02 buffer
 
   cb-chan-i
@@ -152,6 +152,10 @@ include "../lib/manifest.fy"
   "SUB OSC" 5 strip  "TOUCH RESPONSE" 4 strip  "KEYBOARD" 4 strip
   "RING MOD" 5 strip  "CHORUS" 3 strip  "MASTER" 5 strip
   "PITCH" 4 strip  "SUSTAIN" 2 strip
+  "VCF I EG" "VCF I" CbState.c1 CbChan.fy + CbState.c1 CbChan.fstage + cb-env-display
+  "VCA I EG" "VCA I" CbState.c1 CbChan.ay + CbState.c1 CbChan.astage + cb-env-display
+  "VCF II EG" "VCF II" CbState.c2 CbChan.fy + CbState.c2 CbChan.fstage + cb-env-display
+  "VCA II EG" "VCA II" CbState.c2 CbChan.ay + CbState.c2 CbChan.astage + cb-env-display
   "SCOPE" scope-display
 
   ( VOICE: the two channels as the CS-80's top panel stacks them )
@@ -161,11 +165,13 @@ include "../lib/manifest.fy"
       0.9 cell  "VCF I" 1.0 item
       0.7 cell  "VCA I" 1.0 item
       0.26 cell  "TOUCH I" 1.0 item
+      0.75 cell  "VCF I EG" 1.0 item  "VCA I EG" 1.0 item
     1.0 row
       0.7 cell  "VCO II" 1.0 item
       0.9 cell  "VCF II" 1.0 item
       0.7 cell  "VCA II" 1.0 item
       0.26 cell  "TOUCH II" 1.0 item
+      0.75 cell  "VCF II EG" 1.0 item  "VCA II EG" 1.0 item
   ( CONTROL: the levers under the keyboard lid )
   "CONTROL" page
     1.0 row

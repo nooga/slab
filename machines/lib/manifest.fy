@@ -586,6 +586,14 @@ struct: AssetDesc   ptr next  ptr name  ptr ptr-offset  ptr len-offset  ptr sr-o
   20 swap DisplayDesc.kind!
   _mf-append-disp
 ;
+: pitch-display  ( name prefix level-off -- )
+  DisplayDesc.alloc
+  DisplayDesc.off0!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  32 swap DisplayDesc.kind!
+  _mf-append-disp
+;
 : sideband-display  21 _mf-readout ;
 : tuning-display  22 _mf-readout ;
 : tape-display  25 _mf-readout ;
@@ -620,6 +628,49 @@ struct: AssetDesc   ptr next  ptr name  ptr ptr-offset  ptr len-offset  ptr sr-o
   swap cstr-new swap DisplayDesc.sources!
   swap cstr-new swap DisplayDesc.name!
   27 swap DisplayDesc.kind!
+  _mf-append-disp
+;
+
+: jp-env-display  ( name module off0 off1 off2 -- )
+  DisplayDesc.alloc
+  DisplayDesc.off2!
+  DisplayDesc.off1!
+  DisplayDesc.off0!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  28 swap DisplayDesc.kind!
+  _mf-append-disp
+;
+: cb-env-display  ( name module off0 off1 -- )
+  DisplayDesc.alloc
+  DisplayDesc.off1!
+  DisplayDesc.off0!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  29 swap DisplayDesc.kind!
+  _mf-append-disp
+;
+: fm-env-display  ( name module off0 off1 -- )
+  DisplayDesc.alloc
+  DisplayDesc.off1!
+  DisplayDesc.off0!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  30 swap DisplayDesc.kind!
+  _mf-append-disp
+;
+: drum-display  ( name module off0 off1 off2 off3 off4 off5 off6 -- )
+  DisplayDesc.alloc
+  DisplayDesc.off6!
+  DisplayDesc.off5!
+  DisplayDesc.off4!
+  DisplayDesc.off3!
+  DisplayDesc.off2!
+  DisplayDesc.off1!
+  DisplayDesc.off0!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  31 swap DisplayDesc.kind!
   _mf-append-disp
 ;
 
