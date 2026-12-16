@@ -589,6 +589,14 @@ struct: AssetDesc   ptr next  ptr name  ptr ptr-offset  ptr len-offset  ptr sr-o
 : sideband-display  21 _mf-readout ;
 : tuning-display  22 _mf-readout ;
 : tape-display  25 _mf-readout ;
+: kit-display  ( name piece-off -- )
+  DisplayDesc.alloc
+  DisplayDesc.off0!
+  "" cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  26 swap DisplayDesc.kind!
+  _mf-append-disp
+;
 
 ( Rotor speeds in turns per sample. )
 : rotor-display  ( name prefix horn-off drum-off horn-phase drum-phase -- )

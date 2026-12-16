@@ -116,6 +116,11 @@ second polarization, and key and pedal noise.
 
 ## Skinwork Kit
 
+The panel has six vertical channels with matching Tune, Decay and Level
+rows. PLAY groups stick and wire response, glide and bloom, width and kit
+level. The strip above them shows the main MIDI note for each piece and
+flashes for 120 ms on a hit, including alternate notes and octave folds.
+
 Twelve voices, `note-pitch`, on the GM map. Notes outside 35–59 fold
 into it by octave.
 

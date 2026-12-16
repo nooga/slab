@@ -6,6 +6,8 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Skinwork Kit aligns six drum channels under a live twelve-piece MIDI map.
+
 - Verb shows four beats of input and stereo reverb alongside a selectable
   decay estimate. Tape shows bandwidth, head bump and hiss as you edit.
 - Compressor meters now sit above the curves. Bus labels timing and filter

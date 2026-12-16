@@ -30,39 +30,43 @@ include "../lib/manifest.fy"
   41 "LT" note-label  45 "MT" note-label  48 "HT" note-label
   42 "CH" note-label  44 "PH" note-label  46 "OH" note-label
   49 "CRASH" note-label  51 "RIDE" note-label  53 "BELL" note-label
-  760.0 panel-w!
+  536.0 panel-w!
+  ( The label order follows KitState.piece. )
+  "HITS" KitState.piece kit-display
 
   "KICK" "TUNE"  "sk-kick-tune"  KitParams.kick-tune  -12.0 12.0 0.0 curve-lin knob
   "KICK" "DECAY" "sk-kick-decay" KitParams.kick-decay 0.25 4.0 1.0 curve-exp knob
   "KICK" "LEVEL" "sk-kick-level" KitParams.kick-level 0.0 1.0 0.8 curve-pow knob
-  "KICK" 3 strip
+  "KICK" 1 strip
   "SNARE" "TUNE"  "sk-snare-tune"  KitParams.snare-tune  -12.0 12.0 0.0 curve-lin knob
   "SNARE" "DECAY" "sk-snare-decay" KitParams.snare-decay 0.25 4.0 1.0 curve-exp knob
   "SNARE" "LEVEL" "sk-snare-level" KitParams.snare-level 0.0 1.0 0.8 curve-pow knob
-  "SNARE" 3 strip
+  "SNARE" 1 strip
   "TOMS" "TUNE"  "sk-tom-tune"  KitParams.tom-tune  -12.0 12.0 0.0 curve-lin knob
   "TOMS" "DECAY" "sk-tom-decay" KitParams.tom-decay 0.25 4.0 1.0 curve-exp knob
   "TOMS" "LEVEL" "sk-tom-level" KitParams.tom-level 0.0 1.0 0.8 curve-pow knob
-  "TOMS" 3 strip
+  "TOMS" 1 strip
   "HATS" "TUNE"  "sk-hat-tune"  KitParams.hat-tune  -12.0 12.0 0.0 curve-lin knob
   "HATS" "DECAY" "sk-hat-decay" KitParams.hat-decay 0.25 4.0 1.0 curve-exp knob
   "HATS" "LEVEL" "sk-hat-level" KitParams.hat-level 0.0 1.0 0.7 curve-pow knob
-  "HATS" 3 strip
+  "HATS" 1 strip
   "CRASH" "TUNE"  "sk-crash-tune"  KitParams.crash-tune  -12.0 12.0 0.0 curve-lin knob
   "CRASH" "DECAY" "sk-crash-decay" KitParams.crash-decay 0.25 4.0 1.0 curve-exp knob
   "CRASH" "LEVEL" "sk-crash-level" KitParams.crash-level 0.0 1.0 0.7 curve-pow knob
-  "CRASH" 3 strip
+  "CRASH" 1 strip
   "RIDE" "TUNE"  "sk-ride-tune"  KitParams.ride-tune  -12.0 12.0 0.0 curve-lin knob
   "RIDE" "DECAY" "sk-ride-decay" KitParams.ride-decay 0.25 4.0 1.0 curve-exp knob
   "RIDE" "LEVEL" "sk-ride-level" KitParams.ride-level 0.0 1.0 0.7 curve-pow knob
-  "RIDE" 3 strip
+  "RIDE" 1 strip
   "PLAY" "STICK" "sk-stick" KitParams.stick -1.0 1.0 0.0 curve-lin knob
   "PLAY" "WIRES" "sk-wires" KitParams.wires 0.0 1.0 0.7 curve-lin knob
   "PLAY" "GLIDE" "sk-glide" KitParams.glide 0.0 2.0 1.0 curve-lin knob
   "PLAY" "BLOOM" "sk-bloom" KitParams.bloom 0.0 2.0 1.0 curve-lin knob
   "PLAY" "WIDTH" "sk-width" KitParams.width 0.0 1.0 0.6 curve-lin knob
   "PLAY" "LEVEL" "sk-level" KitParams.level 0.0 1.0 0.7 curve-pow knob
-  "PLAY" 3 strip
+  "PLAY" 2 strip
+  0.3 row
+    1.0 cell "HITS" 1.0 item
   1.0 row
     1.0 cell  "KICK" 1.0 item
     1.0 cell  "SNARE" 1.0 item
