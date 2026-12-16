@@ -220,7 +220,7 @@ pub fn draw(ui: *Ui, r: Rect, a: Args) Result {
         ctl.display(ui, len_r, len_s, .{ .align_ = .right, .large = true, .flush = true, .color = style.vfd.mix(style.well, 0.15) });
         menu.tip(ui, len_r, "Song length: to the END marker, else the last clip");
     }
-    meterTile(ui, bar.cutLeft(76), a.meter_state);
+    meterTile(ui, bar.cutLeft(76), a.meter_state, pos.bar);
     clickTile(ui, bar.cutLeft(CLICK_W), a.click, &res);
 
     // Snap: a select, finer upward.
@@ -571,9 +571,10 @@ fn clickTile(ui: *Ui, r: Rect, click: *click_mod.Click, res: *Result) void {
 /// Time signature of bar 0: drag the numerator, right-click for the
 /// denominator menu. Edits stage through MeterState (adopted at the next
 /// bar boundary).
-fn meterTile(ui: *Ui, r: Rect, state: *meter_mod.MeterState) void {
+fn meterTile(ui: *Ui, r: Rect, state: *meter_mod.MeterState, bar: u32) void {
     const wid = ui.id("meter");
     const base = state.liveMap().points[0];
+    const current = state.liveMap().segmentForBar(bar);
     const b = ui.behavior(wid, r, false);
     if (b.pressed) ui.drag_acc = @floatFromInt(base.numerator);
     if (b.held) {
@@ -587,9 +588,10 @@ fn meterTile(ui: *Ui, r: Rect, state: *meter_mod.MeterState) void {
         if (menu.pick(DENOM_MENU_KEY, &DENOM_ITEMS)) |id| state.editMeterAt(0, base.numerator, @intCast(id));
     }
     var buf: [16]u8 = undefined;
-    const s = std.fmt.bufPrint(&buf, "{d}/{d}", .{ base.numerator, base.denominator }) catch "?";
+    const shown = if (ui.active == wid or menu.isOpen(DENOM_MENU_KEY)) base else current;
+    const s = std.fmt.bufPrint(&buf, "{d}/{d}", .{ shown.numerator, shown.denominator }) catch "?";
     ctl.display(ui, r, s, .{ .align_ = .center, .large = true, .flush = true, .color = if (ui.active == wid) style.vfd_hi else style.vfd });
-    menu.tip(ui, r, "Meter: drag numerator, right-click denominator");
+    menu.tip(ui, r, "Current meter. Edit the base meter by dragging the numerator or right-clicking for the denominator");
 }
 
 // ── Logo ─────────────────────────────────────────────────────────────

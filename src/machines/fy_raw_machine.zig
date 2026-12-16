@@ -494,6 +494,8 @@ pub const FyRawMachine = struct {
     // A scope-display's ring: the audio thread appends each block's
     // output, mono, and moves the head. UI reads an owned telemetry copy.
     has_scope: bool = false,
+    tail_trace: ?TailTrace = null,
+    show_decay: bool = false, // UI only
     scope_buf: [SCOPE_LEN]f32 = @splat(0),
     scope_head: std.atomic.Value(usize) = .init(0),
     // Generic derived-params hook (params derive-data --): a machine-declared
@@ -722,7 +724,12 @@ pub const FyRawMachine = struct {
         };
         for (desc.displays[0..desc.display_count]) |*d| {
             if (d.kind == .scope) self.has_scope = true;
+            if (d.kind == .decay and desc.stereo) {
+                if (prefixedCtl(self, d.sourceSlice(), "-mix")) |i|
+                    self.tail_trace = .{ .mix_offset = desc.controls[i].offset };
+            }
         }
+        if (self.has_scope) self.tail_trace = null;
         if (presets_mod.dirFromMachinePath(self.preset_dir[0..], path)) |dir| {
             self.preset_dir_len = dir.len;
             self.presets = presets_mod.scanMachine(dir, self.machineId());
@@ -1446,6 +1453,12 @@ pub const FyRawMachine = struct {
         if (v.voice) |vi| @memcpy(v.selected_state[0..shown], self.stateRegion(vi)[0..shown]);
         v.scope_head = self.scope_head.load(.monotonic);
         if (self.has_scope) @memcpy(&v.scope, &self.scope_buf);
+        if (self.tail_trace) |*trace| {
+            v.scope_head = trace.head;
+            @memcpy(v.scope[0..TailTrace.size], self.scope_buf[0..TailTrace.size]);
+            // Cover the time between display requests, then sleep off screen.
+            trace.remaining = @intFromFloat(self.synced_sr * 0.1);
+        }
         v.graphics = @splat(null);
         for (t.probes[0..t.count], 0..) |probe, pi| {
             const samples = &t.graphic_storage[t.versions.ownership.writer * t.count + pi];
@@ -3465,6 +3478,13 @@ fn renderEffectBlock(self: *FyRawMachine, ctx: *const machine.MachineCtx, l: []f
         const e = self.entryArgs(0);
         const args = [_]Fy.Dsp2RawArg{ .{ .ptr = @intFromPtr(&io[0]) }, e[0], e[1], e[2] };
         _ = try caller.callRealtime(l.len, &args);
+        if (self.tail_trace) |*trace| {
+            if (trace.remaining > 0) {
+                trace.push(&self.scope_buf, io, self.readParamF64(trace.mix_offset), ctx.tempo_bpm / (60 * ctx.sample_rate));
+                trace.remaining -|= io.len;
+                if (trace.remaining == 0) trace.clear(&self.scope_buf);
+            }
+        }
         for (l, r, io) |*dl, *dr, f| {
             dl.* = @floatCast(f.out_l);
             dr.* = @floatCast(f.out_r);
@@ -3520,6 +3540,7 @@ fn inputChannels(ctx: *const machine.MachineCtx) struct { ?[*]const f32, ?[*]con
 
 fn resetImpl(state: *anyopaque) void {
     const self: *FyRawMachine = @ptrCast(@alignCast(state));
+    if (self.tail_trace) |*trace| trace.clear(&self.scope_buf);
     defer self.publishDisplay();
     self.adoptAssets();
     self.adoptZoneEdits();
@@ -3765,6 +3786,14 @@ fn itemNatural(self: *const FyRawMachine, ui: *const Ui, it: machine_desc.Layout
         .wavetable => WAVETABLE_MIN,
         .dock => DOCK_MIN,
         .matrix => MATRIX_MIN,
+        .chorus, .sideband => .{ 180, 32 },
+        .tuning => .{ 200, 72 },
+        .sweep => .{ 200, 60 },
+        .heads => .{ 360, 52 },
+        .tape => .{ 304, 44 },
+        .rotor => .{ 200, 68 },
+        .taps => .{ 188, 64 },
+        .decay => .{ 208, 112 },
         else => DISPLAY_MIN,
     };
 }
@@ -4221,6 +4250,8 @@ fn drawDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void
         .meter => drawMeterDisplay(self, ui, r, disp),
         .response => drawResponseDisplay(self, ui, r),
         .dynamics => drawDynamicsDisplay(self, ui, r, disp),
+        .tape, .rotor, .heads, .sideband, .tuning, .sweep => drawEffectReadout(self, ui, r, disp),
+        .chorus => drawChorusDisplay(self, ui, r, disp.sourceSlice()),
         .taps => drawTapsDisplay(self, ui, r, disp),
         .decay => drawDecayDisplay(self, ui, r, disp),
         .graphic => drawGraphicDisplay(self, ui, r, disp),
@@ -5034,9 +5065,14 @@ const DYN_GR_RANGE: f64 = 24.0;
 
 /// The value of control `<prefix><suffix>` ("comp" ++ "-thresh"), or `def`.
 fn prefixedValue(self: *const FyRawMachine, prefix: []const u8, suffix: []const u8, def: f64) f64 {
-    var buf: [64]u8 = undefined;
-    const id = std.fmt.bufPrint(&buf, "{s}{s}", .{ prefix, suffix }) catch return def;
-    return controlValueById(self, id) orelse def;
+    const i = prefixedCtl(self, prefix, suffix) orelse return def;
+    const ctl = self.desc.controls[i];
+    const norm = self.shownNorm(i);
+    return switch (ctl.kind) {
+        .direct_f64 => normToValue(ctl, norm),
+        .switch_sel => ctl.option_values[switchIndex(ctl, norm)],
+        .int_range => intRangeValue(ctl, norm),
+    };
 }
 
 /// A compressor's static gain (dB, <= 0) at input level `in` (dB): soft
@@ -5050,6 +5086,19 @@ fn dynGainDb(in: f64, thr: f64, ratio: f64, knee: f64) f64 {
     return slope * l;
 }
 
+// Match mb-band in multi.fy, including the floor fade and OTT cap.
+fn upwardDb(input: f64, thr: f64, up: f64) f64 {
+    const cap = 12 * (1 + 2 * @max(0, up - 1));
+    return @max(0, @min(cap, input + 60, (thr - 10 - input) * up * 0.5));
+}
+
+test "Multi display follows UP slope, cap and floor" {
+    try std.testing.expectEqual(@as(f64, 0), upwardDb(-36, -18, 0));
+    try std.testing.expectEqual(@as(f64, 4), upwardDb(-36, -18, 1));
+    try std.testing.expectEqual(@as(f64, 12), upwardDb(-44, 0, 1));
+    try std.testing.expectEqual(@as(f64, 2), upwardDb(-58, -18, 1.5));
+}
+
 /// Transfer curve (docs/24): input dB across, output dB up, both
 /// DYN_LO_DB..0; unity dim, the curve in the display pen, THRESH marked,
 /// the detector level as a dot at the gain now applied (so attack and
@@ -5057,26 +5106,41 @@ fn dynGainDb(in: f64, thr: f64, ratio: f64, knee: f64) f64 {
 /// bar down the right edge.
 fn drawDynamicsDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void {
     const field = ui.well(r, ui_style.well);
-    if (field.w < 24 or field.h < 16) return;
+    if (field.w < 24 or field.h < 24) return;
     const pre = disp.sourceSlice();
     const thr = prefixedValue(self, pre, "-thresh", -18);
     const ratio = prefixedValue(self, pre, "-ratio", 4);
     // A mode-dependent knee comes from state (char2); bus2 fixes it at 4.
     const knee_off = disp.dynOffset(.knee);
     const knee = if (knee_off != 0) self.uiStateF64(0, knee_off) else prefixedValue(self, pre, "-knee", 4);
-    const gr = @max(0, self.uiStateF64(0, disp.dynOffset(.gr)));
+    const gr = self.uiStateF64(0, disp.dynOffset(.gr));
     const lvl = self.uiStateF64(0, disp.dynOffset(.lvl));
-    ui.animate();
-
-    var area = field.inset(2);
+    const multi = std.mem.eql(u8, pre, "mlo") or std.mem.eql(u8, pre, "mmid") or std.mem.eql(u8, pre, "mhi");
+    const up = if (multi) prefixedValue(self, "multi", "-up", 0) else 0;
+    const lifting = gr < -0.05;
+    const pen = if (lifting) ui_style.mod else ui_style.vfd;
+    var area = field.inset(3);
+    const header = area.cutTop(14);
+    var buf: [32]u8 = undefined;
+    const meter = std.fmt.bufPrint(&buf, "{s} {d:.1} dB", .{ if (lifting) "UP" else "GR", @abs(gr) }) catch "";
+    ui.textIn(&ui.fonts.legend, header, meter, pen, .left, false);
+    if (header.w >= 116) {
+        const label = if (multi) blk: {
+            const lo = @round(prefixedValue(self, "multi", "-xlo", 120));
+            const hi = @round(prefixedValue(self, "multi", "-xhi", 2500));
+            if (std.mem.eql(u8, pre, "mlo")) break :blk std.fmt.bufPrint(&buf, "<{d:.0} Hz", .{lo}) catch "";
+            if (std.mem.eql(u8, pre, "mhi")) break :blk std.fmt.bufPrint(&buf, ">{d:.0} Hz", .{hi}) catch "";
+            break :blk std.fmt.bufPrint(&buf, "{d:.0}-{d:.0} Hz", .{ lo, hi }) catch "";
+        } else std.fmt.bufPrint(&buf, "T {d:.1}", .{thr}) catch "";
+        ui.textIn(&ui.fonts.legend, header, label, ui_style.text_dim, .right, false);
+    }
     const bar = area.cutRight(5);
     _ = area.cutRight(3);
-    // Square plot, left-aligned: both axes in dB at the same scale.
-    const side = @min(area.w, area.h);
-    const plot_r = Rect.xywh(area.x, area.y + @divFloor(area.h - side, 2), side, side);
+    const plot_r = area;
+    const sy: f32 = @floatFromInt(plot_r.h - 1);
     const px: f32 = @floatFromInt(plot_r.x);
     const py: f32 = @floatFromInt(plot_r.y);
-    const ps: f32 = @floatFromInt(plot_r.w);
+    const ps: f32 = @floatFromInt(plot_r.w - 1);
     const X = struct {
         fn of(db: f64, o: f32, s: f32) f32 {
             return o + @as(f32, @floatCast(std.math.clamp((db - DYN_LO_DB) / -DYN_LO_DB, 0, 1))) * s;
@@ -5087,45 +5151,269 @@ fn drawDynamicsDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Displ
     defer ui.unclip();
     inline for (.{ -36.0, -24.0, -12.0 }) |g| {
         const gx: i32 = @intFromFloat(X.of(g, px, ps));
-        const gy: i32 = @intFromFloat(py + ps - (X.of(g, px, ps) - px));
+        const gy: i32 = @intFromFloat(py + sy - (X.of(g, 0, sy)));
         ui.rect(Rect.xywh(gx, plot_r.y, 1, plot_r.h), grid);
         ui.rect(Rect.xywh(plot_r.x, gy, plot_r.w, 1), grid);
     }
-    ui.line(px, py + ps, px + ps, py, ui_style.vfd.alpha(48)); // unity
+    ui.line(px, py + sy, px + ps, py, ui_style.vfd.alpha(48)); // unity
     // THRESH: a dim tick up the plot.
     ui.rect(Rect.xywh(@intFromFloat(X.of(thr, px, ps)), plot_r.y, 1, plot_r.h), ui_style.vfd.alpha(60));
     const N: usize = 96;
     var prev: [2]f32 = .{ 0, 0 };
     for (0..N) |i| {
         const in = DYN_LO_DB * (1 - @as(f64, @floatFromInt(i)) / @as(f64, @floatFromInt(N - 1)));
-        const out = in + dynGainDb(in, thr, ratio, knee);
-        const p = [2]f32{ X.of(in, px, ps), py + ps - (X.of(out, px, ps) - px) };
-        if (i > 0) ui.line(prev[0], prev[1], p[0], p[1], ui_style.vfd);
+        const lift = upwardDb(in, thr, up);
+        const out = in + dynGainDb(in, thr, ratio, knee) + lift;
+        const p = [2]f32{ X.of(in, px, ps), py + sy - (X.of(out, 0, sy)) };
+        if (i > 0) ui.line(prev[0], prev[1], p[0], p[1], if (lift > 0) ui_style.mod else ui_style.vfd);
         prev = p;
     }
     // The detector level at the gain now applied.
     const lvl_db = 20 * std.math.log10(@max(lvl, 1e-6));
     if (lvl_db > DYN_LO_DB) {
         const dx: i32 = @intFromFloat(X.of(lvl_db, px, ps));
-        const dy: i32 = @intFromFloat(py + ps - (X.of(lvl_db - gr, px, ps) - px));
+        const dy: i32 = @intFromFloat(py + sy - (X.of(lvl_db - gr, 0, sy)));
         ui.rect(Rect.xywh(dx - 1, dy - 1, 3, 3), ui_style.text);
     }
-    // GR bar, from the top down.
+    // Reduction falls from the top, lift rises from the bottom.
     ui.rect(bar, ui_style.vfd.alpha(18));
-    const gh: i32 = @intFromFloat(@round(std.math.clamp(gr / DYN_GR_RANGE, 0, 1) * @as(f64, @floatFromInt(bar.h))));
-    if (gh > 0) ui.rect(Rect.xywh(bar.x, bar.y, bar.w, gh), ui_style.vfd);
-    var tb: [16]u8 = undefined;
-    const txt = std.fmt.bufPrint(&tb, "GR {d:.1}", .{gr}) catch "";
-    ui.textIn(&ui.fonts.legend, Rect.xywh(plot_r.x + 3, plot_r.y + 2, plot_r.w, 10), txt, ui_style.vfd, .left, false);
+    const gh: i32 = @intFromFloat(@round(std.math.clamp(@abs(gr) / DYN_GR_RANGE, 0, 1) * @as(f64, @floatFromInt(bar.h))));
+    if (gh > 0) ui.rect(Rect.xywh(bar.x, if (lifting) bar.bottom() - gh else bar.y, bar.w, gh), pen);
 }
 
-// ── Delay repeat train ────────────────────────────────────────────────
-//
-// The repeats a single hit would make, from the derived tap times and
-// feedback: left taps up from the centre line, right taps down, each bar
-// the repeat's gain. The beat grid is the host tempo's quarter notes.
+fn headTimesMs(length: f64, speed: f64) [4]f64 {
+    const quarter = std.math.clamp(length / speed, 0.02, 8) * 250;
+    return .{ quarter, 2 * quarter, 3 * quarter, 4 * quarter };
+}
 
-const TAPS_MAX: usize = 32;
+fn tuningName(buf: []u8, hz: f64) []const u8 {
+    const names = [_][]const u8{ "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+    const pitch = 69 + 12 * @log2(std.math.clamp(hz, 30, 2000) / 440);
+    const key: i32 = @intFromFloat(@round(pitch));
+    const cents: i32 = @intFromFloat(@round((pitch - @round(pitch)) * 100));
+    return std.fmt.bufPrint(buf, "{s}{d}  {s}{d} ct", .{ names[@intCast(@mod(key, 12))], @divFloor(key, 12) - 1, if (cents > 0) "+" else "", cents }) catch "";
+}
+
+test "effect readouts: tape head spacing and concert tuning" {
+    try std.testing.expectEqual([4]f64{ 125, 250, 375, 500 }, headTimesMs(1, 2));
+    try std.testing.expectEqual(8000, headTimesMs(12, 0.5)[3]);
+    var buf: [32]u8 = undefined;
+    try std.testing.expectEqualStrings("A2  0 ct", tuningName(&buf, 110));
+    try std.testing.expectEqualStrings("C4  0 ct", tuningName(&buf, 261.625565));
+}
+
+fn unitPhase(raw: f64) f64 {
+    return if (std.math.isFinite(raw)) raw - @floor(raw) else 0;
+}
+
+fn drawRotor(ui: *Ui, r: Rect, phase: f64, col: ui_style.Color) void {
+    const cx = r.x + @divFloor(r.w, 2);
+    const cy = r.y + @divFloor(r.h, 2);
+    const radius: f64 = @floatFromInt(@min(12, @divFloor(r.h, 2) - 3));
+    if (radius < 3) return;
+    inline for (0..16) |i| {
+        const a = 2 * std.math.pi * @as(f64, @floatFromInt(i)) / 16;
+        ui.rect(Rect.xywh(cx + @as(i32, @intFromFloat(@round(radius * @cos(a)))), cy + @as(i32, @intFromFloat(@round(radius * @sin(a)))), 1, 1), col.alpha(160));
+    }
+    const a = 2 * std.math.pi * unitPhase(phase);
+    const x = cx + @as(i32, @intFromFloat(@round(radius * @sin(a))));
+    const y = cy - @as(i32, @intFromFloat(@round(radius * @cos(a))));
+    ui.line(@floatFromInt(cx), @floatFromInt(cy), @floatFromInt(x), @floatFromInt(y), col);
+    ui.rect(Rect.xywh(x - 2, y - 2, 4, 4), col);
+}
+
+fn sweepY(r: Rect, phase: f64, tri: bool) i32 {
+    const t = unitPhase(phase);
+    const wave = if (tri) 4 * @abs(t - 0.5) - 1 else @sin(2 * std.math.pi * t);
+    return r.y + @as(i32, @intFromFloat(@round((1 - wave) * 0.5 * @as(f64, @floatFromInt(r.h - 1)))));
+}
+
+// Frequency ratio along the ruler, decay time relative to the fundamental
+// vertically. Match rs-coef's material series, stretch and Nyquist guard.
+fn modalComb(self: *FyRawMachine, ui: *Ui, r: Rect, pre: []const u8, hz: f64) void {
+    const material = prefixedValue(self, pre, "-material", 1);
+    const stretch = prefixedValue(self, pre, "-inharm", 0);
+    const damp = prefixedValue(self, pre, "-damp", 0);
+    const plate = [_]f64{ 1, 1.593, 2.136, 2.296, 2.653, 2.918, 3.598, 4.101 };
+    const area = r.insetXY(6, 2);
+    for (0..6) |i| ui.rect(Rect.xywh(rulerX(area, @floatFromInt(i), 5), area.y, 1, area.h), ui_style.text_mute.alpha(70));
+    ui.rect(Rect.xywh(area.x, area.bottom() - 1, area.w, 1), ui_style.text_mute);
+    for (plate, 0..) |ratio, i| {
+        const k: f64 = @floatFromInt(i);
+        const base = if (material < 0.5) k + 1 else if (material > 1.5) 2 * k + 1 else ratio;
+        const rel = base * (1 + 0.015 * stretch * k * k);
+        if (hz * rel >= self.display().sr * 0.45) break;
+        const x = rulerX(area, @log2(rel), 5);
+        const h: i32 = @intFromFloat(@round(@as(f64, @floatFromInt(area.h)) / (1 + 0.7 * damp * k)));
+        ui.rect(Rect.xywh(x - 1, area.bottom() - h, 3, h), if (i == 0) ui_style.vfd else ui_style.mod);
+    }
+}
+
+fn drawEffectReadout(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void {
+    var area = ui.well(r, ui_style.well).inset(4);
+    if (area.w < 100 or area.h < 12) return;
+    const font = &ui.fonts.legend;
+    const pre = disp.sourceSlice();
+    var buf: [48]u8 = undefined;
+    switch (disp.kind) {
+        .sweep => {
+            const tri = prefixedValue(self, pre, "-shape", 0) > 0.5;
+            const sync = prefixedValue(self, pre, "-sync", 0) > 0.5;
+            const div = @max(0.001, prefixedValue(self, pre, "-div", 1));
+            const phase = unitPhase(if (sync) self.uiStateF64(0, disp.offsets[1]) / div else self.uiStateF64(0, disp.offsets[0]));
+            const spread = prefixedValue(self, pre, "-spread", 0) / 360;
+            const hz = if (sync) (ui.panel_tempo orelse self.display().tempo) / 60 / div else prefixedValue(self, pre, "-rate", 0.3);
+            var legend = area.cutLeft(76);
+            const rate = std.fmt.bufPrint(&buf, "{d:.2} Hz", .{hz}) catch "";
+            ui.textIn(font, legend.cutTop(16), rate, ui_style.text, .left, false);
+            ui.textIn(font, legend.cutTop(16), "L", PENS[0], .left, false);
+            const text = std.fmt.bufPrint(&buf, "R {d:.0} deg", .{spread * 360}) catch "";
+            ui.textIn(font, legend, text, PENS[2], .left, false);
+            const plot = area.inset(4);
+            timeGrid(ui, plot);
+            for (0..2) |ch| {
+                const offset = if (ch == 0) @as(f64, 0) else spread;
+                const col = PENS[ch * 2];
+                var x0 = plot.x;
+                var y0 = sweepY(plot, offset, tri);
+                for (1..65) |i| {
+                    const pos = @as(f64, @floatFromInt(i)) / 64;
+                    const x = rulerX(plot, pos, 1);
+                    const y = sweepY(plot, pos + offset, tri);
+                    ui.line(@floatFromInt(x0), @floatFromInt(y0), @floatFromInt(x), @floatFromInt(y), col.alpha(180));
+                    x0 = x;
+                    y0 = y;
+                }
+                ui.rect(Rect.xywh(rulerX(plot, phase, 1) - 2, sweepY(plot, phase + offset, tri) - 2, 5, 5), col);
+            }
+        },
+        .tape => {
+            // Nominal targets from tape-derive, available even with audio stopped.
+            const m: usize = @intFromFloat(std.math.clamp(prefixedValue(self, pre, "-mode", 0), 0, 4));
+            const w = prefixedValue(self, pre, "-wear", 0.2);
+            const bias = prefixedValue(self, pre, "-bias", 0.6);
+            const hiss = prefixedValue(self, pre, "-hiss", 0.5);
+            const band = [_]f64{ 12, 15, 17, 8, 20 };
+            const freq = [_]u8{ 80, 80, 70, 100, 60 };
+            const bump = [_]f64{ 2, 2, 1.5, 1, 0 };
+            const noise = [_]f64{ -52, -57, -60, -44, -78 };
+            const cutoff = @min(20, band[m] * (1 - w * @as(f64, if (m == 4) 0.25 else 0.6)) * (1.15 - bias * 0.3));
+            const gain = bump[m] + w * @as(f64, if (m == 4) 0.5 else 1.5);
+            const top = area.cutTop(16);
+            ui.textIn(font, top, std.fmt.bufPrint(&buf, "HEAD BUMP  {d} Hz  +{d:.1} dB", .{ freq[m], gain }) catch "", ui_style.vfd, .left, false);
+            ui.textIn(font, top, if (m == 3) "MONO" else "STEREO", ui_style.text_dim, .right, false);
+            const bottom = area.cutBottom(16);
+            ui.textIn(font, bottom, std.fmt.bufPrint(&buf, "BAND  {d:.1} kHz", .{cutoff}) catch "", ui_style.text, .left, false);
+            ui.textIn(font, bottom, if (hiss <= 0) "HISS OFF" else std.fmt.bufPrint(&buf, "HISS  {d:.1} dB", .{noise[m] + (hiss - 0.5) * 24 + 10 * w}) catch "", ui_style.text_dim, .right, false);
+            if (area.h >= 5) {
+                const y = area.y + @divFloor(area.h, 2);
+                const x = rulerX(area, cutoff, 20);
+                ui.rect(Rect.xywh(area.x, y, area.w, 1), ui_style.text_mute);
+                ui.rect(Rect.xywh(area.x, y, x - area.x, 1), ui_style.vfd);
+                ui.rect(Rect.xywh(x - 1, y - 2, 2, 5), ui_style.vfd);
+            }
+        },
+        .heads => {
+            const beat = 60 / std.math.clamp(ui.panel_tempo orelse self.display().tempo, 20, 999);
+            const length = if (prefixedValue(self, pre, "-sync", 0) > 0.5) beat * prefixedValue(self, pre, "-div", 2) else prefixedValue(self, pre, "-length", 0.42);
+            const times = headTimesMs(length, prefixedValue(self, pre, "-speed", 1));
+            const tape = area.cutTop(20);
+            const y = tape.y + 8;
+            ui.rect(Rect.xywh(tape.x, y, tape.w, 3), ui_style.text_mute);
+            const splice = rulerX(tape, unitPhase(self.uiStateF64(0, disp.offsets[0])), 1);
+            ui.rect(Rect.xywh(splice - 1, y - 6, 3, 14), ui_style.text);
+            const width = @divFloor(area.w, 4);
+            for ([_][]const u8{ "-h1", "-h2", "-h3", "-h4" }, 0..) |id, i| {
+                var cell = area.cutLeft(width);
+                const on = prefixedValue(self, pre, id, 0) > 0.5;
+                const col = if (on) ui_style.vfd else ui_style.text_dim;
+                ui.rect(Rect.xywh(cell.right() - 8, y - 3, 8, 9), col);
+                ui.rect(Rect.xywh(cell.right() - 6, y - 1, 4, 5), ui_style.well);
+                const label = std.fmt.bufPrint(&buf, "H{d}", .{i + 1}) catch "";
+                ui.textIn(font, cell.cutLeft(24), label, col, .center, false);
+                const value = std.fmt.bufPrint(&buf, "{d:.0} ms", .{times[i]}) catch "";
+                ui.textIn(&ui.fonts.body, cell.insetXY(8, 0), value, col, .right, false);
+                if (i < 3) ui.rect(Rect.xywh(cell.right() - 1, cell.y, 1, cell.h), ui_style.edge);
+            }
+        },
+        .sideband => {
+            const hz = prefixedValue(self, pre, "-hz", 0);
+            const half = prefixedValue(self, pre, "-spread", 0) / 2;
+            const ring = prefixedValue(self, pre, "-mode", 0) > 0.5;
+            for ([_]f64{ hz - half, hz + half }, 0..) |f, i| {
+                const cell = area.cutLeft(if (i == 0) @divFloor(area.w, 2) else area.w);
+                const value = std.fmt.bufPrint(&buf, "{s}  {d:.1} Hz", .{ if (i == 0) "L" else "R", if (ring) @abs(f) else f }) catch "";
+                ui.textIn(font, cell, value, PENS[i * 2], .center, false);
+            }
+        },
+        .tuning => {
+            const hz = prefixedValue(self, pre, "-hz", 110);
+            var title = area.cutTop(20);
+            modalComb(self, ui, area, pre, hz);
+            const value = std.fmt.bufPrint(&buf, "{d:.1} Hz", .{hz}) catch "";
+            ui.textIn(&ui.fonts.body, title.cutLeft(@divFloor(title.w, 2)).insetXY(6, 0), value, ui_style.vfd, .left, false);
+            ui.textIn(&ui.fonts.body, title.insetXY(6, 0), tuningName(&buf, hz), ui_style.text, .right, false);
+        },
+        .rotor => {
+            const mode = prefixedValue(self, pre, "-speed", 1);
+            const target = if (mode < 0.5) 0 else if (mode < 1.5) prefixedValue(self, pre, "-slow", 0.8) else prefixedValue(self, pre, "-fast", 6.8);
+            const h = @divFloor(area.h, 2);
+            for ([_][]const u8{ "HORN", "DRUM" }, 0..) |name, i| {
+                var row = area.cutTop(h);
+                const col = PENS[i * 2];
+                drawRotor(ui, row.cutLeft(36), self.uiStateF64(0, disp.offsets[i + 2]), col);
+                const hz = self.uiStateF64(0, disp.offsets[i]) * self.display().sr;
+                const rpm = std.math.clamp(if (std.math.isFinite(hz)) hz else 0, 0, 10) * 60;
+                const goal = target * 60 * @as(f64, if (i == 0) 1 else 0.87);
+                ui.textIn(font, row.cutLeft(36), name, col, .left, false);
+                const txt = std.fmt.bufPrint(&buf, "{d:.0} RPM", .{rpm}) catch "";
+                ui.textIn(font, row.cutRight(56), txt, col, .right, false);
+                const track = row.center(row.w, 4);
+                ui.rect(track, col.alpha(40));
+                ui.rect(Rect.xywh(track.x, track.y, rulerX(track, rpm, 600) - track.x, 4), col);
+                ui.rect(Rect.xywh(rulerX(track, goal, 600), track.y - 4, 2, 12), ui_style.text);
+            }
+        },
+        else => unreachable,
+    }
+}
+
+// Nominal triangle sweep, before the BBD's delay limits.
+fn drawChorusDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, pre: []const u8) void {
+    var field = ui.well(r, ui_style.well).inset(4);
+    if (field.w < 120 or field.h < 12) return;
+    const mode = prefixedValue(self, pre, "-mode", 0);
+    const hz = prefixedValue(self, pre, "-rate", 1) * @as(f64, if (mode < 0.5) 0.513 else if (mode < 1.5) 0.863 else 9.75);
+    const depth = prefixedValue(self, pre, "-depth", 1) * @as(f64, if (mode < 1.5) 1.8 else 0.2);
+    var buf: [48]u8 = undefined;
+    const txt = std.fmt.bufPrint(&buf, "{d:.3} Hz   +/-{d:.2} ms", .{ hz, depth }) catch return;
+    ui.textIn(&ui.fonts.legend, field.cutLeft(80), "BBD SWEEP", ui_style.text_dim, .left, false);
+    ui.textIn(&ui.fonts.legend, field, txt, ui_style.vfd, .right, false);
+}
+
+// Each display uses a linear ruler. The delay keeps the same width when
+// TIME changes. Verb steps up in octaves to accommodate very long tails.
+fn rulerX(r: Rect, time: f64, span: f64) i32 {
+    return r.x + @as(i32, @intFromFloat(@round(std.math.clamp(time / span, 0, 1) * @as(f64, @floatFromInt(r.w - 1)))));
+}
+
+fn timeGrid(ui: *Ui, r: Rect) void {
+    for (0..17) |i| {
+        const x = rulerX(r, @floatFromInt(i), 16);
+        ui.rect(Rect.xywh(x, r.y, 1, r.h), ui_style.vfd.alpha(if (i % 4 == 0) 76 else 22));
+    }
+}
+
+fn firstRight(tl: f64, tr: f64, mode: f64) f64 {
+    return if (mode >= 0.5 and mode < 1.5) tl + tr else tr;
+}
+
+test "delay display: first arrival follows the ping feedback path" {
+    try std.testing.expectEqual(0.75, firstRight(0.375, 0.375, 1));
+    try std.testing.expectEqual(0.25, firstRight(0.375, 0.25, 0));
+    try std.testing.expectEqual(0.25, firstRight(0.375, 0.25, 2));
+    try std.testing.expectEqual(0.625, firstRight(0.375, 0.25, 1));
+}
 
 fn drawTapsDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void {
     const field = ui.well(r, ui_style.well);
@@ -5133,7 +5421,7 @@ fn drawTapsDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) 
     // From the controls, as the kernel's block-prepare derives them, so it
     // shows the settings while the transport is stopped too.
     const pre = disp.sourceSlice();
-    const tempo = std.math.clamp(self.display().tempo, 20, 999);
+    const tempo = std.math.clamp(ui.panel_tempo orelse self.display().tempo, 20, 999);
     const beat = 60 / tempo;
     const tl = if (prefixedValue(self, pre, "-sync", 0) >= 0.5)
         std.math.clamp(beat * prefixedValue(self, pre, "-div", 0.5), 0.02, 1.5)
@@ -5144,96 +5432,155 @@ fn drawTapsDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) 
     const digital_clean = prefixedValue(self, pre, "-char", 0) < 0.5 and prefixedValue(self, pre, "-drive", 0) <= 0;
     const fb = std.math.clamp(if (digital_clean) @min(fb_knob, 0.99) else fb_knob, 0, 1.1);
     const mode = prefixedValue(self, pre, "-mode", 0);
-    const sr: f64 = 1000; // times below are in ms
-
-    // Taps: (time, gain, right side), in any order.
-    var taps: [TAPS_MAX]struct { t: f64, g: f64, right: bool } = undefined;
-    var n: usize = 0;
-    var g: f64 = 1;
-    var k: usize = 0;
-    while (n + 2 <= TAPS_MAX and g > 0.004 and k < TAPS_MAX) : (k += 1) {
-        const kf: f64 = @floatFromInt(k);
-        if (mode < 0.5) { // STEREO: two independent trains
-            taps[n] = .{ .t = (kf + 1) * tl, .g = g, .right = false };
-            taps[n + 1] = .{ .t = (kf + 1) * tr, .g = g, .right = true };
-            n += 2;
-        } else if (mode < 1.5) { // PING: L, then R one right-time later, ...
-            const pair = kf * (tl + tr);
-            taps[n] = .{ .t = pair + tl, .g = std.math.pow(f64, fb, 2 * kf), .right = false };
-            taps[n + 1] = .{ .t = pair + tl + tr, .g = std.math.pow(f64, fb, 2 * kf + 1), .right = true };
-            n += 2;
-            g = taps[n - 1].g;
+    const frozen = prefixedValue(self, pre, "-freeze", 0) >= 0.5;
+    const sync = prefixedValue(self, pre, "-sync", 0) >= 0.5;
+    const span = if (sync) beat * 4 else 2.0;
+    var area = field.inset(4);
+    if (area.w < 140 or area.h < 40) return;
+    const header = area.cutTop(16);
+    const font = &ui.fonts.legend;
+    ui.textIn(font, header, if (frozen) "FROZEN" else "FIRST", ui_style.text_dim, .left, false);
+    ui.textIn(font, header, if (sync) "4 BEATS" else "2000 ms", ui_style.vfd, .right, false);
+    const labels = area.cutLeft(68);
+    timeGrid(ui, area);
+    for (0..2) |ch| {
+        const right = ch == 1;
+        const col = if (right) PENS[2] else PENS[0];
+        const first = if (!right) tl else if (frozen) tr else firstRight(tl, tr, mode);
+        const ping = mode >= 0.5 and mode < 1.5;
+        const step = if (ping) tl + tr else if (right and mode < 0.5) tr else tl;
+        var gain: f64 = if (right and ping) fb else 1;
+        const h = @divFloor(area.h, 2);
+        const y = area.y + if (right) h else 0;
+        var buf: [24]u8 = undefined;
+        const txt = if (!frozen and gain == 0) "R --" else std.fmt.bufPrint(&buf, "{s} {d:.0}ms", .{ if (right) "R" else "L", first * 1000 }) catch "";
+        ui.textIn(font, Rect.xywh(labels.x, y, labels.w, h), txt, col, .left, false);
+        const base = y + h - 3;
+        ui.rect(Rect.xywh(area.x, base, area.w, 1), col.alpha(70));
+        if (frozen) {
+            ui.rect(Rect.xywh(area.x, base - 4, area.w, 2), col);
             continue;
-        } else { // WIDE: one ring, the right tap offset from the left
-            taps[n] = .{ .t = (kf + 1) * tl, .g = g, .right = false };
-            taps[n + 1] = .{ .t = tr + kf * tl, .g = g, .right = true };
-            n += 2;
         }
-        g *= fb;
-    }
-    // Show about four of the longer repeats, at least one beat.
-    const span = @max(4 * @max(tl, tr), if (beat > 0) beat else 0);
-    ui.animate();
-    ui.clip(field);
-    defer ui.unclip();
-    const area = field.inset(2);
-    const ax: f32 = @floatFromInt(area.x);
-    const aw: f32 = @floatFromInt(area.w);
-    const mid = area.y + @divFloor(area.h, 2);
-    const half: f64 = @floatFromInt(@divFloor(area.h, 2) - 1);
-    const X = struct {
-        fn of(t: f64, s: f64, o: f32, w: f32) i32 {
-            return @intFromFloat(o + @as(f32, @floatCast(std.math.clamp(t / s, 0, 1))) * w);
-        }
-    };
-    // Beat grid: quarters dim, bars (4 beats) brighter, when they fit.
-    if (beat > 0 and beat / span * aw >= 4) {
-        var b: f64 = beat;
-        var i: usize = 1;
-        while (b < span) : ({
-            b += beat;
-            i += 1;
-        }) {
-            const col = if (i % 4 == 0) ui_style.vfd.alpha(48) else ui_style.vfd.alpha(22);
-            ui.rect(Rect.xywh(X.of(b, span, ax, aw), area.y, 1, area.h), col);
+        if (first > span and gain > 0) ui.textIn(font, Rect.xywh(area.x, y, area.w, h), ">", col, .right, false);
+        var t = first;
+        // Bound work even for near-zero right delay or runaway feedback.
+        for (0..128) |_| {
+            if (t > span or gain < 0.01) break;
+            const height = @max(1, @as(i32, @intFromFloat(@min(1, gain) * @as(f64, @floatFromInt(h - 5)))));
+            ui.rect(Rect.xywh(rulerX(area, t, span), base - height, 2, height), col);
+            gain *= if (ping) fb * fb else fb;
+            t += step;
         }
     }
-    ui.rect(Rect.xywh(area.x, mid, area.w, 1), ui_style.vfd.alpha(40));
-    // The dry hit at 0.
-    ui.rect(Rect.xywh(area.x, mid - 3, 1, 7), ui_style.text);
-    for (taps[0..n]) |tp| {
-        if (tp.t > span) continue;
-        const h: i32 = @intFromFloat(@round(std.math.clamp(tp.g, 0, 1) * half));
-        if (h < 1) continue;
-        const x = X.of(tp.t, span, ax, aw);
-        if (tp.right) {
-            ui.rect(Rect.xywh(x - 1, mid + 1, 2, h), PENS[2]);
-        } else {
-            ui.rect(Rect.xywh(x - 1, mid - h, 2, h), ui_style.vfd);
-        }
-    }
-    var tb: [32]u8 = undefined;
-    const txt = std.fmt.bufPrint(&tb, "L {d:.0}  R {d:.0} ms", .{ tl * sr, tr * sr }) catch "";
-    ui.textIn(&ui.fonts.legend, Rect.xywh(area.x + 3, area.y + 1, area.w, 10), txt, ui_style.vfd, .left, false);
 }
 
-// ── Reverb decay ──────────────────────────────────────────────────────
-//
-// Level against time for one hit: the dry hit, the early reflections
-// (the kernel's tap table), then the late tail from the predelay: the
-// low band (BASS times DECAY), the mid band (DECAY) and 8 kHz, which the
-// loop's damping lowpass takes down faster per pass.
+// Reuse the scope storage for four quarter notes of input and return
+// peaks. Each bin covers 1/64 of a beat, including tempo changes.
+const TailTrace = struct {
+    const bins = 256;
+    const size = bins * 3;
+    mix_offset: usize,
+    head: usize = 0,
+    fraction: f64 = 0,
+    remaining: usize = 0,
 
-const DECAY_FLOOR_DB: f64 = -60.0;
+    fn clear(t: *TailTrace, buf: []f32) void {
+        t.head = 0;
+        t.fraction = 0;
+        @memset(buf[0..size], 0);
+    }
+
+    fn push(t: *TailTrace, buf: []f32, io: []const IoFrame, mix: f64, bps: f64) void {
+        const dry = 1 - mix;
+        for (io) |f| {
+            const base = t.head * 3;
+            const input = @max(@abs(f.in_l), @abs(f.in_r));
+            // Verb's final blend is dry * input + mix * stereo return.
+            // Keep the wet contribution at its actual level, even at MIX 0.
+            buf[base] = @max(buf[base], @as(f32, @floatCast(input)));
+            buf[base + 1] = @max(buf[base + 1], @as(f32, @floatCast(@abs(f.out_l - dry * f.in_l))));
+            buf[base + 2] = @max(buf[base + 2], @as(f32, @floatCast(@abs(f.out_r - dry * f.in_r))));
+            t.fraction += 64 * bps;
+            if (t.fraction >= 1) {
+                t.fraction -= 1;
+                t.head = (t.head + 1) % bins;
+                @memset(buf[t.head * 3 ..][0..3], 0);
+            }
+        }
+    }
+};
+
+test "Verb tail history isolates post-mix wet channels and wraps at four beats" {
+    var trace = TailTrace{ .mix_offset = 0 };
+    var buf: [TailTrace.size]f32 = @splat(0);
+    const frame = IoFrame{ .in_l = 1, .in_r = -0.5, .out_l = 0.75, .out_r = 0.125 };
+    trace.push(&buf, &.{frame}, 0.25, 1.0 / 128.0);
+    try testing.expectEqualSlices(f32, &.{ 1, 0, 0.5 }, buf[0..3]);
+    const silent = [_]IoFrame{.{}};
+    for (0..511) |_| trace.push(&buf, &silent, 0, 1.0 / 128.0);
+    try testing.expectEqual(0, trace.head);
+    try testing.expectEqual(0, trace.fraction);
+    try testing.expectEqualSlices(f32, &.{ 0, 0, 0 }, buf[0..3]);
+}
+
+fn tailHeight(peak: f32, height: i32) i32 {
+    if (!std.math.isFinite(peak) or peak <= 0.0001) return 0;
+    // -80..0 dBFS, shared across channels. A long quiet tail remains visible.
+    return @intFromFloat(@round(@as(f32, @floatFromInt(height)) * std.math.clamp(1 + @log10(peak) * 0.25, 0, 1)));
+}
+
+fn drawTail(ui: *Ui, field: Rect, snap: *const DisplaySnapshot, pre: f64, rt: f64, beat: f64, gated: bool, hold: f64) void {
+    var area = field.inset(4);
+    if (area.h < 60 or area.w < 140) return;
+    const font = &ui.fonts.legend;
+    const footer = area.cutBottom(16);
+    var buf: [48]u8 = undefined;
+    const predelay = std.fmt.bufPrint(&buf, "PRE {d:.0}ms", .{pre * 1000}) catch "";
+    ui.textIn(font, footer, predelay, ui_style.text_dim, .left, false);
+    const length = std.fmt.bufPrint(&buf, "{s} {d:.2} beats", .{ if (gated) "HOLD" else "RT60", (if (gated) hold else rt) / beat }) catch "";
+    ui.textIn(font, footer, length, ui_style.vfd, .right, false);
+    const labels = area.cutLeft(18);
+    const input = area.cutTop(@min(20, @divFloor(area.h, 4)));
+    _ = area.cutTop(4);
+    const half = @divFloor(area.h - 2, 2);
+    const mid = area.y + half;
+    ui.textIn(font, Rect.xywh(labels.x, input.y, 18, input.h), "IN", ui_style.text, .left, false);
+    ui.textIn(font, Rect.xywh(labels.x, area.y, 18, half), "L", PENS[0], .left, false);
+    ui.textIn(font, Rect.xywh(labels.x, mid, 18, half), "R", PENS[2], .left, false);
+    for (0..16) |i| {
+        const x = area.x + @divFloor(area.w * @as(i32, @intCast(i)), 16);
+        ui.rect(Rect.xywh(x, input.y, 1, area.bottom() - input.y), ui_style.text.alpha(if (i % 4 == 0) 60 else 18));
+    }
+    const w: usize = @intCast(area.w);
+    for (0..w) |col| {
+        var levels: [3]f32 = @splat(0);
+        const first = col * TailTrace.bins / w;
+        const end = @max(first + 1, (col + 1) * TailTrace.bins / w);
+        for (first..end) |i| {
+            const idx = ((snap.scope_head + 1 + i) % TailTrace.bins) * 3;
+            for (&levels, 0..) |*v, j| v.* = @max(v.*, snap.scope[idx + j]);
+        }
+        const x = area.x + @as(i32, @intCast(col));
+        const hi = tailHeight(levels[0], input.h);
+        if (hi > 0) ui.rect(Rect.xywh(x, input.bottom() - hi, 1, hi), ui_style.text.alpha(180));
+        for (0..2) |ch| {
+            const h = tailHeight(levels[ch + 1], half);
+            if (h == 0) continue;
+            const color = PENS[ch * 2];
+            const y = if (ch == 0) mid - h else mid + 1;
+            ui.rect(Rect.xywh(x, y, 1, h), color.alpha(105));
+            ui.rect(Rect.xywh(x, if (ch == 0) y else y + h - 1, 1, 1), color);
+        }
+    }
+    ui.rect(Rect.xywh(area.x, mid, area.w, 1), ui_style.text_mute);
+}
+
+// Estimated RT60 per band, derived from the reverb's loop lengths.
 // Mirrors kernels/07-effects/reverb.fy: the plate's half-loops (10645 and
 // 10944 samples at 29761 Hz) and the FDN's mean line at 48 kHz.
 const VERB_PLATE_HALF_LOOP: f64 = 10794.5;
 const VERB_ROOM_LINE: f64 = 900.25;
 const VERB_HALL_LINE: f64 = 2602.75;
-const ER_MS_L = [_]f64{ 4.3, 11.7, 17.9, 23.3, 31.1, 39.7, 47.3, 57.1 };
-const ER_MS_R = [_]f64{ 6.1, 13.3, 19.7, 27.1, 33.9, 41.9, 51.7, 61.3 };
-const ER_GAIN = [_]f64{ 0.84, 0.71, 0.62, 0.55, 0.47, 0.40, 0.33, 0.27 };
-
 /// |H| in dB of the kernels' one-pole lowpass (cutoff `fc`) at `f`.
 fn onePoleDb(fc: f64, f: f64, sr: f64) f64 {
     const a = 1 - @exp(-2 * std.math.pi * fc / sr);
@@ -5243,22 +5590,30 @@ fn onePoleDb(fc: f64, f: f64, sr: f64) f64 {
 }
 
 fn drawDecayDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void {
-    const field = ui.well(r, ui_style.well);
+    var face = r;
+    if (self.tail_trace != null) {
+        var tabs = face.cutTop(20);
+        if (ui_ctl.button(ui, tabs.cutLeft(@divFloor(tabs.w, 2)), "tail-view", null, .{ .label = "TAIL  4 BEATS", .flush = true })) self.show_decay = false;
+        if (ui_ctl.button(ui, tabs, "decay-view", null, .{ .label = "DECAY", .flush = true })) self.show_decay = true;
+        const x = if (self.show_decay) tabs.x else r.x;
+        ui.rect(Rect.xywh(x + 2, r.y + 18, tabs.w - 4, 2), ui_style.accent);
+    }
+    const field = ui.well(face, ui_style.well);
     if (field.w < 24 or field.h < 16) return;
-    // From the controls (see drawTapsDisplay), with reverb.fy's lengths.
     const pre_id = disp.sourceSlice();
-    const sr = self.display().sr;
-    const tempo = std.math.clamp(self.display().tempo, 20, 999);
+    const sr = @max(1, self.display().sr);
+    const tempo = std.math.clamp(ui.panel_tempo orelse self.display().tempo, 20, 999);
     const sync = prefixedValue(self, pre_id, "-pre-sync", 0);
-    const pre = std.math.clamp(if (sync > 0) 60 / tempo * sync else prefixedValue(self, pre_id, "-predelay", 0.02), 0, 0.25);
+    const pre = @floor(std.math.clamp((if (sync > 0) 60 / tempo * sync else prefixedValue(self, pre_id, "-predelay", 0.02)) * sr, 1, 23990)) / sr;
     const rt = @max(prefixedValue(self, pre_id, "-decay", 3), 0.05);
     const bass = prefixedValue(self, pre_id, "-bass", 1);
     const damp = prefixedValue(self, pre_id, "-damp", 5000);
-    const early = prefixedValue(self, pre_id, "-early", 0);
     const algo = prefixedValue(self, pre_id, "-algo", 0);
     const size = prefixedValue(self, pre_id, "-size", 1);
     const gated = prefixedValue(self, pre_id, "-mode", 0) >= 0.5;
     const hold = prefixedValue(self, pre_id, "-gate-hold", 0.35);
+    if (self.tail_trace != null and !self.show_decay)
+        return drawTail(ui, field, self.display(), pre, rt, 60 / tempo, gated, hold);
     // Seconds between damping passes: the plate's mean half-loop, or the
     // FDN's mean line.
     const loop_s = size * (if (algo < 0.5) VERB_PLATE_HALF_LOOP / 29761.0 else if (algo < 1.5) VERB_ROOM_LINE / 48000.0 else VERB_HALL_LINE / 48000.0);
@@ -5266,73 +5621,40 @@ fn drawDecayDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display)
     // One more loop's worth of loss at 8 kHz: 60 dB over the mid time,
     // plus the damping lowpass once per pass.
     const hf_rt = 60 / (60 / rt - onePoleDb(damp, 8000, sr) * passes);
-    const span = @max(pre + @max(rt, rt * bass) * 1.1, 0.3);
-
-    ui.animate();
-    ui.clip(field);
-    defer ui.unclip();
-    const area = field.inset(2);
-    const ax: f32 = @floatFromInt(area.x);
-    const ay: f32 = @floatFromInt(area.y);
-    const aw: f32 = @floatFromInt(area.w);
-    const ah: f32 = @floatFromInt(area.h);
-    const P = struct {
-        // Square-root time: the predelay and early taps get room, the
-        // tail still fits.
-        fn x(t: f64, s: f64, o: f32, w: f32) f32 {
-            return o + @as(f32, @floatCast(@sqrt(std.math.clamp(t / s, 0, 1)))) * w;
-        }
-        fn y(db: f64, o: f32, h: f32) f32 {
-            return o + @as(f32, @floatCast(std.math.clamp(db / DECAY_FLOOR_DB, 0, 1))) * (h - 1);
-        }
-    };
-    // dB grid every 20, seconds when they fit.
-    inline for (.{ -20.0, -40.0 }) |g| {
-        ui.rect(Rect.xywh(area.x, @intFromFloat(P.y(g, ay, ah)), area.w, 1), ui_style.vfd.alpha(22));
+    const beat = 60 / tempo;
+    var beats: u32 = 4;
+    while (@as(f64, @floatFromInt(beats)) * beat < pre + @max(rt, rt * bass)) beats *= 2;
+    const span = @as(f64, @floatFromInt(beats)) * beat;
+    var area = field.inset(4);
+    if (area.w < 150 or area.h < 52) return;
+    const font = &ui.fonts.legend;
+    const header = area.cutTop(16);
+    var buf: [48]u8 = undefined;
+    const title = std.fmt.bufPrint(&buf, "PRE {d:.0}ms", .{pre * 1000}) catch "";
+    ui.textIn(font, header, title, ui_style.vfd, .left, false);
+    const range = std.fmt.bufPrint(&buf, "{d} BEATS", .{beats}) catch "";
+    ui.textIn(font, header, range, ui_style.text_dim, .right, false);
+    const labels = area.cutLeft(32);
+    const values = area.cutRight(48);
+    timeGrid(ui, area);
+    const x0 = rulerX(area, pre, span);
+    const names = [_]([]const u8){ "LOW", "MID", "8k", "HOLD" };
+    const times = [_]f64{ rt * bass, rt, hf_rt, hold };
+    const colors = [_]ui_style.Color{ PENS[2], PENS[0], PENS[1], ui_style.accent };
+    const rows: usize = if (gated) 4 else 3;
+    const h = @divFloor(area.h, @as(i32, @intCast(rows)));
+    for (0..rows) |i| {
+        const y = area.y + @as(i32, @intCast(i)) * h;
+        const col = colors[i];
+        const txt = std.fmt.bufPrint(&buf, "{d:.2}s", .{times[i]}) catch "";
+        ui.textIn(font, Rect.xywh(labels.x, y, labels.w, h), names[i], col, .left, false);
+        ui.textIn(font, Rect.xywh(values.x, y, values.w, h), txt, col, .right, false);
+        const start = if (i == 3) area.x else x0;
+        const end = rulerX(area, (if (i == 3) @as(f64, 0) else pre) + times[i], span);
+        const mid = y + @divFloor(h, 2);
+        ui.rect(Rect.xywh(start, mid - 2, @max(1, end - start), 4), col.alpha(165));
+        ui.rect(Rect.xywh(end, mid - 4, 2, 8), col);
     }
-    inline for (.{ 0.1, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0 }) |sec| {
-        if (sec < span) ui.rect(Rect.xywh(@intFromFloat(P.x(sec, span, ax, aw)), area.y, 1, area.h), ui_style.vfd.alpha(22));
-    }
-    // Dry hit, then the early taps.
-    ui.rect(Rect.xywh(area.x, area.y, 1, area.h), ui_style.text.alpha(90));
-    if (early > 0) {
-        const es = (if (algo < 0.5) @as(f64, 0.6) else if (algo < 1.5) @as(f64, 0.7) else 1.25) * size * 0.001;
-        for (ER_MS_L, ER_MS_R, ER_GAIN) |ml, mr, g| {
-            const db = 20 * std.math.log10(@max(g * early * 0.5, 1e-6));
-            const top: i32 = @intFromFloat(P.y(db, ay, ah));
-            const h = area.y + area.h - top;
-            ui.rect(Rect.xywh(@intFromFloat(P.x(ml * es, span, ax, aw)), top, 1, h), ui_style.vfd.alpha(120));
-            ui.rect(Rect.xywh(@intFromFloat(P.x(mr * es, span, ax, aw)), top, 1, h), PENS[2].alpha(120));
-        }
-    }
-    // Late tail: straight lines in dB from the predelay.
-    const x0 = P.x(pre, span, ax, aw);
-    const lines = [_]struct { rt: f64, c: ui_style.Color }{
-        .{ .rt = rt * bass, .c = PENS[2] },
-        .{ .rt = hf_rt, .c = PENS[1].alpha(160) },
-        .{ .rt = rt, .c = ui_style.vfd },
-    };
-    for (lines) |ln| {
-        if (!(ln.rt > 0)) continue;
-        // Straight in dB against time, so a curve on this axis.
-        const N = 32;
-        var prev = [2]f32{ x0, ay };
-        for (1..N + 1) |i| {
-            const u = @as(f64, @floatFromInt(i)) / N;
-            const p = [2]f32{ P.x(pre + u * ln.rt, span, ax, aw), P.y(u * DECAY_FLOOR_DB, ay, ah) };
-            ui.line(prev[0], prev[1], p[0], p[1], ln.c);
-            prev = p;
-        }
-    }
-    if (gated) {
-        const gx: i32 = @intFromFloat(P.x(pre + hold, span, ax, aw));
-        ui.rect(Rect.xywh(gx, area.y, 1, area.h), ui_style.text.alpha(140));
-    }
-    const names = [_][]const u8{ "PLATE", "ROOM", "HALL" };
-    const ai: usize = @intFromFloat(std.math.clamp(@round(algo), 0, 2));
-    var tb: [40]u8 = undefined;
-    const txt = std.fmt.bufPrint(&tb, "{s}  {d:.1} s", .{ names[ai], rt }) catch "";
-    ui.textIn(&ui.fonts.legend, Rect.xywh(area.x + 3, area.y + 1, area.w, 10), txt, ui_style.vfd, .right, false);
 }
 
 fn drawResponseDisplay(self: *FyRawMachine, ui: *Ui, r: Rect) void {

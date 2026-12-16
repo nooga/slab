@@ -5,11 +5,11 @@ include "../lib/manifest.fy"
   "Modal Bank" effect-block machine*
   "k-resonator-tick" render! "resonator-block-prepare" block-prepare!
   ResonatorState.size state-size! ResonatorParams.size params-size!
-  480.0 panel-w! stereo
+  280.0 panel-w! stereo
   18.0 tail!
   "BODY" "HZ" "rs-hz" ResonatorParams.hz 30.0 2000.0 110.0 curve-exp knob
   "BODY" "MATERIAL" "rs-material" ResonatorParams.material 1.0 switch
-    "STRING" 0.0 opt "PLATE" 1.0 opt "PIPE" 2.0 opt as-radio
+    "STRING" 0.0 opt "PLATE" 1.0 opt "PIPE" 2.0 opt as-vradio
   "BODY" "INHARM" "rs-inharm" ResonatorParams.inharm 0.0 1.0 0.1 curve-lin knob
   "BODY" 3 strip
   "RING" "DECAY" "rs-decay" ResonatorParams.decay 0.08 12.0 1.4 curve-exp knob
@@ -20,8 +20,12 @@ include "../lib/manifest.fy"
   "OUT" "MIX" "rs-mix" ResonatorParams.mix 0.0 1.0 0.5 curve-lin knob
   "OUT" "LEVEL" "rs-out" ResonatorParams.out -24.0 24.0 6.0 curve-lin knob
   "OUT" 3 strip
+  "TUNE" "rs" tuning-display
+  0.4 row
+    1.0 cell "TUNE" 1.0 item
   1.0 row
     1.0 cell "BODY" 1.0 item
+  1.0 row
     1.0 cell "RING" 1.0 item
     1.0 cell "OUT" 1.0 item
   machine-desc

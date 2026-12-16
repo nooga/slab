@@ -209,20 +209,61 @@ cell|1.6|HPF*4/EG*1                    # short display under a taller HPF
   dot at the gain actually applied, so attack and release show as the
   dot leaving and rejoining the curve, and a GR bar (state f64 at `gr`,
   dB) down the right edge with a `GR x.x` readout. comp2 puts it beside
-  THRESH / RATIO / KNEE.
+  THRESH / RATIO / KNEE. Multi labels each band with its crossover
+  range in Hz. Its blue curve segment shows lift below threshold minus
+  10 dB, including the floor fade and cap. Negative GR appears as UP
+  with a rising blue bar. The curves exclude makeup and output gain.
 
-- `taps-display ( name prefix -- )` draws a delay's repeat train for one
-  hit: left taps up from a centre line, right taps down, each bar the
-  repeat's gain, over the host tempo's beat grid (bars brighter), with an
-  `L x  R y ms` readout. It follows `<prefix>-mode`: STEREO two trains,
-  PING alternating sides, WIDE a right tap offset on one ring. delay2 puts
-  it over its TIME strip.
-- `decay-display ( name prefix -- )` draws a reverb's level against time
-  on a square-root time axis (so the predelay gap and the early taps get
-  room): the dry hit, the early reflections when `<prefix>-early` is up,
-  then from the predelay the low band (DECAY × BASS), the mid band
-  (DECAY) and 8 kHz (faster by the loop's damping lowpass per pass), and
-  the gate's hold as a line when GATED. verb2 puts it beside SPACE.
+- `tape-display ( name prefix -- )` shows nominal head bump, bandwidth,
+  stereo or mono playback and hiss level from the tape format, WEAR,
+  BIAS and HISS controls. The horizontal marker spans 0 to 20 kHz.
+- `chorus-display ( name prefix -- )` shows the nominal BBD sweep
+  frequency and depth for the selected chorus2 mode, including the RATE
+  and DEPTH multipliers. The depth is the excursion on each side of centre.
+- `taps-display ( name prefix -- )` shows estimated first arrivals and
+  feedback repeats on separate L/R rows. The ruler spans four quarter
+  notes in SYNC and two seconds in FREE. PING's first right echo needs
+  feedback and arrives after both delay lines. FREEZE shows the line
+  times and stops predicting a decay.
+- `decay-display ( name prefix -- )` estimates low, mid and 8 kHz decay
+  times in seconds. All three bars begin at the predelay on one linear
+  ruler, starting at four quarter notes and doubling to fit longer tails.
+  GATED adds a separate HOLD duration measured from the trigger.
+
+These read the displayed settings, including automation and macro
+positions. The time rulers follow the selected track's tempo even when
+stopped. These estimates describe the settings.
+
+Verb also opens on a live TAIL view. The top trace shows peak input
+and the two lower traces show the wet signal contributed to the mix,
+left above the centre and right below it. All share a −80 to 0 dBFS
+scale. Each heavy grid line marks a quarter note, with sixteenths
+between. The right edge is now. PRE and RT60 (or HOLD) show the
+settings. Select DECAY to see the frequency estimates. The history
+uses the existing scope buffer and clears after 100 ms of processed
+audio without a panel request.
+
+- `sideband-display ( name prefix -- )` shows the left and right shifts
+  in Hz after SPREAD. RING uses absolute carrier frequencies.
+- `tuning-display ( name prefix -- )` shows Modal Bank's centre pitch
+  as Hz and the nearest note plus cents (A4 = 440 Hz). The eight bars
+  show mode spacing relative to the fundamental, one octave between
+  grid lines. Height shows relative decay time as DAMP increases.
+  Modes at or above 45% of sample rate are omitted as in the kernel.
+- `rotor-display ( name prefix horn-speed drum-speed horn-phase drum-phase -- )`
+  follows Rotary Speaker's motor positions and speeds. The dials show
+  rotation and the bars span 0–600 RPM. White ticks show the requested
+  speeds, so the two motors' different response times are visible.
+- `heads-display ( name prefix phase-off -- )` places four playback heads
+  along the tape. The bright heads are enabled. The moving mark follows
+  the splice. The numbers are nominal delays at the selected length,
+  speed and sync setting, excluding motor slew, wow and flutter.
+- `sweep-display ( name prefix phase-off beat-off -- )` draws a cycle
+  of Phaser's left and right LFOs. The dots follow oscillator phase in
+  FREE or track beat divided by the selected duration in SYNC.
+
+The moving marks use the last published DSP state, so they stop advancing
+when processing stops. The render thread never draws these diagrams.
 
 - `graphic-display ( name sources wpos -- )` draws an EQ Eight style
   face: a live spectrum analyser under the response of the machine's

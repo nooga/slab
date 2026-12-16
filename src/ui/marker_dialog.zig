@@ -98,7 +98,11 @@ pub fn open(state: *State, mk: *const markers_mod.Markers, kind: markers_mod.Kin
             const bar = meter.beatToBarPos(s.beat).bar;
             state.on_bar = @abs(meter.barStartBeat(bar) - s.beat) < 1e-6;
             const seg = meter.segmentForBar(bar);
-            state.meter = if (seg.start_bar == bar or state.first) blk: {
+            state.meter = if (seg.fibonacci and seg.start_bar == bar) blk: {
+                @memcpy(state.meter_buf[0..5], "FIB/8");
+                state.meter_len = 5;
+                break :blk METER_KEEP;
+            } else if (seg.start_bar == bar or state.first) blk: {
                 for (METERS, 1..) |m, i| if (m.num == seg.numerator and m.den == seg.denominator) break :blk @intCast(i);
                 const t = std.fmt.bufPrint(&state.meter_buf, "{d}/{d}", .{ seg.numerator, seg.denominator }) catch "";
                 state.meter_len = t.len;

@@ -539,7 +539,7 @@ fn grooveHash(cx: *const groove_mod.Context, tracks: []const track_mod.Track) u6
     };
     if (cx.meter) |m| for (m.points) |p| {
         h.update(std.mem.asBytes(&p.start_bar));
-        h.update(&.{ p.numerator, p.denominator });
+        h.update(&.{ p.numerator, p.denominator, @intFromBool(p.fibonacci) });
         h.update(p.groups.slice());
     };
     for (tracks) |*t| {
@@ -2002,6 +2002,7 @@ pub fn main(init: std.process.Init) !void {
         }
 
         machine_bay.sample_rate = transport.sample_rate;
+        ui.panel_tempo = @as(f64, transport.bpm()) * (if (bay_dev) |dev| dev.time.rate() else 1);
         // A rack's panel edits what it holds: an undo step first (docs/42).
         var nested_undo = NestedUndo{ .alloc = alloc, .history = &history, .tracks = tracks, .transport = &transport };
         machine_bay.before_nested_edit = .{ .ctx = &nested_undo, .f = NestedUndo.push };

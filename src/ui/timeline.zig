@@ -409,7 +409,8 @@ pub fn rulerTicks(ui: *Ui, body: Rect, left: f32, right: f32, a: Axis, edit_snap
             var buf: [8]u8 = undefined;
             const s = std.fmt.bufPrint(&buf, "{d}", .{bar + 1}) catch "?";
             const w = ui.engraved(&ui.fonts.legend, ipx(bx) + 3, body.y, s, style.text_dim);
-            if (seg.start_bar == bar and bar > 0) {
+            const room = a.x(bstart + seg.barLenBeats()) - bx;
+            if ((seg.fibonacci and room >= @as(f32, @floatFromInt(w + 36))) or (!seg.fibonacci and seg.start_bar == bar and bar > 0)) {
                 var mbuf: [12]u8 = undefined;
                 const ms = std.fmt.bufPrint(&mbuf, "{d}/{d}", .{ seg.numerator, seg.denominator }) catch "?";
                 _ = ui.engraved(&ui.fonts.legend, ipx(bx) + 3 + w + 4, body.y, ms, style.vfd);

@@ -2685,13 +2685,13 @@ const METER_CHOICES = [_]MeterChoice{
     .{ .label = "12/8", .num = 12, .den = 8 },
 };
 
-// Algorithmic meter generators (docs/07 §generators). These REPLACE the
+// Algorithmic meter generators (docs/07 §generators). Except Fibonacci, these replace the
 // whole meter map (materialize-on-run), so they ignore the target bar.
 const METER_GEN_BASE: u32 = 2000;
 const GenKind = enum { fib, euclid3, euclid5, additive223, additive332 };
 const MeterGen = struct { label: []const u8, kind: GenKind };
 const METER_GENS = [_]MeterGen{
-    .{ .label = "Generate: Fibonacci /8", .kind = .fib },
+    .{ .label = "Repeat Fibonacci /8 here", .kind = .fib },
     .{ .label = "Generate: Euclid 3/8", .kind = .euclid3 },
     .{ .label = "Generate: Euclid 5/8", .kind = .euclid5 },
     .{ .label = "Generate: Additive 2+2+3", .kind = .additive223 },
@@ -2710,7 +2710,7 @@ fn meterMenuTick(meter_state: *meter_mod.MeterState, result: *Result) void {
     const seg = meter_state.liveMap().segmentForBar(meter_menu_bar); // the edited map, not the one playing
     const can_remove = meter_menu_bar > 0 and seg.start_bar == meter_menu_bar;
     // Grouping of the meter this bar is in: 7/8 as 2+2+3, 3+2+2, ...
-    const n_groups = meter_mod.groupingChoices(seg.numerator, &group_choices);
+    const n_groups = if (seg.fibonacci) 0 else meter_mod.groupingChoices(seg.numerator, &group_choices);
     const title = std.fmt.bufPrint(&group_title, "Grouping of {d}/{d}", .{ seg.numerator, seg.denominator }) catch "Grouping";
     items[METER_CHOICES.len] = .{ .separator = true };
     items[METER_CHOICES.len + 1] = .{ .label = title, .id = METER_GROUPS_ID, .submenu = true, .enabled = n_groups > 0 };
@@ -2740,8 +2740,12 @@ fn meterMenuTick(meter_state: *meter_mod.MeterState, result: *Result) void {
             meter_state.removeChange(meter_menu_bar);
         } else if (id >= METER_GEN_BASE) {
             const g = METER_GENS[id - METER_GEN_BASE];
+            if (g.kind == .fib) {
+                meter_state.insertFibonacci(meter_menu_bar);
+                return;
+            }
             const pts = switch (g.kind) {
-                .fib => meter_gen.fibonacci(&gen_pts, &gen_nums, 8, 8, 13),
+                .fib => unreachable,
                 .euclid3 => meter_gen.euclidean(&gen_pts, 3, 8, 8),
                 .euclid5 => meter_gen.euclidean(&gen_pts, 5, 8, 8),
                 .additive223 => meter_gen.additive(&gen_pts, &gen_nums, &.{ 2, 2, 3 }, 8, 4),
@@ -3442,7 +3446,7 @@ fn drawTempoMarks(ui: *Ui, ruler: c.rl.Rectangle, timeline_x: f32, timeline_w: f
             var nb: [8]u8 = undefined;
             off += f.measure(std.fmt.bufPrint(&nb, "{d}", .{pos.bar + 1}) catch "") + 4;
             const seg = cur_meter.segmentForBar(pos.bar);
-            if (seg.start_bar == pos.bar) {
+            if (seg.fibonacci or seg.start_bar == pos.bar) {
                 var mb: [12]u8 = undefined;
                 off += f.measure(std.fmt.bufPrint(&mb, "{d}/{d}", .{ seg.numerator, seg.denominator }) catch "") + 4;
             }

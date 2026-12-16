@@ -17,7 +17,7 @@ include "../lib/manifest.fy"
   "verb-block-prepare" block-prepare!
   VerbState.size  state-size!
   VerbParams.size params-size!
-  720.0 panel-w!
+  480.0 panel-w!
   stereo
   sidechain
 
@@ -25,14 +25,14 @@ include "../lib/manifest.fy"
   "tank" VerbState.buf VerbState.buf-len 2.74 buffer
 
   "SPACE" "ALGO" "verb-algo" VerbParams.algo 0.0 switch
-    "PLATE" 0.0 opt  "ROOM" 1.0 opt  "HALL" 2.0 opt  as-vradio
+    "PLATE" 0.0 opt  "ROOM" 1.0 opt  "HALL" 2.0 opt  as-vradio span-rows
   "SPACE" "SIZE"  "verb-size"  VerbParams.space  0.5  1.5  1.0  curve-lin knob
   "SPACE" "DECAY" "verb-decay" VerbParams.decay  0.2  40.0 3.0  curve-exp knob
   "SPACE" "DIFF"  "verb-diff"  VerbParams.diff   0.0  1.0  1.0  curve-lin knob
   ( the FDN's feedback matrix: VELVET scatters every echo, reverb.fy )
   "SPACE" "DENSITY" "verb-dens" VerbParams.dens 0.0 switch
     "CLASSIC" 0.0 opt  "VELVET" 1.0 opt  as-button
-  "SPACE" 5 strip
+  "SPACE" 3 strip
 
   "INPUT" "PREDLY" "verb-predelay" VerbParams.predelay-s 0.001 0.25 0.02 curve-exp knob
   "INPUT" "SYNC" "verb-pre-sync" VerbParams.pre-sync 0.0 switch
@@ -40,21 +40,21 @@ include "../lib/manifest.fy"
     "1/8" 0.5 opt  as-display
   "INPUT" "LO CUT" "verb-lowcut" VerbParams.lowcut-hz 20.0   1000.0  20.0   curve-exp knob
   "INPUT" "HI CUT" "verb-tone"   VerbParams.bw-hz     1000.0 18000.0 9000.0 curve-exp knob
-  "INPUT" 4 strip
+  "INPUT" 2 strip
 
   "TONE" "DAMP"  "verb-damp"  VerbParams.damp-hz  1000.0 16000.0 5000.0 curve-exp knob
   "TONE" "BASS"  "verb-bass"  VerbParams.bass     0.5    2.5     1.0    curve-lin knob
   "TONE" "XOVER" "verb-xover" VerbParams.xover-hz 100.0  1500.0  400.0  curve-exp knob
-  "TONE" 3 strip
+  "TONE" 2 strip
 
   "MOD" "DEPTH" "verb-mod"      VerbParams.mod-depth 0.0 24.0 10.0 curve-lin knob
   "MOD" "RATE"  "verb-mod-rate" VerbParams.mod-rate  0.1 5.0  1.2  curve-exp knob
-  "MOD" 2 strip
+  "MOD" 1 strip
 
   "OUT" "EARLY" "verb-early" VerbParams.early 0.0 1.0 0.0  curve-lin knob
   "OUT" "WIDTH" "verb-width" VerbParams.width 0.0 1.5 1.0  curve-lin knob
   "OUT" "MIX"   "verb-mix"   VerbParams.mix   0.0 1.0 0.30 curve-pow knob
-  "OUT" 3 strip
+  "OUT" 2 strip
 
   ( GATED: the dry input keys a gate on the wet tail - the 80s
     non-linear drum room [reverb.fy header] )
@@ -63,11 +63,11 @@ include "../lib/manifest.fy"
   "GATE" "THRESH" "verb-gate-thr"   VerbParams.gate-thr-db -60.0 0.0 -30.0 curve-lin knob
   "GATE" "HOLD"   "verb-gate-hold"  VerbParams.gate-hold-s 0.05 1.0 0.35 curve-exp knob
   "GATE" "SHAPE"  "verb-gate-shape" VerbParams.gate-shape  -1.0 1.0 0.0 curve-lin knob
-  "GATE" 4 strip
+  "GATE" 2 strip
 
   "DECAY" "verb" decay-display
 
-  ( the decay curves beside the space and input; tone, modulation,
+  ( the band times beside the space and input; tone, modulation,
     output and the gate under them )
   1.0 row
     1.4 cell  "DECAY" 1.0 item

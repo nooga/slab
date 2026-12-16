@@ -201,6 +201,7 @@ pub fn serialize(
             try appendFmt(alloc, &out, "{{\"bar\":{d},\"num\":{d},\"den\":{d}", .{
                 p.start_bar, p.numerator, p.denominator,
             });
+            if (p.fibonacci) try out.appendSlice(alloc, ",\"fibonacci\":true");
             if (p.hasGroups()) {
                 try out.appendSlice(alloc, ",\"groups\":[");
                 for (p.groups.slice(), 0..) |g, gi| {
@@ -1108,10 +1109,17 @@ pub fn applyReusing(
                         groups.len += 1;
                     }
                 };
+                const num: u8 = @intFromFloat(asF64(objGet(po, "num") orelse continue));
+                const den: u8 = @intFromFloat(asF64(objGet(po, "den") orelse continue));
+                const fib = if (objGet(po, "fibonacci")) |v| asBool(v) else false;
                 ms.append(.{
                     .start_bar = if (ms.len == 0) 0 else @intFromFloat(asF64(objGet(po, "bar") orelse continue)),
-                    .numerator = @intFromFloat(asF64(objGet(po, "num") orelse continue)),
-                    .denominator = @intFromFloat(asF64(objGet(po, "den") orelse continue)),
+                    .numerator = num,
+                    .denominator = den,
+                    .fibonacci = fib and den == 8 and switch (num) {
+                        2, 3, 5, 8, 13 => true,
+                        else => false,
+                    },
                     .groups = groups,
                 });
             }
@@ -2349,6 +2357,7 @@ test "meter map round-trips through serialize/apply" {
         ls.append(.{ .start_bar = 0, .numerator = 4, .denominator = 4 });
         ls.append(.{ .start_bar = 4, .numerator = 7, .denominator = 8, .groups = meter_mod.Groups.of(&.{ 3, 2, 2 }) });
     }
+    src_state.insertFibonacci(9);
     setMeterState(&src_state);
     defer active_meter = null;
 
@@ -2380,7 +2389,8 @@ test "meter map round-trips through serialize/apply" {
 
     // Adopted immediately on load — both the live and audio maps match.
     const pts = dst_state.map().points;
-    try std.testing.expectEqual(@as(usize, 2), pts.len);
+    try std.testing.expectEqual(@as(usize, 3), pts.len);
+    try std.testing.expectEqual(@as(u8, 13), dst_state.map().segmentForBar(1013).numerator);
     try std.testing.expectEqual(@as(u32, 0), pts[0].start_bar);
     try std.testing.expectEqual(@as(u8, 4), pts[0].numerator);
     try std.testing.expectEqual(@as(u8, 4), pts[0].denominator);

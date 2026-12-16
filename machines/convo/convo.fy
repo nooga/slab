@@ -19,7 +19,7 @@ include "../lib/manifest.fy"
   ConvoParams.size params-size!
   ConvoParams.lat latency!
   10.0 tail!
-  560.0 panel-w!
+  352.0 panel-w!
   stereo
 
   "ring" ConvoState.buf ConvoState.buf-len 0.411 buffer

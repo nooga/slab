@@ -177,6 +177,7 @@ pub const Ui = struct {
     /// the machine bay sets it around a panel so every control in it,
     /// however deeply scoped, feeds that machine's title display.
     touch_scope: ?Id = null,
+    panel_tempo: ?f64 = null, // Playhead tempo including the selected track ratio, even while stopped.
     /// A rack's MAP is armed around the panels it draws: every control a
     /// macro can take is outlined (docs/42 §UI).
     map_mode: bool = false,

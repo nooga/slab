@@ -137,6 +137,7 @@ pub fn freezeFingerprint(alloc: std.mem.Allocator, tracks: []const track_mod.Tra
     if (document.meterState()) |ms| for (ms.liveMap().points) |p| {
         h.update(std.mem.asBytes(&p.start_bar));
         h.update(&.{ p.numerator, p.denominator });
+        if (p.fibonacci) h.update("fib");
         h.update(p.groups.slice());
     };
     if (@import("groove.zig").active) |cx| {

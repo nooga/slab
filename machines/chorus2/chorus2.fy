@@ -15,7 +15,7 @@ include "../lib/manifest.fy"
   "chorus-block-prepare" block-prepare!
   ChorusState.size  state-size!
   ChorusParams.size params-size!
-  520.0 panel-w!
+  264.0 panel-w!
 
   ( 12 ms BBD line per channel )
   "bbd" ChorusState.buf ChorusState.buf-len 0.012 buffer
@@ -31,10 +31,14 @@ include "../lib/manifest.fy"
   "CHOKE" "WET HP" "chorus-hp"     ChorusParams.hp-hz     0.0   800.0 0.0  curve-pow knob
   "CHOKE" "INVERT" "chorus-invert" ChorusParams.invert 0.0 switch
     "OFF" 0.0 opt  "ON" 1.0 opt  as-radio
-  "CHORUS" 6 strip
+  "SWEEP" "chorus" chorus-display
+  "CHORUS" 3 strip
   "CHOKE" 3 strip
   1.0 row
-    2.0 cell  "CHORUS" 1.0 item
+    1.0 cell  "SWEEP" 1.0 item
+  1.0 row
+    1.0 cell  "CHORUS" 1.0 item
+  1.0 row
     1.0 cell  "CHOKE" 1.0 item
 
   machine-desc

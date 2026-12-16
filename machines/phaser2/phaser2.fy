@@ -5,7 +5,7 @@ include "../lib/manifest.fy"
   "Phaser" effect-block machine*
   "k-phaser-tick" render! "phaser-block-prepare" block-prepare!
   PhaserState.size state-size! PhaserParams.size params-size!
-  560.0 panel-w! stereo
+  512.0 panel-w! stereo
   20.0 tail!
   "PHASE" "STAGES" "ph-stages" PhaserParams.stages 1.0 switch
     "4" 0.0 opt "6" 1.0 opt "12" 2.0 opt as-radio
@@ -31,8 +31,11 @@ include "../lib/manifest.fy"
   "OUT" "MIX" "ph-mix" PhaserParams.mix 0.0 1.0 1.0 curve-lin knob
   "OUT" "LEVEL DB" "ph-out" PhaserParams.out -24.0 12.0 0.0 curve-lin knob
   "OUT" 5 strip
+  "SWEEP" "ph" PhaserState.phase PhaserState.beat sweep-display
+  0.6 row
+    1.0 cell "SWEEP" 1.0 item
   1.0 row
-    1.0 cell "PHASE" 1.0 item
+    2.0 cell "PHASE" 1.0 item
     1.0 cell "LFO" 1.0 item
   1.0 row
     1.0 cell "OUT" 1.0 item

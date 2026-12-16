@@ -129,7 +129,7 @@ The document is JSON. Top level:
 | `transport.tempo` | tempo changes after the start, `[{"beat": 64, "bpm": 140, "ramp": true}]`; `ramp` glides linearly to the next change (docs/28 §Tempo map); left out for a constant tempo |
 | `transport.ramp` | the starting tempo glides to the first change |
 | `transport.loop` | loop region in **beats**; `on` sets whether playback loops. The render ignores it. |
-| `meter` | meter map: `{bar, num, den}` points. The first point is forced to bar 0. Missing = 4/4. It changes the bar grid and what machines get as `bar`/`beat_in_bar`; note times are always in beats. |
+| `meter` | meter map: `{bar, num, den}` points. Optional `"fibonacci":true` repeats 2, 3, 5, 8, 13 over 8 from the given numerator until the next point. Older readers see a fixed signature there. The first point is forced to bar 0. Missing = 4/4. It changes the bar grid and what machines get as `bar`/`beat_in_bar`; note times are always in beats. |
 | `sections` | the section lane, `[{"beat": 0, "name": "INTRO", "color": 4}]`, back to back; `color` indexes the twelve track hues (docs/28 §Locators and sections) |
 | `locators` | named points, `[{"beat": 32, "name": "VOCAL IN"}]` |
 | `end` | the END marker in beats: the song's end and the export's PROJECT range |
