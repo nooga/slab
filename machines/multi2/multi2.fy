@@ -51,10 +51,10 @@ include "../lib/manifest.fy"
   "C-HIGH" "mhi"  MultiState.hi  MbBand.gr-db + MultiState.hi  MbBand.lvl + dyn-display
 
   ( a curve over each band's knobs; crossover, timing and output below )
-  2.2 row
-    1.0 cell  "C-LOW" 1.3 item  "LOW" 1.0 item
-    1.0 cell  "C-MID" 1.3 item  "MID" 1.0 item
-    1.0 cell  "C-HIGH" 1.3 item  "HIGH" 1.0 item
+  3.0 row
+    1.0 cell  "C-LOW" 2.2 item  "LOW" 1.0 item
+    1.0 cell  "C-MID" 2.2 item  "MID" 1.0 item
+    1.0 cell  "C-HIGH" 2.2 item  "HIGH" 1.0 item
   1.0 row
     0.67 cell  "XOVER" 1.0 item
     0.67 cell  "TIME" 1.0 item

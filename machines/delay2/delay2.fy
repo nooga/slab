@@ -16,7 +16,7 @@ include "../lib/manifest.fy"
   "delay-block-prepare" block-prepare!
   DelayState.size  state-size!
   DelayParams.size params-size!
-  560.0 panel-w!
+  428.0 panel-w!
   stereo
   sidechain
 
@@ -43,7 +43,7 @@ include "../lib/manifest.fy"
   "FEEDBACK" "LO CUT" "delay-lowcut" DelayParams.lowcut-hz 20.0  2000.0 20.0   curve-exp knob
   "FEEDBACK" "HI CUT" "delay-damp"   DelayParams.damp-hz   500.0 16000.0 5500.0 curve-exp knob
   "FEEDBACK" "DRIVE"  "delay-drive"  DelayParams.drive     0.0   1.0    0.0    curve-lin knob
-  "FEEDBACK" 4 strip
+  "FEEDBACK" 2 strip
 
   "CHAR" "MODE" "delay-mode" DelayParams.mode 0.0 switch
     "STEREO" 0.0 opt  "PING" 1.0 opt  "WIDE" 2.0 opt  as-vradio
@@ -51,21 +51,21 @@ include "../lib/manifest.fy"
     "DIGITAL" 0.0 opt  "TAPE" 1.0 opt  "BBD" 2.0 opt  as-vradio
   "CHAR" "MOD"  "delay-mod"  DelayParams.mod   0.0 1.0 0.0 curve-pow knob
   "CHAR" "RATE" "delay-rate" DelayParams.rate  0.1 6.0 0.8 curve-exp knob
-  "CHAR" 4 strip
+  "CHAR" 2 strip
 
   "OUT" "DUCK"   "delay-duck"   DelayParams.duck   0.0 1.0 0.0 curve-lin knob
   "OUT" "WIDTH"  "delay-width"  DelayParams.width  0.0 1.5 1.0 curve-lin knob
   "OUT" "MIX"    "delay-mix"    DelayParams.mix    0.0 1.0 0.35 curve-pow knob
   "OUT" "FREEZE" "delay-freeze" DelayParams.freeze 0.0 switch
     "OFF" 0.0 opt  "ON" 1.0 opt  as-button
-  "OUT" 4 strip
+  "OUT" 2 strip
 
   "TAPS" "delay" taps-display
 
-  ( the tap display over the time controls; feedback, character and
+  ( the tap display beside the time controls; feedback, character and
     output in a row under them )
   1.0 row
-    1.6 cell  "TAPS" 1.0 item
+    1.0 cell  "TAPS" 1.0 item
     1.0 cell  "TIME" 1.0 item
   1.0 row
     1.0 cell  "FEEDBACK" 1.0 item

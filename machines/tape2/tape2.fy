@@ -15,7 +15,7 @@ include "../lib/manifest.fy"
   "tape-block-prepare" block-prepare!
   TapeState.size  state-size!
   TapeParams.size params-size!
-  560.0 panel-w!
+  368.0 panel-w!
   stereo
 
   ( the transport's swing plus azimuth skew, with headroom for WEAR 1 )
@@ -45,6 +45,9 @@ include "../lib/manifest.fy"
   "NOISE" 1 strip
   "OUT" 1 strip
 
+  "FORMAT" "tape" tape-display
+  0.4 row
+    1.0 cell "FORMAT" 1.0 item
   1.0 row
     1.6 cell  "TAPE" 1.0 item
     0.8 cell  "REC" 1.0 item

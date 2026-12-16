@@ -27,7 +27,7 @@ last position, so live playing arpeggiates too.
 
 | Control | Meaning |
 |---|---|
-| MODE | up, down, up-down, down-up, converge, diverge, random, played, chord |
+| ORDER | up, down, up-down, down-up, converge, diverge, random, played, chord |
 | RATE | 1/4, 1/8., 1/8, 1/8T, 1/16., 1/16 (default), 1/16T, 1/32 |
 | OCT | 1 to 4 octaves of the held notes |
 | VELOCITY | AS PLAYED, or the fixed VEL knob |
@@ -38,7 +38,16 @@ last position, so live playing arpeggiates too.
 | HUMAN | random timing and velocity wobble |
 | STEPS and the 16 buttons | a pattern of 1 to 16 steps; each button cycles rest, note, accent, tie |
 
-A tie holds the previous note through the step instead of retriggering it.
+Click a numbered pad to cycle through the four symbols in the legend.
+A tie extends a note that is still sounding at the step boundary. If the
+gate already closed, the step is silent. Steps outside STEPS are dimmed
+and keep their settings.
+
+The display explains ORDER and shows the seven most recent steps,
+newest on the right. A dash means silence, a tilde means a held note
+and CHD means the chord played together. The marker above the pads
+follows the actual step, including rests. Shrinking the bay hides the
+history and legend first. The pads and length selector stay available.
 
 ## Implementation notes
 

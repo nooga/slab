@@ -131,6 +131,23 @@ pub const MeterPoint = struct {
     /// only - it has no effect on bar length or any function in this
     /// module. Ignored unless it sums to the numerator.
     groups: Groups = .{},
+    /// In a repeating /8 segment the numerator also selects the starting
+    /// phase. This lets a cut or paste resume midway through the cycle.
+    fibonacci: bool = false,
+    const cycle = [_]u8{ 2, 3, 5, 8, 13 };
+    const cycle_beats = 15.5;
+
+    fn phase(self: MeterPoint) usize {
+        return std.mem.indexOfScalar(u8, &cycle, self.numerator) orelse 0;
+    }
+
+    fn span(self: MeterPoint, bars: u32) f64 {
+        if (!self.fibonacci) return @as(f64, @floatFromInt(bars)) * self.barLenBeats();
+        var beats = @as(f64, @floatFromInt(bars / cycle.len)) * cycle_beats;
+        const start = self.phase();
+        for (0..bars % cycle.len) |i| beats += @as(f64, @floatFromInt(cycle[(start + i) % cycle.len])) * 0.5;
+        return beats;
+    }
 
     /// Quarter-beats spanned by one bar of this meter.
     pub fn barLenBeats(self: MeterPoint) f64 {
@@ -215,6 +232,10 @@ pub const MeterMap = struct {
         for (self.points) |p| {
             if (p.start_bar <= bar) seg = p else break;
         }
+        if (seg.fibonacci) {
+            const c = MeterPoint.cycle;
+            seg.numerator = c[(seg.phase() + (bar - seg.start_bar) % c.len) % c.len];
+        }
         return seg;
     }
 
@@ -263,14 +284,13 @@ pub const MeterMap = struct {
         var i: usize = 0;
         while (i < self.points.len) : (i += 1) {
             const p = self.points[i];
-            const seg_len = p.barLenBeats();
             const next_start: u32 = if (i + 1 < self.points.len)
                 self.points[i + 1].start_bar
             else
                 bar; // last segment is open-ended; clamp to target
             const hi = @min(next_start, bar);
             if (hi > p.start_bar) {
-                acc += @as(f64, @floatFromInt(hi - p.start_bar)) * seg_len;
+                acc += p.span(hi - p.start_bar);
             }
             if (next_start >= bar) break;
         }
@@ -301,7 +321,7 @@ pub const MeterMap = struct {
 
             if (!is_last) {
                 const seg_bars = self.points[i + 1].start_bar - p.start_bar;
-                const seg_total = @as(f64, @floatFromInt(seg_bars)) * seg_len;
+                const seg_total = p.span(seg_bars);
                 if (beat_q >= acc_beat + seg_total) {
                     acc_beat += seg_total;
                     continue;
@@ -309,6 +329,22 @@ pub const MeterMap = struct {
             }
 
             const into = beat_q - acc_beat;
+            if (p.fibonacci) {
+                const c = MeterPoint.cycle;
+                const loops = @floor(into / MeterPoint.cycle_beats);
+                var start = acc_beat + loops * MeterPoint.cycle_beats;
+                const phase = p.phase();
+                for (0..c.len) |j| {
+                    const len = @as(f64, @floatFromInt(c[(phase + j) % c.len])) * 0.5;
+                    if (beat_q < start + len) return .{
+                        .bar = p.start_bar + @as(u32, @intFromFloat(loops)) * @as(u32, c.len) + @as(u32, @intCast(j)),
+                        .bar_start_beat = start,
+                        .bar_len_beats = len,
+                    };
+                    start += len;
+                }
+                unreachable;
+            }
             const bars_into = std.math.floor(into / seg_len);
             return .{
                 .bar = p.start_bar + @as(u32, @intFromFloat(bars_into)),
@@ -322,43 +358,12 @@ pub const MeterMap = struct {
     /// Map a quarter-beat (from project start) to a musical position.
     /// Negative input clamps to 0.
     pub fn beatToBarPos(self: MeterMap, beat_q_in: f64) BarPos {
-        std.debug.assert(self.points.len > 0);
-        const beat_q = if (beat_q_in < 0) 0 else beat_q_in;
-
-        var acc_beat: f64 = 0;
-        var i: usize = 0;
-        while (i < self.points.len) : (i += 1) {
-            const p = self.points[i];
-            const seg_len = p.barLenBeats();
-            const is_last = i + 1 >= self.points.len;
-
-            if (!is_last) {
-                const seg_bars = self.points[i + 1].start_bar - p.start_bar;
-                const seg_total = @as(f64, @floatFromInt(seg_bars)) * seg_len;
-                if (beat_q >= acc_beat + seg_total) {
-                    acc_beat += seg_total;
-                    continue;
-                }
-            }
-
-            // beat falls within this (possibly open-ended) segment.
-            const into = beat_q - acc_beat;
-            const bars_into = std.math.floor(into / seg_len);
-            const bar = p.start_bar + @as(u32, @intFromFloat(bars_into));
-            const q_in = into - bars_into * seg_len;
-
-            const unit = p.unitBeats();
-            const beat_idx = std.math.floor(q_in / unit);
-            const rem_q = q_in - beat_idx * unit;
-            const tick = std.math.round(rem_q * @as(f64, @floatFromInt(PPQN)));
-
-            return .{
-                .bar = bar,
-                .beat = @intFromFloat(beat_idx),
-                .tick = @intFromFloat(tick),
-            };
-        }
-        unreachable; // last segment is open-ended, always matches
+        const q = @max(0, beat_q_in);
+        const info = self.barInfoAtBeat(q);
+        const unit = self.segmentForBar(info.bar).unitBeats();
+        const into = q - info.bar_start_beat;
+        const beat = @floor(into / unit);
+        return .{ .bar = info.bar, .beat = @intFromFloat(beat), .tick = @intFromFloat(@round((into - beat * unit) * PPQN)) };
     }
 };
 
@@ -484,6 +489,7 @@ pub const MeterState = struct {
             const p = &self.live.buf[index];
             // a new numerator invalidates the grouping
             if (p.numerator != numerator) p.groups = .{};
+            p.fibonacci = false;
             p.numerator = numerator;
             p.denominator = denominator;
         }
@@ -495,6 +501,11 @@ pub const MeterState = struct {
     /// bar boundary.
     pub fn insertChange(self: *MeterState, start_bar: u32, numerator: u8, denominator: u8) void {
         self.live.insertSorted(.{ .start_bar = start_bar, .numerator = numerator, .denominator = denominator });
+        self.publish();
+    }
+
+    pub fn insertFibonacci(self: *MeterState, bar: u32) void {
+        self.live.insertSorted(.{ .start_bar = bar, .numerator = 2, .denominator = 8, .fibonacci = true });
         self.publish();
     }
 
@@ -812,4 +823,35 @@ test "ticks follow the meter: 7/8 groups, then 4/4 downbeat" {
     // Then quarter notes.
     const t8 = m.tickAtOrAfter(3.51);
     try std.testing.expectApproxEqAbs(@as(f64, 4.5), t8.beat, 1e-9);
+}
+
+test "repeating Fibonacci meter follows edits, cycles and exact beat boundaries" {
+    var st: MeterState = .{};
+    st.insertChange(10002, 4, 4);
+    st.insertFibonacci(2);
+    st.adoptIfPending();
+    const m = st.map();
+    try std.testing.expectEqual(3, m.points.len);
+    const expected = [_]u8{ 2, 3, 5, 8, 13 };
+    for (0..10000) |i| {
+        const bar: u32 = @intCast(i + 2);
+        const q = m.barStartBeat(bar);
+        try std.testing.expectEqual(expected[i % 5], m.segmentForBar(bar).numerator);
+        try std.testing.expectEqual(bar, m.beatToBarPos(q).bar);
+        try std.testing.expectEqual(bar - 1, m.barInfoAtBeat(q - 0.01).bar);
+        try std.testing.expectEqual(Accent.downbeat, m.tickAtOrAfter(q).accent);
+    }
+    try std.testing.expectEqual(31008.0, m.barStartBeat(10002));
+    try std.testing.expectEqual(4.0, m.barInfoAtBeat(31008).bar_len_beats);
+    st.removeChange(10002);
+    try std.testing.expectEqual(1.0, st.liveMap().barLenBeats(10002));
+}
+
+test "a section starting mid Fibonacci cycle retains its phase" {
+    const points = [_]MeterPoint{.{ .start_bar = 0, .numerator = 8, .denominator = 8, .fibonacci = true }};
+    const map = MeterMap{ .points = &points };
+    try std.testing.expectEqual(10.5, map.barStartBeat(2));
+    try std.testing.expectEqual(15.5, map.barStartBeat(5));
+    try std.testing.expectEqual(13, map.segmentForBar(6).numerator);
+    try std.testing.expectEqual(7, map.beatToBarPos(26).bar);
 }

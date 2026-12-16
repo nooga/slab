@@ -283,7 +283,7 @@ fn tidyTempo(m: *tempo_mod.TempoMap) void {
 }
 
 fn sameMeter(a: meter_mod.MeterPoint, b: meter_mod.MeterPoint) bool {
-    return a.numerator == b.numerator and a.denominator == b.denominator and a.groups.eql(b.groups);
+    return !a.fibonacci and !b.fibonacci and a.numerator == b.numerator and a.denominator == b.denominator and a.groups.eql(b.groups);
 }
 
 /// Drop meter points that change nothing, and all but the last at a bar.

@@ -568,10 +568,53 @@ struct: AssetDesc   ptr next  ptr name  ptr ptr-offset  ptr len-offset  ptr sr-o
   _mf-last-disp !64
 ;
 
-( A reverb's decay [kind 10]: the predelay gap, the early reflections and
-  the low / mid / high decay lines, from the machine's `<prefix>-decay` /
-  -bass / -damp / -early / -algo / -size / -predelay / -pre-sync / -mode /
-  -gate-hold controls and the host tempo. )
+( Compact readouts from a machine's control prefix. )
+: _mf-readout  ( name prefix kind -- )
+  DisplayDesc.alloc
+  DisplayDesc.kind!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  _mf-append-disp
+;
+: chorus-display  19 _mf-readout ;
+( The tape splice position. )
+: heads-display  ( name prefix phase-off -- )
+  DisplayDesc.alloc
+  DisplayDesc.off0!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  20 swap DisplayDesc.kind!
+  _mf-append-disp
+;
+: sideband-display  21 _mf-readout ;
+: tuning-display  22 _mf-readout ;
+: tape-display  25 _mf-readout ;
+
+( Rotor speeds in turns per sample. )
+: rotor-display  ( name prefix horn-off drum-off horn-phase drum-phase -- )
+  DisplayDesc.alloc
+  DisplayDesc.off3!
+  DisplayDesc.off2!
+  DisplayDesc.off1!
+  DisplayDesc.off0!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  23 swap DisplayDesc.kind!
+  _mf-append-disp
+;
+
+: sweep-display  ( name prefix phase-off beat-off -- )
+  DisplayDesc.alloc
+  DisplayDesc.off1!
+  DisplayDesc.off0!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  24 swap DisplayDesc.kind!
+  _mf-append-disp
+;
+
+( Reverb timing [kind 10]: predelay, estimated low/mid/high decay
+  times and gate hold, from the machine controls and host tempo. )
 : decay-display  ( name prefix -- )
   DisplayDesc.alloc
   swap cstr-new swap DisplayDesc.sources!

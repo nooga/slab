@@ -256,7 +256,7 @@ pub const Strip = struct {
     }
 };
 
-pub const DisplayKind = enum { adsr, waveform, meter, response, algo, eg4, zones, segments, dynamics, taps, decay, graphic, wavetable, filter, lfo, env, dock, scope, matrix };
+pub const DisplayKind = enum { adsr, waveform, meter, response, algo, eg4, zones, segments, dynamics, taps, decay, graphic, wavetable, filter, lfo, env, dock, scope, matrix, chorus, heads, sideband, tuning, rotor, sweep, tape };
 
 /// Wavetable display slots: the newest voice's position and warp amount
 /// (state byte offsets), then the frames in each bank table.
@@ -859,6 +859,13 @@ pub fn read(host: *FyHost) !Desc {
             16 => .dock,
             17 => .scope,
             18 => .matrix,
+            19 => .chorus,
+            20 => .heads,
+            21 => .sideband,
+            22 => .tuning,
+            23 => .rotor,
+            24 => .sweep,
+            25 => .tape,
             else => return error.InvalidMachineDesc,
         };
         out.source_len = try copyText(&out.source, cstrSlice(disp.sources));
@@ -872,7 +879,7 @@ pub fn read(host: *FyHost) !Desc {
             }
         }
         switch (out.kind) {
-            .wavetable, .filter, .lfo, .env => {
+            .wavetable, .filter, .lfo, .env, .sweep => {
                 const raw = [_]Fy.Value{ disp.off0, disp.off1 };
                 for (out.offsets[0..2], raw) |*o, v| {
                     const off: usize = @intCast(asInt(v));
@@ -882,6 +889,15 @@ pub fn read(host: *FyHost) !Desc {
                 if (out.kind == .wavetable) out.offsets[2] = @intCast(@max(1, asInt(disp.off2)));
             },
             else => {},
+        }
+        if (out.kind == .rotor or out.kind == .heads) {
+            const raw = [_]Fy.Value{ disp.off0, disp.off1, disp.off2, disp.off3 };
+            const count: usize = if (out.kind == .rotor) 4 else 1;
+            for (out.offsets[0..count], raw[0..count]) |*o, v| {
+                const off = asInt(v);
+                if (off < 0 or @as(usize, @intCast(off)) + 8 > d.state_size) return error.InvalidMachineDesc;
+                o.* = @intCast(off);
+            }
         }
         if (out.kind == .graphic) {
             const off: usize = @intCast(asInt(disp.off0));

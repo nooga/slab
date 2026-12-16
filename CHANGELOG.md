@@ -6,6 +6,25 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Verb shows four beats of input and stereo reverb alongside a selectable
+  decay estimate. Tape shows bandwidth, head bump and hiss as you edit.
+- Compressor meters now sit above the curves. Bus labels timing and filter
+  units. Multi shows crossover frequencies and meters upward compression
+  in blue.
+
+- Rotary Speaker, Phaser and Tape Echo show rotor motion, stereo sweep
+  and tape position during playback. Modal Bank shows tuning and mode
+  spacing. Sideband shows both channels in Hz. Eleven effects now take
+  less horizontal space in the bay.
+
+- The arpeggiator shows recent notes, explains the play order and marks
+  the current step on numbered pads with a symbol key.
+- More compact Chorus, Delay and Verb panels show the BBD sweep, stereo
+  echo timings and estimated decay times by frequency band.
+- **Repeat Fibonacci /8 here** cycles through 2, 3, 5, 8 and 13 eighth
+  notes from the chosen bar until the next meter change. The transport
+  now displays the meter at the playhead.
+
 - The instrument note LED now flashes on tracks 17–32 too.
 - Large note arrangements use less UI time during playback by reusing unchanged note data.
 - Smoother arrangement and mixer redraws during playback, especially in dense projects with many clips.
