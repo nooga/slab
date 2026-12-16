@@ -256,7 +256,7 @@ pub const Strip = struct {
     }
 };
 
-pub const DisplayKind = enum { adsr, waveform, meter, response, algo, eg4, zones, segments, dynamics, taps, decay, graphic, wavetable, filter, lfo, env, dock, scope, matrix, chorus, heads, sideband, tuning, rotor, sweep, tape, kit };
+pub const DisplayKind = enum { adsr, waveform, meter, response, algo, eg4, zones, segments, dynamics, taps, decay, graphic, wavetable, filter, lfo, env, dock, scope, matrix, chorus, heads, sideband, tuning, rotor, sweep, tape, kit, rc_env };
 
 /// Wavetable display slots: the newest voice's position and warp amount
 /// (state byte offsets), then the frames in each bank table.
@@ -867,6 +867,7 @@ pub fn read(host: *FyHost) !Desc {
             24 => .sweep,
             25 => .tape,
             26 => .kit,
+            27 => .rc_env,
             else => return error.InvalidMachineDesc,
         };
         out.source_len = try copyText(&out.source, cstrSlice(disp.sources));
@@ -891,9 +892,9 @@ pub fn read(host: *FyHost) !Desc {
             },
             else => {},
         }
-        if (out.kind == .rotor or out.kind == .heads or out.kind == .kit) {
+        if (out.kind == .rotor or out.kind == .heads or out.kind == .kit or out.kind == .rc_env) {
             const raw = [_]Fy.Value{ disp.off0, disp.off1, disp.off2, disp.off3 };
-            const count: usize = if (out.kind == .rotor) 4 else 1;
+            const count: usize = if (out.kind == .rotor or out.kind == .rc_env) 4 else 1;
             for (out.offsets[0..count], raw[0..count]) |*o, v| {
                 const off = asInt(v);
                 if (off < 0 or @as(usize, @intCast(off)) + 8 > d.state_size) return error.InvalidMachineDesc;
@@ -1203,7 +1204,11 @@ test "descriptor walker reads the MS-20 manifest from fy" {
     try testing.expectEqual(@as(f32, 940.0), d.panel_w);
     try testing.expectEqual(@as(usize, 47), d.control_count);
     try testing.expectEqual(@as(usize, 14), d.strip_count);
-    try testing.expectEqual(@as(usize, 4), d.display_count);
+    try testing.expectEqual(@as(usize, 5), d.display_count);
+    try testing.expectEqual(DisplayKind.rc_env, d.displays[3].kind);
+    try testing.expectEqualStrings("FLT ENV", d.displays[3].sourceSlice());
+    try testing.expectEqual(DisplayKind.rc_env, d.displays[4].kind);
+    try testing.expectEqualStrings("AMP ENV", d.displays[4].sourceSlice());
     try testing.expectEqual(@as(usize, 0), d.row_count);
     try testing.expectEqual(@as(usize, 2), d.page_count);
     try testing.expectEqualStrings("PANEL", d.pages[0].nameSlice());

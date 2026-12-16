@@ -22,7 +22,7 @@ include "../lib/manifest.fy"
   8 voices!
   JunoState.size  state-size!
   JunoParams.size params-size!
-  560.0 panel-w!
+  636.0 panel-w!
 
 
   "LFO" "RATE" "jn-lfo-rate" JunoParams.lfo-rate 0.3 20.0 1.5 curve-exp knob as-fader
@@ -67,7 +67,9 @@ include "../lib/manifest.fy"
   "VCA" "AGE"   "jn-age"   JunoParams.age-amt 0.0 1.0 0.3 curve-lin knob
   "VCA" 3 strip
 
-  "ENV ADSR" "ENV" adsr-display
+  "ENV EG" "ENV"
+    JunoState.env EnvRc.level + JunoState.env EnvRc.stage +
+    JunoState.env EnvRc.gate + JunoState.env EnvRc.timer + rc-env-display
 
   ( The 106 face in two rows: the sources over the shaping, the ADSR
     beside its faders.  Range is a column of LED buttons, the PWM source
@@ -80,7 +82,7 @@ include "../lib/manifest.fy"
     1.0 cell  "VCF" 1.0 item
     1.0 cell  "VCA" 1.0 item
     1.0 cell  "ENV" 1.0 item
-    1.0 cell  "ENV ADSR" 1.0 item
+    1.0 cell  "ENV EG" 1.0 item
 
   machine-desc
 ;

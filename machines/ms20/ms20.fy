@@ -192,8 +192,13 @@ dsp: ms20-block-prepare | ctx:Ctx state params:Ms20VoiceParams -- |
   "FLT ENV" 5 strip
   "AMP ENV" 5 strip
 
-  ( built-in visualizer cell [docs/15]; comma-separated sources overlay )
-  "EG" "FLT ENV,AMP ENV" adsr-display
+  ( one live envelope above each bank of controls [docs/15] )
+  "FILTER EG" "FLT ENV"
+    Ms20VoiceState.flt-env EnvRc.level + Ms20VoiceState.flt-env EnvRc.stage +
+    Ms20VoiceState.flt-env EnvRc.gate + Ms20VoiceState.flt-env EnvRc.timer + rc-env-display
+  "AMP EG" "AMP ENV"
+    Ms20VoiceState.amp-env EnvRc.level + Ms20VoiceState.amp-env EnvRc.stage +
+    Ms20VoiceState.amp-env EnvRc.gate + Ms20VoiceState.amp-env EnvRc.timer + rc-env-display
 
   "PANEL" page
   0.16 row
@@ -208,9 +213,8 @@ dsp: ms20-block-prepare | ctx:Ctx state params:Ms20VoiceParams -- |
   1.0 row
     1.0 cell  "MG" 1.0 item
     1.0 cell  "MOD" 1.0 item
-    1.0 cell  "FLT ENV" 1.0 item
-    1.0 cell  "AMP ENV" 1.0 item
-    4.0 cell  "EG" 1.0 item
+    2.0 cell  "FILTER EG" 1.0 item  "FLT ENV" 0.0 item
+    2.0 cell  "AMP EG" 1.0 item  "AMP ENV" 0.0 item
   ( the patch panel: drag a jack onto a ringed knob, or onto a cord )
   "PATCH" page
   0.16 row
