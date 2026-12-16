@@ -142,7 +142,7 @@ dsp: k-drum2-render | io ctx state params -- |
   "drum2-note-on"  note-on!
   KickState.size SnareState.size + ClapState.size + HatState.size + KickState.size +  state-size!
   KickParams.size SnareParams.size + ClapParams.size + HatParams.size + KickParams.size + Drum2Master.size +  params-size!
-  780.0 panel-w!
+  744.0 panel-w!
   note-pitch
   36 "KICK" note-label
   38 "SNARE" note-label
@@ -201,8 +201,19 @@ dsp: k-drum2-render | io ctx state params -- |
   "HAT" 2 strip
   "TOM" 2 strip
   "MIX" 5 strip
-  "MASTER" 3 strip
+  "MASTER" 2 strip
 
+  ( Canonical note order, plus the snare wire envelope. )
+  "HITS" "DRUMS"
+    KickState.amp-env
+    KickState.size SnareState.body-env +
+    KickState.size SnareState.size + ClapState.env +
+    KickState.size SnareState.size + ClapState.size + HatState.ch-env +
+    KickState.size SnareState.size + ClapState.size + HatState.size + KickState.amp-env +
+    KickState.size SnareState.size + ClapState.size + HatState.oh-env +
+    KickState.size SnareState.snap-env + drum-display
+  0.3 row
+    1.0 cell  "HITS" 1.0 item
   1.0 row
     1.0 cell  "KICK" 1.0 item
     1.0 cell  "SNARE" 1.0 item

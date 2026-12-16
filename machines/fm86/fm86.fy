@@ -199,13 +199,13 @@ include "fm86_algo.fy"
   ( ── displays: the ALGO row of fm86-algo-table [6 ops, 48 f64 per row:
      matrix at 0, carriers at 36, feedback at 42] and each envelope ─── )
   "ROUTING" "algo" 6 48 0 36 42 algo-display
-  "EG1 CURVE" "EG1" eg4-display
-  "EG2 CURVE" "EG2" eg4-display
-  "EG3 CURVE" "EG3" eg4-display
-  "EG4 CURVE" "EG4" eg4-display
-  "EG5 CURVE" "EG5" eg4-display
-  "EG6 CURVE" "EG6" eg4-display
-  "PEG CURVE" "PEG" eg4-display
+  "EG1 CURVE" "EG1" Fm86State.op1 DxOpS.ix + Fm86State.down fm-env-display
+  "EG2 CURVE" "EG2" Fm86State.op2 DxOpS.ix + Fm86State.down fm-env-display
+  "EG3 CURVE" "EG3" Fm86State.op3 DxOpS.ix + Fm86State.down fm-env-display
+  "EG4 CURVE" "EG4" Fm86State.op4 DxOpS.ix + Fm86State.down fm-env-display
+  "EG5 CURVE" "EG5" Fm86State.op5 DxOpS.ix + Fm86State.down fm-env-display
+  "EG6 CURVE" "EG6" Fm86State.op6 DxOpS.ix + Fm86State.down fm-env-display
+  "PEG CURVE" "PEG" Fm86State.pix Fm86State.down fm-env-display
 
   ( ── pages ── )
   "VOICE" page

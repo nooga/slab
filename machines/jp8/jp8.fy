@@ -26,7 +26,7 @@ include "../lib/manifest.fy"
   8 voices!
   JpState.size  state-size!
   JpParams.size params-size!
-  1000.0 panel-w!
+  1160.0 panel-w!
 
   "LFO" "RATE"  "jp-lfo-rate"  JpParams.lfo-rate 0.05 40.0 4.0 curve-exp knob as-fader
   "LFO" "DELAY" "jp-lfo-delay" JpParams.lfo-delay 0.0 4.0 0.0 curve-pow knob as-fader
@@ -103,6 +103,8 @@ include "../lib/manifest.fy"
   "ENV-1" 6 strip  "ENV-2" 5 strip
   "BENDER" 3 strip  "PORTA" 1 strip  "MASTER" 1 strip
 
+  "ENV 1" "ENV-1" JpState.e1 JpEnv.level + JpState.e1 JpEnv.stage + JpState.ekf jp-env-display
+  "ENV 2" "ENV-2" JpState.e2 JpEnv.level + JpState.e2 JpEnv.stage + JpState.ekf jp-env-display
   ( the Jupiter's face: sources over the filter, VCA and envelopes )
   1.0 row
     0.6 cell  "LFO" 1.0 item
@@ -120,6 +122,7 @@ include "../lib/manifest.fy"
     1.0 cell  "ENV-1" 1.0 item
     0.9 cell  "ENV-2" 1.0 item
     0.3 cell  "PORTA" 1.0 item
+    1.2 cell  "ENV 1" 1.0 item  "ENV 2" 1.0 item
 
   machine-desc
 ;

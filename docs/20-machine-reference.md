@@ -668,7 +668,7 @@ Presets:
 | `cn-f-res` | FILTER | RES | 0 … 1 | 0 | linear |
 | `cn-f-drive` | FILTER | DRIVE | 0 … 1 | 0 | linear |
 | `cn-f-key` | FILTER | KEY | 0 … 1 | 0 | linear |
-| `cn-f-env` | FILTER | ENV | -1 … 1 | 0 | linear |
+| `cn-f-env` | FILTER | ENV2 | -1 … 1 | 0 | linear |
 | `cn-e1-a` | AMP | ATK | 0.0005 … 10 | 0.0005 | exp |
 | `cn-e1-h` | AMP | HOLD | 0 … 2 | 0 | pow |
 | `cn-e1-d` | AMP | DEC | 0.001 … 20 | 1 | exp |

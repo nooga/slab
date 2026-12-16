@@ -6,6 +6,14 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Juniper-8 shows inverted and key-following envelopes. C-Beam 80 shows
+  both channels’ filter and amp envelopes. FM-7.11 highlights the current
+  stage and shows the four rate/level pairs for each operator and pitch.
+- DS-404 shows six live envelopes, including separate open and closed hats.
+- Concoction has a narrower panel, aligned oscillator controls, a pitch
+  envelope display and separate labels for built-in modulation routes.
+  Pressure and Slide are now draggable sources.
+
 - Concoction now follows tempo for all LFO divisions. Existing patches
   using 1/16, 1/32, 1/16D, 1/8T or 1/16T previously used RATE in Hz.
   Select HZ to keep that timing. FREE mode now aligns 1/8 to the beat too.
