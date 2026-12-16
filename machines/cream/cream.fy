@@ -95,13 +95,18 @@ include "../lib/manifest.fy"
   "LFO" 2 strip
   "OUT" 4 strip
 
-  "CONTOURS" "F CONTOUR,L CONTOUR" adsr-display
+  "FILTER EG" "F CONTOUR"
+    CreamState.f-env EnvRc.level + CreamState.f-env EnvRc.stage +
+    CreamState.f-env EnvRc.gate + CreamState.f-env EnvRc.timer + rc-env-display
+  "AMP EG" "L CONTOUR"
+    CreamState.a-env EnvRc.level + CreamState.a-env EnvRc.stage +
+    CreamState.a-env EnvRc.gate + CreamState.a-env EnvRc.timer + rc-env-display
 
   1.0 row
     1.0 cell  "OSC 1" 0.0 item  "OSC 2" 0.0 item  "OSC 3" 1.0 item
     1.0 cell  "MIXER" 1.0 item
     1.0 cell  "FILTER" 0.0 item  "F CONTOUR" 0.0 item  "L CONTOUR" 1.0 item
-    1.0 cell  "LFO" 0.0 item  "OUT" 0.0 item  "CONTOURS" 1.0 item
+    1.0 cell  "LFO" 0.0 item  "OUT" 0.0 item  "FILTER EG" 1.0 item  "AMP EG" 1.0 item
 
   machine-desc
 ;

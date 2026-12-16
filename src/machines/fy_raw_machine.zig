@@ -3806,6 +3806,7 @@ fn itemNatural(self: *const FyRawMachine, ui: *const Ui, it: machine_desc.Layout
         .heads => .{ 360, 52 },
         .tape => .{ 304, 44 },
         .kit => .{ 456, 48 },
+        .rc_env => .{ 152, 52 },
         .rotor => .{ 200, 68 },
         .taps => .{ 188, 64 },
         .decay => .{ 208, 112 },
@@ -4277,7 +4278,7 @@ fn drawDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void
         .wavetable => drawWavetableDisplay(self, ui, r, disp),
         .filter => drawFilterDisplay(self, ui, r, disp),
         .lfo => drawLfoDisplay(self, ui, r, disp),
-        .env => drawEnvDisplay(self, ui, r, disp),
+        .env, .rc_env => drawEnvDisplay(self, ui, r, disp),
         .dock => drawDockDisplay(self, ui, r),
         .scope => drawScopeDisplay(self, ui, r),
         .matrix => drawMatrixDisplay(self, ui, r),
@@ -4704,35 +4705,139 @@ fn drawLfoDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) v
     synth_views.lfoView(ui, r, shape, uni, caption, live);
 }
 
-/// An envelope (env-display): the adsr-display curve, and the newest
-/// voice riding it, placed by its env_dig stage and level.
+const EnvStage = enum { delay, attack, hold, decay, sustain, release };
+
+fn envelopeStage(rc: bool, stage: f64, gate: f64, timer: f64, level: f64, sustain: f64) EnvStage {
+    if (rc and timer > 0) return if (gate > 0.5) .delay else .hold;
+    if (stage < 0.5) return .release;
+    if (stage < 1.5) return .attack;
+    if (!rc and stage < 2.5) return .hold;
+    return if (@abs(level - sustain) < 0.005) .sustain else .decay;
+}
+
+test "envelope displays distinguish delayed gates, key-up hold and digital peak hold" {
+    try testing.expectEqual(EnvStage.delay, envelopeStage(true, 0, 1, 0.1, 0, 0.5));
+    try testing.expectEqual(EnvStage.hold, envelopeStage(true, 2, 0, 0.1, 0.6, 0.5));
+    try testing.expectEqual(EnvStage.decay, envelopeStage(true, 2, 1, 0, 0.6, 0.5));
+    try testing.expectEqual(EnvStage.hold, envelopeStage(false, 2, 0, 0, 1, 0.5));
+    try testing.expectEqual(EnvStage.sustain, envelopeStage(false, 3, 0, 0, 0.5, 0.5));
+}
+
+// Relative stage lengths use knob travel so millisecond attacks stay legible.
+// The strip at right reads the voice directly, including early releases.
 fn drawEnvDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void {
-    const field = ui.well(r, ui_style.well);
-    ui.clip(field);
-    defer ui.unclip();
+    var area = ui.well(r, ui_style.well).inset(3);
+    if (area.w < 72 or area.h < 26) return;
+    const rc = disp.kind == .rc_env;
     const module = disp.sourceSlice();
-    drawAdsrCurve(self, ui, field, module, ui_style.vfd, 0);
-    const level: f32 = @floatCast(liveF64(self, disp.liveOffset(.a)) orelse return);
-    const stage: f32 = @floatCast(liveF64(self, disp.liveOffset(.b)) orelse return);
-    ui.animate();
-    const g = adsrGeom(self, field, module) orelse return;
-    // The segment the voice is in, and how far along it (the fraction s of
-    // its level change); the dot sits on the drawn curve there.
-    const K: f32 = 4;
-    const seg: struct { xa: f32, xb: f32, la: f32, lb: f32, s: f32 } = if (stage < 0.5)
-        .{ .xa = g.xh1, .xb = g.xr1, .la = g.sus, .lb = 0, .s = if (g.sus > 0.001) (g.sus - level) / g.sus else 1 }
-    else if (stage < 1.5)
-        .{ .xa = g.x0, .xb = g.xa1, .la = 0, .lb = 1, .s = level }
-    else if (stage < 2.5)
-        .{ .xa = g.xa1, .xb = g.xa1, .la = 1, .lb = 1, .s = 0 }
+    const names = [_][]const u8{ "DLY", "ATK", "HOLD", "DEC", "SUS", "REL" };
+    var norm: [6]f32 = @splat(0);
+    var value: [6]f64 = @splat(0);
+    for (self.desc.controls[0..self.desc.control_count], 0..) |*ctl, i| {
+        if (!std.mem.eql(u8, ctl.moduleSlice(), module)) continue;
+        for (names, 0..) |name, j| {
+            if (!std.mem.eql(u8, ctl.label[0..ctl.label_len], name)) continue;
+            norm[j] = self.shownNorm(i);
+            value[j] = normToValue(ctl.*, norm[j]);
+            break;
+        }
+    }
+
+    const level = std.math.clamp(liveF64(self, disp.offsets[0]) orelse 0, 0, 1);
+    const stage = liveF64(self, disp.offsets[1]) orelse 0;
+    const gate = if (rc) liveF64(self, disp.offsets[2]) orelse 0 else 0;
+    const timer = if (rc) liveF64(self, disp.offsets[3]) orelse 0 else 0;
+    const active: ?EnvStage = if (level > 0.0001 or stage > 0 or timer > 0)
+        envelopeStage(rc, stage, gate, timer, level, value[4])
     else
-        .{ .xa = g.xa1, .xb = g.xd1, .la = 1, .lb = g.sus, .s = if (g.sus < 0.999) (1 - level) / (1 - g.sus) else 1 };
-    const s = std.math.clamp(seg.s, 0, 0.999);
-    const t = -@log(1 - s * (1 - @exp(-K))) / K; // capShape(t) = s
-    const x = seg.xa + (seg.xb - seg.xa) * t;
-    const y = g.base - (seg.la + (seg.lb - seg.la) * capShape(t)) * g.h;
-    ui.rect(Rect.xywh(@intFromFloat(x), field.y, 1, field.h), ui_style.vfd.alpha(40));
-    ui.rect(Rect.xywh(@as(i32, @intFromFloat(x)) - 1, @as(i32, @intFromFloat(y)) - 1, 3, 3), ui_style.text);
+        null;
+    const pen = if (std.mem.startsWith(u8, module, "AMP") or std.mem.startsWith(u8, module, "A ") or std.mem.startsWith(u8, module, "L ")) ui_style.mod else ui_style.vfd;
+    const font = &ui.fonts.legend;
+    const header = area.cutTop(13);
+    const title = if (std.mem.eql(u8, module, "ENV")) "ENVELOPE" else if (rc) disp.nameSlice() else module;
+    ui.textIn(font, header, title, pen, .left, false);
+    var buf: [32]u8 = undefined;
+    if (active) |a| {
+        const txt = std.fmt.bufPrint(&buf, "{s} {d:.0}%", .{ names[@backingInt(a)], level * 100 }) catch "";
+        if (font.measure(title) + font.measure(txt) + 4 <= header.w) ui.textIn(font, header, txt, ui_style.text, .right, false);
+    }
+    const bar = area.cutRight(4);
+    ui.rect(bar, pen.alpha(33));
+    const height: i32 = @intFromFloat(@round(level * @as(f64, @floatFromInt(bar.h))));
+    if (height > 0) ui.rect(Rect.xywh(bar.x, bar.bottom() - height, bar.w, height), pen);
+    _ = area.cutRight(4);
+    const order: [6]EnvStage = if (rc) .{ .delay, .attack, .decay, .sustain, .hold, .release } else .{ .delay, .attack, .hold, .decay, .sustain, .release };
+    var widths: [6]f32 = .{ norm[0], norm[1], norm[2], norm[3], 0.4, norm[5] };
+    var total: f32 = 0;
+    var count: i32 = 0;
+    for (&widths, 0..) |*w, i| {
+        if ((i == 0 or i == 2) and w.* == 0) continue;
+        w.* += 0.18;
+        total += w.*;
+        count += 1;
+    }
+    const show_values = area.w >= count * 36 and area.h >= 32;
+    var footer = area.cutBottom(if (show_values) 13 else 0);
+    const plot = area.inset(2);
+    const base: f32 = @floatFromInt(plot.bottom());
+    const h: f32 = @floatFromInt(plot.h);
+    const sus = norm[4];
+    ui.rect(Rect.xywh(plot.x, @intFromFloat(base - sus * h), plot.w, 1), pen.alpha(50));
+    var x: f32 = @floatFromInt(plot.x);
+    var y: f32 = 0;
+    for (order) |part| {
+        const i = @backingInt(part);
+        if (widths[i] == 0) continue;
+        const end = x + widths[i] / total * @as(f32, @floatFromInt(plot.w));
+        const target: f32 = switch (part) {
+            .attack => 1,
+            .decay => sus,
+            .release => 0,
+            else => y,
+        };
+        const left: i32 = @intFromFloat(@round(x));
+        const lit = active == part;
+        ui.rect(Rect.xywh(left, plot.y, 1, plot.h), pen.alpha(48));
+        if (lit) ui.rect(Rect.xywh(left, plot.y, @as(i32, @intFromFloat(@round(end))) - left, plot.h), pen.alpha(38));
+        const steps: usize = if (target == y or (!rc and part == .attack)) 1 else 16;
+        var px = x;
+        var py = base - y * h;
+        for (1..steps + 1) |j| {
+            const t = @as(f32, @floatFromInt(j)) / @as(f32, @floatFromInt(steps));
+            const k: f32 = if (part == .attack) 1.7917595 else 4.60517;
+            const f = if (j == steps) 1 else 1 - @exp(-k * t);
+            const nx = x + (end - x) * t;
+            const ny = base - (y + (target - y) * (if (part == .attack and j != steps) f * 1.2 else f)) * h;
+            ui.line(px, py, nx, ny, if (lit) ui_style.text else pen);
+            px = nx;
+            py = ny;
+        }
+        ui.rect(Rect.xywh(@as(i32, @intFromFloat(@round(end))) - 1, @as(i32, @intFromFloat(@round(py))) - 1, 3, 3), if (lit) ui_style.text else pen);
+        if (show_values) {
+            const v = value[i];
+            const slot = footer.cutLeft(@divFloor(footer.w, count));
+            const tag = switch (part) {
+                .delay => "DL",
+                .attack => "A",
+                .hold => "H",
+                .decay => "D",
+                .sustain => "S",
+                .release => "R",
+            };
+            const txt = if (part == .sustain)
+                std.fmt.bufPrint(&buf, "{s}{d:.0}%", .{ tag, v * 100 }) catch ""
+            else if (v >= 1)
+                std.fmt.bufPrint(&buf, "{s}{d:.1}s", .{ tag, v }) catch ""
+            else if (v < 0.001)
+                std.fmt.bufPrint(&buf, "{s}{d:.1}ms", .{ tag, v * 1000 }) catch ""
+            else
+                std.fmt.bufPrint(&buf, "{s}{d:.0}ms", .{ tag, v * 1000 }) catch "";
+            ui.textIn(font, slot, if (font.measure(txt) >= slot.w) txt[tag.len..] else txt, if (lit) ui_style.text else ui_style.text_dim, .center, false);
+            count -= 1;
+        }
+        x = end;
+        y = target;
+    }
 }
 
 /// The machine's output (scope-display): two cycles of the newest

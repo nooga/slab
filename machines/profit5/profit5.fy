@@ -20,7 +20,7 @@ include "../lib/manifest.fy"
   8 voices!
   P5State.size  state-size!
   P5Params.size params-size!
-  780.0 panel-w!
+  860.0 panel-w!
 
   "POLY-MOD" "F ENV" "p5-pm-fenv" P5Params.pm-fenv 0.0 1.0 0.0 curve-pow knob
   "POLY-MOD" "OSC B" "p5-pm-oscb" P5Params.pm-oscb 0.0 1.0 0.0 curve-pow knob
@@ -94,7 +94,12 @@ include "../lib/manifest.fy"
   "A ENV" 4 strip
   "OUT" 3 strip
 
-  "ENVELOPES" "F ENV,A ENV" adsr-display
+  "FILTER EG" "F ENV"
+    P5State.f-env EnvRc.level + P5State.f-env EnvRc.stage +
+    P5State.f-env EnvRc.gate + P5State.f-env EnvRc.timer + rc-env-display
+  "AMP EG" "A ENV"
+    P5State.a-env EnvRc.level + P5State.a-env EnvRc.stage +
+    P5State.a-env EnvRc.gate + P5State.a-env EnvRc.timer + rc-env-display
 
   ( The Prophet's face in two rows: modulation and oscillators over the
     mixer, filter, envelopes and output. )
@@ -106,7 +111,8 @@ include "../lib/manifest.fy"
   1.0 row
     1.0 cell  "MIXER" 1.0 item
     1.0 cell  "FILTER" 1.0 item
-    1.0 cell  "F ENV" 0.0 item  "A ENV" 0.0 item  "ENVELOPES" 1.0 item
+    1.0 cell  "F ENV" 1.0 item  "A ENV" 1.0 item
+    1.0 cell  "FILTER EG" 1.0 item  "AMP EG" 1.0 item
     1.0 cell  "OUT" 1.0 item
 
   machine-desc

@@ -302,9 +302,20 @@ shared with the gallery's CONCOCTION page:
 - `lfo-display ( name prefix ph-off val-off -- )` draws one cycle of
   `<prefix>-shape` (`-uni` sits it on the floor), `-sync` or `-rate` and
   `-mode` in its caption, and the voice's phase and value riding it.
-- `env-display ( name module level-off stage-off -- )` is an
-  adsr-display of one module with the voice riding the curve, placed by
-  its env_dig level and stage.
+- `env-display ( name module level-off stage-off -- )` shows EnvD's
+  linear attack, optional peak hold, decay, sustain and release.
+- `rc-env-display ( name module level stage gate timer -- )` takes four
+  state offsets from EnvRc. The attack rises toward 1.2 and changes to
+  decay at 1. Delay precedes attack. Hold extends the gate after key-up.
+  SM-24, Ju-Know, Profit-5 and Mog Passenger use this display.
+
+Both live envelope displays highlight the newest voice's stage and
+meter its level on the right, including releases from a partial attack.
+The curve illustrates a complete note. Stage widths follow knob travel
+with a minimum width for short transients. The horizontal axis is
+schematic. Sustain occupies a fixed span. Where space permits, the
+footer shows the control settings in stage order, in ms, seconds or
+percent. DLY and HOLD appear when their times are nonzero.
 - `mod-dock ( name -- )` is the modulation dock (§Modulation).
 - `matrix-display ( name -- )` is the mod matrix on one display
   (§Modulation).

@@ -611,6 +611,18 @@ struct: AssetDesc   ptr next  ptr name  ptr ptr-offset  ptr len-offset  ptr sr-o
   _mf-append-disp
 ;
 
+: rc-env-display  ( name module level stage gate timer -- )
+  DisplayDesc.alloc
+  DisplayDesc.off3!
+  DisplayDesc.off2!
+  DisplayDesc.off1!
+  DisplayDesc.off0!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  27 swap DisplayDesc.kind!
+  _mf-append-disp
+;
+
 : sweep-display  ( name prefix phase-off beat-off -- )
   DisplayDesc.alloc
   DisplayDesc.off1!

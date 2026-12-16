@@ -6,6 +6,10 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- SM-24, Ju-Know, Profit-5, Mog Passenger and Concoction show live
+  envelope stages and levels. Filter and amp curves have separate
+  displays. SM-24 also shows filter delay and amp hold.
+
 - Skinwork Kit aligns six drum channels under a live twelve-piece MIDI map.
 
 - Verb shows four beats of input and stereo reverb alongside a selectable
