@@ -333,6 +333,12 @@ They are the visual reference for the planned fy-drawn displays.
 
 ## Modulation
 
+In Concoction, HZ uses RATE. Every other SYNC choice sets the cycle
+length in beats. FREE starts at the transport phase for that division.
+The LFO rate meter includes tempo and modulation. Projects saved when
+divisions shorter than half a beat fell back to RATE can select HZ to
+reproduce the old timing.
+
 A machine with a mod matrix declares it, its sources and the knobs they
 reach, and the panel does the rest (Concoction is the reference):
 
