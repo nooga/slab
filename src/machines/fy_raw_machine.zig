@@ -11181,3 +11181,23 @@ test "realtime: raw render and adoption leave interpreter TLS untouched" {
     try testing.expectEqual(@as(usize, 0), Fy.Builtins.fyPtr);
     for (l, r) |x, y| try testing.expect(std.math.isFinite(x) and std.math.isFinite(y));
 }
+
+test "Concoction LFO sync uses beats for short divisions and preserves Hz mode" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/concoction/concoction.fy");
+    defer inst.machineInterface().deinit.?(inst, testing.allocator);
+    const first = try fyFieldOffset(inst, "ConcoctionParams.l1-inc");
+    const second = try fyFieldOffset(inst, "ConcoctionParams.l2-inc");
+    applyControlValue(inst, "cn-l1-sync", 7);
+    applyControlValue(inst, "cn-l2-sync", 8);
+    adoptImpl(inst);
+    for ([_]f64{ 90, 120 }) |tempo| {
+        inst.syncRawParams(48_000, tempo);
+        const beats = tempo / 60 * 32 / 48_000;
+        try testing.expectApproxEqAbs(beats / 0.25, inst.readParamF64(first), 1e-10);
+        try testing.expectApproxEqAbs(beats / 0.125, inst.readParamF64(second), 1e-10);
+    }
+    applyControlValue(inst, "cn-l1-sync", 0);
+    adoptImpl(inst);
+    inst.syncRawParams(48_000, 90);
+    try testing.expectApproxEqAbs(@as(f64, 2 * 32.0 / 48_000.0), inst.readParamF64(first), 1e-8);
+}

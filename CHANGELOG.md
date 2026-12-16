@@ -6,6 +6,10 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Concoction now follows tempo for all LFO divisions. Existing patches
+  using 1/16, 1/32, 1/16D, 1/8T or 1/16T previously used RATE in Hz.
+  Select HZ to keep that timing. FREE mode now aligns 1/8 to the beat too.
+
 - SM-24, Ju-Know, Profit-5, Mog Passenger and Concoction show live
   envelope stages and levels. Filter and amp curves have separate
   displays. SM-24 also shows filter delay and amp hold.
