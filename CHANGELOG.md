@@ -6,14 +6,12 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
-- Mog Passenger adds an optional SWEET ladder setting for gentler
-  resonance at low drive. STD preserves existing patches.
-- Mog Passenger’s eight new presets use ANALOG oscillators. The VCOs
-  switch in MIXER returns them to CLASSIC for comparison. Older patches
-  keep their original waveforms.
-- Mog Passenger adds BODY for mixer and output saturation, VEL for
-  velocity-sensitive filter sweeps and eight pluck, bass and lead presets.
-  Both controls default to zero to preserve existing patches.
+- Mog Passenger adds 12 presets, including Amber Thread’s three voices
+  and Soft Current’s lighter bass. The panel groups each envelope with
+  its graph and shows oscillator ranges and waveforms by name.
+- Passenger adds ANALOG oscillator shapes, a SWEET ladder for low drive,
+  BODY saturation and velocity-sensitive filter contours. Existing
+  patches retain their original sound.
 - SM-24 Mono now offers K35, OTA and ACID on the panel, VCO1 noise and
   eight new patches, including slow resonant bass sweeps. Existing mode
   indices retain their original sound.
@@ -23,7 +21,6 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
   patches cover bass, plucks, brass and pads.
 - New Chorus instances use a calibrated TONE cutoff. Older projects keep
   their original Ju-Know filter and Chorus response.
-
 
 - Juniper-8 shows inverted and key-following envelopes. C-Beam 80 shows
   both channels’ filter and amp envelopes. FM-7.11 highlights the current
