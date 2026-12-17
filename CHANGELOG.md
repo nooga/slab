@@ -6,6 +6,9 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Mog Passenger adds BODY for mixer and output saturation, VEL for
+  velocity-sensitive filter sweeps and eight pluck, bass and lead presets.
+  Both controls default to zero to preserve existing patches.
 - SM-24 Mono now offers K35, OTA and ACID on the panel, VCO1 noise and
   eight new patches, including slow resonant bass sweeps. Existing mode
   indices retain their original sound.
@@ -15,6 +18,7 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
   patches cover bass, plucks, brass and pads.
 - New Chorus instances use a calibrated TONE cutoff. Older projects keep
   their original Ju-Know filter and Chorus response.
+
 
 - Juniper-8 shows inverted and key-following envelopes. C-Beam 80 shows
   both channels’ filter and amp envelopes. FM-7.11 highlights the current

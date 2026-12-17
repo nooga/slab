@@ -790,14 +790,24 @@ Presets:
 | `cr-age` | OUT | AGE | 0 … 1 | 0.4 | linear |
 | `cr-level` | OUT | LEVEL | 0 … 1 | 0.6 | pow |
 | `cr-fbk` | OUT | FEEDBACK | 0 … 1 | 0 | linear |
+| `cr-body` | MIXER | BODY | 0 … 1 | 0 | linear |
+| `cr-vel` | F CONTOUR | VEL | 0 … 1 | 0 | linear |
 
 Presets:
 
 - `bass-mog`
+- `broadside` — Wide beating bass with a sustained low midrange. Try a held F1.
+- `butter` — Soft attack, close saws and legato glide. Overlap the notes.
+- `chestnut` — Low two-octave pluck for syncopated bass lines.
 - `cream-lead` — Singing lead: saws a hair apart, OSC 3 a free square an octave up, glide, legato
 - `deep-sub-bass` — Round sub bass: 16' triangle over a sub two octaves down, filter nearly closed
+- `dew` — Quiet single saw with a short bright edge and a longer tail. Vary velocity.
 - `growl` — Mixer driven to the rail: fat, compressed, dirty
+- `heavy-water` — Slowly beating saws and a locked sub. Hold G1 and ease up on DRIVE.
+- `honey-drop` — Single saw, singing ladder and a velocity-sensitive pluck. Try G3 to D5.
+- `ironwood` — Octave square over a saw. Short accents open the filter.
 - `outstanding-funk-bass` — Snappy funk bass: two 16' saws and a sub, fast filter pluck, a little glide
+- `pearl` — Soft square pluck with a rounded attack. Play lightly for a hollow bell.
 - `sync-scream` — Hard-sync lead: OSC 2 synced and swept by the filter contour
 - `synthwave-bass` — Driving 16th-note bass: saw + square, snappy contour, resonant bite
 - `whistle` — The ladder alone: oscillators off, emphasis past 1, full keyboard tracking - a pure sine that follows the keys
