@@ -68,6 +68,10 @@ include "../lib/manifest.fy"
   "VCA" "COLOR" "jn-color" JunoParams.color 0.0 1.0 0.0 curve-lin knob as-fader
   "VCA" 4 strip
 
+  "FILTER" "MODEL" "jn-model" JunoParams.model 0 switch
+    "CLASSIC" 0.0 opt  "A" 1.0 opt  "IR3109" 2.0 opt  as-list
+  "FILTER" 1 strip
+
   "ENV EG" "ENV"
     JunoState.env EnvRc.level + JunoState.env EnvRc.stage +
     JunoState.env EnvRc.gate + JunoState.env EnvRc.timer + rc-env-display
@@ -79,6 +83,7 @@ include "../lib/manifest.fy"
     1.0 cell  "LFO" 1.0 item
     1.0 cell  "DCO" 1.0 item
     1.0 cell  "HPF" 1.0 item
+    1.0 cell  "FILTER" 1.0 item
   1.0 row
     1.0 cell  "VCF" 1.0 item
     1.0 cell  "VCA" 1.0 item

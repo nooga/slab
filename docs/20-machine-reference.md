@@ -1408,6 +1408,7 @@ Presets:
 | `jn-level` | VCA | LEVEL | 0 … 1 | 0.6 | pow |
 | `jn-age` | VCA | AGE | 0 … 1 | 0.3 | linear |
 | `jn-color` | VCA | COLOR | 0 … 1 | 0 | linear |
+| `jn-model` | FILTER | MODEL | 0 CLASSIC / 1 A / 2 IR3109 | 0 | switch |
 
 Presets:
 

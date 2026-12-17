@@ -6,6 +6,8 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Ju-Know gains two filter options, A and IR3109. CLASSIC keeps the original response.
+
 - Juniper-8 shows inverted and key-following envelopes. C-Beam 80 shows
   both channels’ filter and amp envelopes. FM-7.11 highlights the current
   stage and shows the four rate/level pairs for each operator and pitch.

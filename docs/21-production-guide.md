@@ -256,6 +256,15 @@ phase of fresh voices, centers the pulse before the filter and lets `age`
 vary envelope speed across voices. At zero you get the original sound.
 Try `voltage-bass` around MIDI 36 or hold a chord with `night-ferry`.
 
+Use Ju-Know’s FILTER selector (`jn-model`) to compare three responses
+with the same patch. CLASSIC (0, default) boosts the signal before the
+filter as resonance rises. A (1) moves that boost to the output, leaving
+more room for the peak. IR3109 (2) keeps A’s output gain and models four
+nonlinear stages plus a separate resonance amplifier. AGE introduces small
+differences between the poles. For a ringing sine, select IR3109, switch
+off SAW and PULSE, turn SUB and NOISE down, set RES to maximum and ENV
+and KYBD to zero, then play and sweep FREQ. Start with LEVEL low.
+
 ## 8. Mixing
 
 ### Gain structure in Slab

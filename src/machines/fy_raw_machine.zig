@@ -8738,6 +8738,61 @@ test "raw DSP2 chorus machine: inverted-LFO stereo spread" {
     try testing.expect(lr_diff > 0.02 * energy);
 }
 
+test "Ju-Know IR3109 starts without a DCO and stays bounded across the cutoff range" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/juno2/juno2.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    inst.syncRawParams(48_000, 120);
+    const model = try fyFieldOffset(inst, "JunoParams.model");
+    try testing.expectEqual(@as(f64, 0), inst.readParamF64(model));
+
+    applyControlValue(inst, "jn-saw", 0);
+    applyControlValue(inst, "jn-env", 0);
+    applyControlValue(inst, "jn-sus", 1);
+    applyControlValue(inst, "jn-cutoff", 1000);
+    applyControlValue(inst, "jn-res", 1);
+    applyControlValue(inst, "jn-model", 2);
+    adoptImpl(inst);
+    var events = [_]machine.NoteEvent{
+        .{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = 1, .pitch = 60, .velocity = 0.9 },
+    };
+    _ = try testEnergy(mach, &events, 64);
+    try testing.expectEqual(@as(f64, 2), inst.readParamF64(model));
+    const ringing = try testEnergy(mach, events[0..0], 16);
+    try testing.expect(ringing > 1 and ringing < 8192);
+
+    // Check pitch over 100 ms of steady oscillation with no oscillator input.
+    var ctx = std.mem.zeroes(machine.MachineCtx);
+    ctx.sample_rate = 48_000;
+    ctx.block_size = 240;
+    var l: [240]f32 = @splat(0);
+    var r: [240]f32 = @splat(0);
+    var prev: f32 = 0;
+    var crossings: usize = 0;
+    for (0..20) |_| {
+        testRender(mach, &ctx, &l, &r);
+        for (l) |sample| {
+            if (prev <= 0 and sample > 0) crossings += 1;
+            prev = sample;
+        }
+    }
+    try testing.expect(crossings >= 99 and crossings <= 101);
+
+    applyControlValue(inst, "jn-saw", 1);
+    applyControlValue(inst, "jn-pulse", 1);
+    applyControlValue(inst, "jn-sub", 1);
+    for ([_]f64{ 30, 12000, 200, 16000, 500 }) |cutoff| {
+        applyControlValue(inst, "jn-cutoff", cutoff);
+        adoptImpl(inst);
+        const energy = try testEnergy(mach, events[0..0], 32);
+        try testing.expect(energy > 0.01 and energy < 32768);
+    }
+    applyControlValue(inst, "jn-model", 1);
+    adoptImpl(inst);
+    try testing.expect(try testEnergy(mach, events[0..0], 4) > 0.01);
+    try testing.expectEqual(@as(f64, 1), inst.readParamF64(model));
+}
+
 test "Ju-Know defaults to the original voice and COLOR spreads phase and AGE timing" {
     const inst = try FyRawMachine.create(testing.allocator, "machines/juno2/juno2.fy");
     const mach = inst.machineInterface();
