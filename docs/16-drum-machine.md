@@ -20,8 +20,24 @@ Start with the same groove on each kit. Use 36 for kick, 38 for snare,
   how long the pitch falls and CLICK adds attack without increasing the
   sweep depth.
 
-Existing presets keep their original voicing. The five new parameters
-are appended in the manifest and default to the previous fixed values.
+### Dialling in the first few milliseconds
+
+On KICK, raise HIT for a short band of beater noise after the body drive.
+It falls by 60 dB in 24 ms. CLICK still feeds the drive stage and TICK
+sets the length of that brighter noise. If a kick sounds too springy,
+raise CURVE. At full travel the pitch envelope falls three times faster
+while keeping the same starting pitch and final tuning. BEND sets the
+underlying pitch envelope time.
+
+On SNARE, turn down BEND to reduce the shell pitch sweep, all the way to
+a fixed pitch at zero. CRACK brings out a 40 ms band of noise around TONE.
+It has its own envelope, so you can shorten SDEC or turn SNAP down and
+keep a distinct attack. To hear the wires alone, set SHELL and CRACK to
+zero. Try different velocities before adding compression.
+
+Controls are appended to preserve automation indices. Patches saved
+without these controls keep their original response. HIT, CURVE and
+CRACK default to zero and snare BEND defaults to full depth.
 See [the machine reference](20-machine-reference.md#drum2) for ranges.
 
 ## Original design notes

@@ -23,6 +23,7 @@ ustruct: SnareState
   f64 svf-lp        ( Svf2State region - lp/bp adjacent, passed as base )
   f64 svf-bp
   f64 vel
+  f64 stick-env
   f64 pitch-env     ( short 909-style pitch pulse at the hit )
 ;
 
@@ -35,11 +36,14 @@ ustruct: SnareParams
   f64 snap-hz       ( noise high-pass cutoff )
   f64 level
   f64 shell         ( body level, independent of snappy wires )
+  f64 crack         ( brief stick band, separate from the wire envelope )
+  f64 bend          ( pitch pulse depth, 1 preserves the original sweep )
   ( derived - filled by snare-prepare )
   f64 inv-sample-rate
   f64 body-coeff
   f64 snap-coeff
   f64 svf-f
+  f64 stick-coeff
   f64 pitch-coeff   ( fixed ~20 ms pitch-pulse decay )
 ;
 
@@ -54,6 +58,7 @@ dsp: snare-prepare
   -> params.snap-coeff
   params.snap-hz sr svf2-coeff
   -> params.svf-f
+  0.040 sr decay-exp-coeff -> params.stick-coeff
   0.02 sr decay-exp-coeff
   -> params.pitch-coeff
 ;
@@ -68,6 +73,7 @@ dsp: snare-trigger
   0.5 gate 0.0  state.phase1 fsel-lt -> state.phase1
   0.5 gate 0.31 state.phase2 fsel-lt -> state.phase2
   0.5 gate 0.5898951205890626 state.noise-rng fsel-lt -> state.noise-rng
+  0.5 gate 1.0 state.stick-env fsel-lt -> state.stick-env
   0.5 gate 1.0 state.pitch-env fsel-lt -> state.pitch-env
 ;
 
@@ -77,7 +83,7 @@ dsp: snare-trigger
 dsp: snare-shell | state:SnareState params:SnareParams -- shell |
   state.pitch-env& params.pitch-coeff decay-exp-step
   | penv |
-  params.tune-hz  1.0 1.4 penv f* f+  f*
+  params.tune-hz  1.0 1.4 params.bend f* penv f* f+  f*
   params.inv-sample-rate f*
   | dt |
   state.phase1 dt f+ ffrac
@@ -107,6 +113,10 @@ dsp: snare-snap | state:SnareState params:SnareParams shell -- mix |
   f*
   params.snap-level f*
   f+
+  ( Reuse the wire filter band output for a short stick transient.
+    Its own decay stays independent of shell pitch and wire length. )
+  state.stick-env& params.stick-coeff decay-exp-step
+  state.svf-bp f* params.crack f* 5.0 f* f+
 ;
 
 ( Velocity + fixed drive into the clipper, then level. )

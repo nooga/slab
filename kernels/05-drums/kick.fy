@@ -10,6 +10,7 @@
 include "../00-primitives/math.fy"
 include "decay.fy"
 include "noise.fy"
+include "svf2.fy"
 include "../02-shapers/rational.fy"   ( tanh-rational )
 
 ustruct: KickState
@@ -19,6 +20,9 @@ ustruct: KickState
   f64 click-env
   f64 noise-rng
   f64 vel
+  f64 hit-env
+  f64 hit-lp        ( adjacent SVF state for beater noise )
+  f64 hit-bp
 ;
 
 ustruct: KickParams
@@ -31,6 +35,10 @@ ustruct: KickParams
   f64 click-level   ( noise transient amount, 0..1 )
   f64 drive         ( pre-clipper gain, 0.5..6 )
   f64 level         ( post-clipper gain, 0..1 )
+  f64 hit           ( short beater band, independent of the white click )
+  f64 curve         ( mix in a faster initial pitch drop )
+  f64 hit-coeff
+  f64 hit-f
   ( derived - filled by kick-prepare )
   f64 inv-sample-rate
   f64 amp-coeff
@@ -49,6 +57,8 @@ dsp: kick-prepare
   -> params.pitch-coeff
   params.click-s sr decay-exp-coeff
   -> params.click-coeff
+  0.024 sr decay-exp-coeff -> params.hit-coeff
+  1640.0 sr svf2-coeff -> params.hit-f
 ;
 
 ( state params gate velocity -- : fire the kick when gate is 1; gate 0
@@ -60,6 +70,7 @@ dsp: kick-trigger
   -> state.vel
   0.5 gate 1.0 state.amp-env   fsel-lt -> state.amp-env
   0.5 gate 1.0 state.pitch-env fsel-lt -> state.pitch-env
+  0.5 gate 1.0 state.hit-env   fsel-lt -> state.hit-env
   0.5 gate 1.0 state.click-env fsel-lt -> state.click-env
   0.5 gate 0.0 state.phase     fsel-lt -> state.phase
   0.5 gate 0.29348137485794723 state.noise-rng fsel-lt -> state.noise-rng
@@ -69,7 +80,9 @@ dsp: kick-trigger
   advance -> polynomial sine. )
 dsp: kick-osc | state:KickState params:KickParams -- body |
   state.pitch-env& params.pitch-coeff decay-exp-step
-  | penv |
+  | e |
+  ( A cubic envelope has the same peak and settles three times faster. )
+  e  e e f* e f* e f- params.curve f* f+ | penv |
   params.tune-hz
   1.0  params.sweep-amount penv f*  f+
   f*
@@ -81,15 +94,20 @@ dsp: kick-osc | state:KickState params:KickParams -- body |
 
 ( Body * amp env + click, velocity, driven through the clipper. )
 dsp: kick-amp | state:KickState params:KickParams body -- y |
+  state.noise-rng& noise-step | noise |
+  ( Add the strike after body drive so a hot bass cannot flatten it. )
+  state.hit-lp& noise params.hit-f 0.63 svf2-bp-step
+  state.hit-env& params.hit-coeff decay-exp-step f*
+  params.hit f* state.vel f* 1.35 f* | strike |
   body
   state.amp-env& params.amp-coeff decay-exp-step
   f*
   state.click-env& params.click-coeff decay-exp-step
-  state.noise-rng& noise-step f*
+  noise f*
   params.click-level f* f+
   state.vel f*
   params.drive f*
-  tanh-rational
+  tanh-rational strike f+
   params.level f*
 ;
 
