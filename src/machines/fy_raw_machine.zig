@@ -10598,12 +10598,13 @@ test "unison: SPREAD widens the stack, at 0 it stays centred, the level holds" {
     }
 }
 
-fn passengerAttack(body: f64, depth: f64, velocity: f32) ![512]f32 {
+fn passengerAttack(body: f64, depth: f64, velocity: f32, analog: bool) ![512]f32 {
     const inst = try FyRawMachine.create(testing.allocator, "machines/cream/cream.fy");
     const mach = inst.machineInterface();
     defer mach.deinit.?(mach.state, testing.allocator);
     applyControlValue(inst, "cr-body", body);
     applyControlValue(inst, "cr-vel", depth);
+    if (analog) applyControlValue(inst, "cr-vco", 1);
     var note = uniNote(.note_on, 48);
     note.velocity = velocity;
     var l: [512]f32 = @splat(0);
@@ -10613,12 +10614,12 @@ fn passengerAttack(body: f64, depth: f64, velocity: f32) ![512]f32 {
 }
 
 test "Passenger velocity scales the contour only below full velocity and BODY colors the mix" {
-    const plain = try passengerAttack(0, 0, 1);
-    const hard = try passengerAttack(0, 1, 1);
+    const plain = try passengerAttack(0, 0, 1, false);
+    const hard = try passengerAttack(0, 1, 1, false);
     try testing.expectEqualSlices(f32, &plain, &hard);
-    const soft = try passengerAttack(0, 0, 0.4);
-    const sensitive = try passengerAttack(0, 1, 0.4);
-    const hot = try passengerAttack(1, 0, 1);
+    const soft = try passengerAttack(0, 0, 0.4, false);
+    const sensitive = try passengerAttack(0, 1, 0.4, false);
+    const hot = try passengerAttack(1, 0, 1, false);
     var contour_diff: f32 = 0;
     var body_diff: f32 = 0;
     for (plain, soft, sensitive, hot) |a, b, sens, d| {
@@ -10628,6 +10629,17 @@ test "Passenger velocity scales the contour only below full velocity and BODY co
     }
     try testing.expect(contour_diff > 0.1);
     try testing.expect(body_diff > 0.1);
+}
+
+test "Passenger analog oscillators change the dry attack without BODY or velocity modulation" {
+    const classic = try passengerAttack(0, 0, 1, false);
+    const analog = try passengerAttack(0, 0, 1, true);
+    var difference: f32 = 0;
+    for (classic, analog) |x, y| {
+        try testing.expect(std.math.isFinite(y));
+        difference += @abs(x - y);
+    }
+    try testing.expect(difference > 0.1);
 }
 
 test "unison: a mono machine plays its clones as one voice, legato and all" {
