@@ -20,6 +20,15 @@ Start with the same groove on each kit. Use 36 for kick, 38 for snare,
   how long the pitch falls and CLICK adds attack without increasing the
   sweep depth.
 
+### Short Fuse Arc
+
+Load `short-fuse-arc` on an instrument rack and play D2 (MIDI 38).
+This preset layers four synthesized DS-404 voices on one key. Use
+HEAD for the 144 Hz strike and RETURN for the delayed 132 Hz tail.
+Reduce CHEST if the low thump competes with the bass. Turn WIRES down
+to hear the body alone, then bring it back until the rattle sits just
+behind the strike. Each macro controls the level of its own lane.
+
 ### Dialling in the first few milliseconds
 
 On KICK, raise HIT for a short band of beater noise after the body drive.
