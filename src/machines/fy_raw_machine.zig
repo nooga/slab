@@ -8738,6 +8738,29 @@ test "raw DSP2 chorus machine: inverted-LFO stereo spread" {
     try testing.expect(lr_diff > 0.02 * energy);
 }
 
+test "Ju-Know defaults to the original voice and COLOR spreads phase and AGE timing" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/juno2/juno2.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    inst.syncRawParams(48_000, 120);
+    try testing.expectEqual(@as(f64, 0), inst.readParamF64(try fyFieldOffset(inst, "JunoParams.color")));
+
+    applyControlValue(inst, "jn-color", 1);
+    applyControlValue(inst, "jn-age", 1);
+    applyControlValue(inst, "jn-pulse", 1);
+    applyControlValue(inst, "jn-atk", 0.1);
+    adoptImpl(inst);
+    var events = [_]machine.NoteEvent{
+        .{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = 1, .pitch = 60, .velocity = 0.9 },
+        .{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = 2, .pitch = 60, .velocity = 0.9 },
+    };
+    try testing.expect(try testEnergy(mach, &events, 4) > 0.01);
+    const phase = try fyFieldOffset(inst, "JunoState.phase");
+    const level = try fyFieldOffset(inst, "JunoState.env") + try fyFieldOffset(inst, "EnvRc.level");
+    try testing.expect(@abs(inst.readStateF64(0, phase) - inst.readStateF64(1, phase)) > 0.1);
+    try testing.expect(@abs(inst.readStateF64(0, level) - inst.readStateF64(1, level)) > 0.0001);
+}
+
 test "raw DSP2 juno machine: polyphonic chord through the voice pool" {
     const inst = try FyRawMachine.create(testing.allocator, "machines/juno2/juno2.fy");
     const mach = inst.machineInterface();

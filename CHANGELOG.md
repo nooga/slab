@@ -43,6 +43,7 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
   notes from the chosen bar until the next meter change. The transport
   now displays the meter at the playhead.
 
+- Ju-Know adds a COLOR fader and four new presets. Existing patches open with COLOR off.
 - The instrument note LED now flashes on tracks 17–32 too.
 - Large note arrangements use less UI time during playback by reusing unchanged note data.
 - Smoother arrangement and mixer redraws during playback, especially in dense projects with many clips.

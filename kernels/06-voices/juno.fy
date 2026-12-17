@@ -89,6 +89,7 @@ ustruct: JunoParams
   f64 vib-frac    ( vibrato * 0.03 - peak pitch deviation ratio )
   f64 drift-c
   f64 oc-a        ( the output coupling cap's one-pole coefficient, 10 Hz )
+  f64 color       ( 0 original, 1 full DCO spread, contour and VCA coloration )
   EnvRcCoefs co
 ;
 
@@ -125,9 +126,11 @@ dsp: juno-note-on
   state.env& params.co& 0.0 env-rc-trigger
   state.drift& ctx.chan 1.0 f+ drift-seed-once
   state.noise-rng& ctx.chan 37.0 f+ rand-seed-once
-  ( unison: a fresh voice's DCO starts at the host's phase, not 0 )
-  state.phase 0.0 f=  ctx.phase  state.phase  select -> state.phase
-  state.sub-phase 0.0 f=  ctx.phase 0.5 f*  state.sub-phase  select -> state.sub-phase
+  ( Offset the first cycle across a chord, keeping the sub locked to
+    its DCO. Subsequent hits inherit the running phases. )
+  ctx.phase  ctx.chan 0.61803398875 f* ffrac params.color f* f+ ffrac | start |
+  state.phase 0.0 f=  start  state.phase  select -> state.phase
+  state.sub-phase 0.0 f=  start 0.5 f*  state.sub-phase  select -> state.sub-phase
   ( AGE: each voice's parts are a little off, the same way every time )
   1.0  ctx.chan 7.0 spread params.age-amt f* 0.08 f*  f+ -> state.t-spread
   ctx.chan 5.0 spread params.age-amt f* 0.14 f* exp2 -> state.cut-spread
@@ -155,7 +158,10 @@ dsp: jn-mod | state:JunoState params:JunoParams -- lfo env |
   ph 0.5 f- | u |
   u fabs 4.0 f* 1.0 f-
   age  params.lfo-delay 0.001 fmax  f/  1.0 fmin  f*
-  state.env& params.co& env-rc-step
+  ( AGE varies the time constant by voice. Use its reciprocal for
+    the RC rate, fading back to the original timing at COLOR 0. )
+  1.0  state.t-spread 1.0 f- params.color f* f+ | time |
+  state.env& params.co& 1.0 time f/ env-rc-step-rate
 ;
 
 ( DCO: saw + PWM pulse + sub + noise. )
@@ -184,7 +190,13 @@ dsp: jn-dco | ctx:Ctx state:JunoState params:JunoParams lfo env -- osc |
   ( a wave switched off or a SUB at 0 isn't computed; the sub's phase
     runs on either way )
   phs dt saw-falling-polyblep params.saw-on f*
-  params.pulse-on 0.0 f=  [ 0.0 ]  [ phs dt width pulse-polyblep params.pulse-on f* ]  ifte f+
+  ( A pulse has mean 2*width-1. Centre it before the nonlinear filter
+    so narrow PWM does not use up the input pair's headroom. )
+  params.pulse-on 0.0 f=  [ 0.0 ]  [
+    phs dt width pulse-polyblep
+    1.0 width 2.0 f* f- params.color f* f+
+    params.pulse-on f*
+  ] ifte f+
   ( sub: blep square at half rate )
   state.sub-phase dt 0.5 f* phase-advance01 | sph |
   sph -> state.sub-phase
@@ -235,7 +247,14 @@ dsp: jn-vca | out state:JunoState params:JunoParams env y -- |
     env
     state.env& env-rc-gate
   fsel-lt | amp |
-  y amp f*  state.vel f* params.level f* 3.5 f* | v |  ( +11 dB makeup )
+  ( Bow the VCA law below unity, leaving the attack peak and GATE
+    intact. Bias the transfer slightly and subtract its resting value
+    before LEVEL so silence stays silent and LEVEL remains a trim. )
+  y amp  1.0  1.0 amp f- params.color f* 0.55 f* f-  f* f* | x |
+  x params.color 0.0 f= [ 0.0 ] [
+    x 2.8 f* 0.16 f+ tanh-fast  0.16 tanh-fast f- 0.44 f*
+    x f- params.color f*
+  ] ifte f+ state.vel f* params.level f* 3.5 f* | v |  ( +11 dB makeup )
   state.oc-y v f+ state.oc-x f-  params.oc-a f* | o |
   v -> state.oc-x
   o -> state.oc-y

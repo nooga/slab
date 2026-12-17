@@ -250,6 +250,12 @@ Tweak after loading a preset: `track.set(cutoff=..., level=...)`. The
 most useful moves are the filter cutoff (darker sits further back),
 env amount, `age` (analog drift on juno2, cream and profit5) and level.
 
+On Ju-Know, raise `color` for more contrast between the attack and tail
+in ENV mode and a little asymmetric saturation. It also offsets the starting
+phase of fresh voices, centers the pulse before the filter and lets `age`
+vary envelope speed across voices. At zero you get the original sound.
+Try `voltage-bass` around MIDI 36 or hold a chord with `night-ferry`.
+
 ## 8. Mixing
 
 ### Gain structure in Slab

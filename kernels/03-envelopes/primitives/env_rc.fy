@@ -77,8 +77,8 @@ dsp: env-rc-release | e:EnvRc co:EnvRcCoefs -- |
   co.hold -> e.timer
 ;
 
-( e co -- level : one sample. )
-dsp: env-rc-step | e:EnvRc co:EnvRcCoefs -- y |
+( e co rate -- level : one sample with a per-voice RC rate multiplier. )
+dsp: env-rc-step-rate | e:EnvRc co:EnvRcCoefs rate -- y |
   ( the gate reaches the stages once its timer runs out )
   e.timer co.dt f- | tm |
   tm -> e.timer
@@ -90,7 +90,7 @@ dsp: env-rc-step | e:EnvRc co:EnvRcCoefs -- y |
   e.level | l |
   st 0.5 f<  0.0  st 1.5 f<  1.2  co.sus  select  select | tgt |
   st 0.5 f<  co.cr  st 1.5 f<  co.ca  co.cd  select  select | c |
-  l  tgt l f- c f*  f+ | n |
+  l  tgt l f- c f* rate f*  f+ | n |
   ( an attack that crosses 1 hands over to the decay )
   st 0.5 f>  st 1.5 f< and  n 1.0 f>= and | top |
   top 2.0 st select -> e.stage
@@ -98,3 +98,5 @@ dsp: env-rc-step | e:EnvRc co:EnvRcCoefs -- y |
   y -> e.level
   y
 ;
+
+dsp: env-rc-step  1.0 env-rc-step-rate ;
