@@ -256,14 +256,14 @@ phase of fresh voices, centers the pulse before the filter and lets `age`
 vary envelope speed across voices. At zero you get the original VCA curve.
 Try `voltage-bass` around MIDI 36 or hold a chord with `night-ferry`.
 
-Use Ju-Know’s FILTER selector (`jn-model`) to compare three responses
-with the same patch. CLASSIC (0) boosts the signal before the
-filter as resonance rises. A (1) moves that boost to the output, leaving
-more room for the peak. IR3109 (2, new instances) keeps A’s output gain and models four
+Ju-Know’s FILTER section puts MODE (`jn-model`) beside CUTOFF and RES.
+SOFT (0, formerly CLASSIC) boosts the signal before the filter as resonance
+rises. OPEN (1, formerly A) moves that boost to the output, leaving more
+room for the peak. IR3109 (2, the default) keeps OPEN’s output gain and models four
 nonlinear stages plus a separate resonance amplifier. AGE introduces small
 differences between the poles. For a ringing sine, select IR3109, switch
 off SAW and PULSE, turn SUB and NOISE down, set RES to maximum and ENV
-and KYBD to zero, then play and sweep FREQ. Start with LEVEL low.
+and KYBD to zero, then play and sweep CUTOFF. Start with LEVEL low.
 
 For stereo strings, add Chorus in mode I for slow movement or II for a
 faster sweep. I+II is fast and shallow. On new instances, LPF is HZ (1)

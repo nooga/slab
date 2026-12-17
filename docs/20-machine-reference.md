@@ -1395,11 +1395,11 @@ Presets:
 | `jn-noise` | DCO | NOISE | 0 … 1 | 0 | pow |
 | `jn-detune` | DCO | DETUNE | 0 … 1 | 0 | linear |
 | `jn-hpf` | HPF | FREQ | 0 0 / 1 1 / 2 2 / 3 3 | 1 | switch |
-| `jn-cutoff` | VCF | FREQ | 30 … 16000 | 1800 | exp |
-| `jn-res` | VCF | RES | 0 … 1 | 0.1 | linear |
-| `jn-env` | VCF | ENV | -1 … 1 | 0.17 | linear |
-| `jn-lfovcf` | VCF | LFO | 0 … 1 | 0 | pow |
-| `jn-kybd` | VCF | KYBD | 0 … 1 | 0.5 | linear |
+| `jn-cutoff` | FILTER | CUTOFF | 30 … 16000 | 1800 | exp |
+| `jn-res` | FILTER | RES | 0 … 1 | 0.1 | linear |
+| `jn-env` | FILTER MOD | ENV | -1 … 1 | 0.17 | linear |
+| `jn-lfovcf` | FILTER MOD | LFO | 0 … 1 | 0 | pow |
+| `jn-kybd` | FILTER MOD | KYBD | 0 … 1 | 0.5 | linear |
 | `jn-atk` | ENV | ATK | 0.001 … 3 | 0.01 | exp |
 | `jn-dec` | ENV | DEC | 0.002 … 12 | 0.3 | exp |
 | `jn-sus` | ENV | SUS | 0 … 1 | 0.6 | linear |
@@ -1408,7 +1408,7 @@ Presets:
 | `jn-level` | VCA | LEVEL | 0 … 1 | 0.6 | pow |
 | `jn-age` | VCA | AGE | 0 … 1 | 0.3 | linear |
 | `jn-color` | VCA | COLOR | 0 … 1 | 0 | linear |
-| `jn-model` | FILTER | MODEL | 0 CLASSIC / 1 A / 2 IR3109 | 2 | switch |
+| `jn-model` | FILTER | MODE | 0 SOFT / 1 OPEN / 2 IR3109 | 2 | switch |
 
 Presets:
 
