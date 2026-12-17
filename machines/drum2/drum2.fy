@@ -142,7 +142,7 @@ dsp: k-drum2-render | io ctx state params -- |
   "drum2-note-on"  note-on!
   KickState.size SnareState.size + ClapState.size + HatState.size + KickState.size +  state-size!
   KickParams.size SnareParams.size + ClapParams.size + HatParams.size + KickParams.size + Drum2Master.size +  params-size!
-  792.0 panel-w!
+  840.0 panel-w!
   note-pitch
   36 "KICK" note-label
   38 "SNARE" note-label
@@ -201,10 +201,15 @@ dsp: k-drum2-render | io ctx state params -- |
   "TOM" "BEND"   "tom-bend"    KickParams.size SnareParams.size + ClapParams.size + HatParams.size + KickParams.sweep-time + 0.01 0.33 0.09 curve-pow knob
   "TOM" "CLICK"  "tom-click"   KickParams.size SnareParams.size + ClapParams.size + HatParams.size + KickParams.click-level + 0.0 0.8 0.05 curve-lin knob
 
+  "KICK" "HIT" "kick-hit" KickParams.hit 0.0 1.0 0.0 curve-lin knob
+  "KICK" "CURVE" "kick-curve" KickParams.curve 0.0 1.0 0.0 curve-lin knob
+  "SNARE" "CRACK" "snare-crack" KickParams.size SnareParams.crack + 0.0 1.0 0.0 curve-lin knob
+  "SNARE" "BEND" "snare-bend" KickParams.size SnareParams.bend + 0.0 1.0 1.0 curve-lin knob
+
   ( 808-style: a knob column per voice, the voice levels as faders in a
     MIX section, then the master bus. )
   "KICK" 3 strip
-  "SNARE" 2 strip
+  "SNARE" 3 strip
   "CLAP" 2 strip
   "HAT" 2 strip
   "TOM" 2 strip

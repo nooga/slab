@@ -984,6 +984,10 @@ Drum notes: kick = 36, snare = 38, clap = 39, ch = 42, tom = 45, oh = 46.
 | `hat-air` | HAT | AIR | 0 … 1 | 0 | linear |
 | `tom-bend` | TOM | BEND | 0.01 … 0.33 | 0.09 | pow |
 | `tom-click` | TOM | CLICK | 0 … 0.8 | 0.05 | linear |
+| `kick-hit` | KICK | HIT | 0 … 1 | 0 | linear |
+| `kick-curve` | KICK | CURVE | 0 … 1 | 0 | linear |
+| `snare-crack` | SNARE | CRACK | 0 … 1 | 0 | linear |
+| `snare-bend` | SNARE | BEND | 0 … 1 | 1 | linear |
 
 Presets:
 

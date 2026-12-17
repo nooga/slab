@@ -7460,6 +7460,10 @@ fn drumHit(pitch: f32, control: []const u8, value: f64) ![512]f32 {
 test "DS-404 transient, shell and air controls change their voices" {
     const Case = struct { pitch: f32, control: []const u8, low: f64, high: f64 };
     for ([_]Case{
+        .{ .pitch = 36, .control = "kick-hit", .low = 0, .high = 1 },
+        .{ .pitch = 36, .control = "kick-curve", .low = 0, .high = 1 },
+        .{ .pitch = 38, .control = "snare-crack", .low = 0, .high = 1 },
+        .{ .pitch = 38, .control = "snare-bend", .low = 0, .high = 1 },
         .{ .pitch = 36, .control = "kick-tick", .low = 0.0015, .high = 0.04 },
         .{ .pitch = 38, .control = "snare-shell", .low = 0, .high = 1 },
         .{ .pitch = 42, .control = "hat-air", .low = 0, .high = 1 },
