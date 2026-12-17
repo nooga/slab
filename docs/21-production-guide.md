@@ -261,6 +261,14 @@ the signal sent back through FEEDBACK. DRIVE sets the level into the
 ladder. Trim LEVEL when comparing settings. Both new controls default
 to zero, preserving the original response.
 
+The VCOs switch in MIXER (`cr-vco`) selects CLASSIC (0, the default
+for patches without this parameter) or ANALOG (1) for all three
+oscillators. ANALOG shifts the triangle peak, bows the saw and slightly
+offsets pulse widths. Each oscillator has its own output buffer with
+different rise and fall times. The locked sub keeps its 50% duty cycle
+before buffering. AGE controls drift independently. Allow headroom when
+stacking oscillators, especially with feedback.
+
 On Ju-Know, raise `color` for more contrast between the attack and tail
 in ENV mode and a little asymmetric saturation. It also offsets the starting
 phase of fresh voices, centers the pulse before the filter and lets `age`
@@ -281,7 +289,6 @@ faster sweep. I+II is fast and shallow. On new instances, LPF is HZ (1)
 and TONE sets the wet low-pass cutoff at −3 dB. OLD (0) recalls earlier
 projects, where high settings could bypass the filter. Try `juno-i-mild`
 for a darker, narrower layer behind dry keys.
-
 
 ## 8. Mixing
 

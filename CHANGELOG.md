@@ -6,6 +6,9 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Mog Passenger’s eight new presets use ANALOG oscillators. The VCOs
+  switch in MIXER returns them to CLASSIC for comparison. Older patches
+  keep their original waveforms.
 - Mog Passenger adds BODY for mixer and output saturation, VEL for
   velocity-sensitive filter sweeps and eight pluck, bass and lead presets.
   Both controls default to zero to preserve existing patches.

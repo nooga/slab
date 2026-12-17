@@ -792,6 +792,7 @@ Presets:
 | `cr-fbk` | OUT | FEEDBACK | 0 … 1 | 0 | linear |
 | `cr-body` | MIXER | BODY | 0 … 1 | 0 | linear |
 | `cr-vel` | F CONTOUR | VEL | 0 … 1 | 0 | linear |
+| `cr-vco` | MIXER | VCOs | 0 CLASSIC / 1 ANALOG | 0 | switch |
 
 Presets:
 

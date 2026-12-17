@@ -84,6 +84,9 @@ include "../lib/manifest.fy"
   "MIXER" "BODY" "cr-body" CreamParams.body 0.0 1.0 0.0 curve-lin knob
   "F CONTOUR" "VEL" "cr-vel" CreamParams.vel-depth 0.0 1.0 0.0 curve-lin knob
 
+  "MIXER" "VCOs" "cr-vco" CreamParams.analog 0 switch
+    "CLASSIC" 0.0 opt  "ANALOG" 1.0 opt  as-lever
+
   ( The Moog face: the oscillator bank as three rows, the mixer, the
     modifiers [filter over its contour over the loudness contour], then
     the LFO and output over the contours.  Range, waveform and filter

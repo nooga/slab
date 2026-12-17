@@ -59,6 +59,7 @@ include "../08-analog/analog.fy"
 
 ustruct: CreamState
   f64 ph1  f64 ph2  f64 ph3
+  f64 out1 f64 out2 f64 out3
   f64 sub-count    ( OSC 1 cycles counted for the SUB, 0 .. 1/sub-oct - 1 )
   f64 vel
   f64 oct          ( current pitch, log2 Hz - glides toward target-oct )
@@ -109,6 +110,7 @@ ustruct: CreamParams
   f64 fbk                                 ( FEEDBACK 0..1: VCA out -> mixer )
   f64 body                                ( blend in the biased mixer and output stage )
   f64 vel-depth                           ( velocity sensitivity of the filter contour )
+  f64 analog                              ( 0 classic, 1 analog for all VCOs )
   ( derived by cream-block-prepare )
   f64 inv-sr
   f64 inv-osr
@@ -123,6 +125,7 @@ ustruct: CreamParams
   f64 cut-drift-c
   f64 comp                                ( bass compensation: 0.5 or 0 )
   f64 mix-a f64 mix-b f64 mix-c f64 mix-d f64 mix-e   ( pole-mix taps )
+  f64 rise f64 fall
   f64 curve1 f64 curve2 f64 curve3        ( saw bows, from AGE )
   f64 dro-a
   f64 bleed
@@ -137,6 +140,9 @@ dsp: cream-block-prepare | ctx:Ctx state params:CreamParams -- |
   ctx.inv-sr -> params.inv-sr
   ctx.sr 4.0 f* | osr |
   osr -> params.osr
+  ( One-pole slew coefficients at 14 and 11 kHz, evaluated at 4x. )
+  1.0 -126907.0 osr f/ exp2 f- -> params.rise
+  1.0 -99714.0 osr f/ exp2 f- -> params.fall
   1.0 osr f/ -> params.inv-osr
   ( one-pole in the pitch domain: ~3 time constants over GLIDE )
   params.glide 0.001  1.0
@@ -225,16 +231,25 @@ dsp: cream-note-off | ctx state:CreamState params:CreamParams -- |
   state.a-env& params.a-co& env-rc-release
 ;
 
-( wave phase dt curve -- y : 0 tri 1 saw 2 square 3 wide 4 narrow
-  pulse; curve bows the saw. )
-dsp: cr-wave | w ph dt cv -- y |
-  ( a switch: only the chosen wave is computed )
+( Per-core trim skews the fold point, ramp bow and comparator threshold.
+  Zero trim preserves the original waveforms, including AGE on saws. )
+dsp: cr-wave | w ph dt cv trim -- y |
   w 0.5 f<
-  [ ph tri-raw ]
+  [ trim 0.0 f>
+    [ ph 1.0 ph f- f* trim f* 0.16 f* ph f+ tri-raw | x |
+      1.0 x x f* f-  x 0.24 f* 0.065 f+ f* x f+ ]
+    [ ph tri-raw ] ifte ]
   [ w 1.5 f<
-    [ ph dt cv vco-saw ]
-    [ w 2.5  0.5  w 3.5  0.7  0.88  fsel-lt  fsel-lt | width |
-      ph dt width pulse-polyblep ]  ifte ]  ifte
+    [ ph dt cv 0.32 trim f* f+ vco-saw ]
+    [ w 2.5 0.5 w 3.5 0.7 0.88 fsel-lt fsel-lt | width |
+      ph dt width trim 0.018 f* f- pulse-polyblep ] ifte ] ifte
+;
+
+( Finite, unequal rise and fall times at the oversampled rate. )
+dsp: cr-buffer | x prev params:CreamParams -- y |
+  params.analog 0.5 f>
+  [ x prev f-  prev x params.rise params.fall fsel-lt f* prev f+ ]
+  [ x ] ifte
 ;
 
 ( one 4x substep: OSC 1 leads; OSC 2 restarts when OSC 1 wraps if SYNC
@@ -260,11 +275,17 @@ dsp: cr-sub | state:CreamState params:CreamParams dt1 dt2 dt3 nz g k fbx extra -
   state.ph3 dt3 phase-advance01 | p3free |
   params.osc3-mode 0.5 f<  c2 p1 f+ params.sub-oct f*  p3free  select | p3 |
   p3 -> state.ph3
-  params.wave1 p1 dt1 params.curve1 cr-wave params.lvl1 f*
-  params.wave2 p2 dt2 params.curve2 cr-wave params.lvl2 f* f+
+  params.wave1 p1 dt1 params.curve1 params.analog cr-wave
+    state.out1 params cr-buffer | o1 |
+  params.wave2 p2 dt2 params.curve2 params.analog 0.74 f* cr-wave
+    state.out2 params cr-buffer | o2 |
   params.osc3-mode 0.5 f<
-    [ p3 dt3 0.5 pulse-polyblep ]  [ params.wave3 p3 dt3 params.curve3 cr-wave ]  ifte
-    params.lvl3 f* f+
+    [ p3 dt3 0.5 pulse-polyblep ] [ params.wave3 p3 dt3 params.curve3 params.analog 0.87 f* cr-wave ] ifte
+    state.out3 params cr-buffer | o3 |
+  o1 -> state.out1
+  o2 -> state.out2
+  o3 -> state.out3
+  o1 params.lvl1 f* o2 params.lvl2 f* f+ o3 params.lvl3 f* f+
   nz params.noise f* f+
   fbx f+ | raw |
   ( A biased mixer before the coupling capacitor. Subtract the idle
