@@ -6,6 +6,9 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Racks show lane zones, gain, pan, mute and solo together. Open MACROS
+  to see named knobs and edit their destinations and ranges. Slabkit
+  now enforces the same eight-lane limit as Slab.
 - Mog Passenger adds 12 presets, including Amber Thread’s three voices
   and Soft Current’s lighter bass. The panel groups each envelope with
   its graph and shows oscillator ranges and waveforms by name.
@@ -21,6 +24,7 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
   patches cover bass, plucks, brass and pads.
 - New Chorus instances use a calibrated TONE cutoff. Older projects keep
   their original Ju-Know filter and Chorus response.
+
 
 - Juniper-8 shows inverted and key-following envelopes. C-Beam 80 shows
   both channels’ filter and amp envelopes. FM-7.11 highlights the current
