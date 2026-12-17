@@ -142,7 +142,7 @@ dsp: k-drum2-render | io ctx state params -- |
   "drum2-note-on"  note-on!
   KickState.size SnareState.size + ClapState.size + HatState.size + KickState.size +  state-size!
   KickParams.size SnareParams.size + ClapParams.size + HatParams.size + KickParams.size + Drum2Master.size +  params-size!
-  744.0 panel-w!
+  792.0 panel-w!
   note-pitch
   36 "KICK" note-label
   38 "SNARE" note-label
@@ -185,17 +185,25 @@ dsp: k-drum2-render | io ctx state params -- |
   "TOM" "DRIVE" "tom-drive"  KickParams.size SnareParams.size + ClapParams.size + HatParams.size + KickParams.drive +        0.5 6.0 1.3 curve-exp knob
   "MIX" "TOM"   "tom-level"  KickParams.size SnareParams.size + ClapParams.size + HatParams.size + KickParams.level +        0.0 1.0 0.85 curve-pow knob as-fader
 
-  ( tom: fixed kick-voice params the strip does not expose )
-  KickParams.size SnareParams.size + ClapParams.size + HatParams.size + KickParams.sweep-time +  0.09 const-f64
-  KickParams.size SnareParams.size + ClapParams.size + HatParams.size + KickParams.click-level + 0.05 const-f64
+  ( The tom uses the kick core with a short fixed transient. )
+  KickParams.size SnareParams.size + ClapParams.size + HatParams.size + KickParams.click-s + 0.0015 const-f64
 
   "MASTER" "ACC" "master-accent" KickParams.size SnareParams.size + ClapParams.size + HatParams.size + KickParams.size + Drum2Master.accent + 0.0 1.0 0.7 curve-lin knob
   "MASTER" "DRIVE" "master-drive" KickParams.size SnareParams.size + ClapParams.size + HatParams.size + KickParams.size + Drum2Master.drive +  0.5 5.0 1.0 curve-exp knob
   "MASTER" "LVL" "master-level"   KickParams.size SnareParams.size + ClapParams.size + HatParams.size + KickParams.size + Drum2Master.level +  0.0 1.0 0.9 curve-pow knob as-fader
 
+  ( Keep existing automation indices stable. The new ranges put the old
+    fixed values at exactly representable normalized positions so saved
+    kits reproduce the original hits, including the tom pitch sweep. )
+  "KICK" "TICK"  "kick-tick"   KickParams.click-s 0.0005 0.0645 0.0015 curve-pow knob
+  "SNARE" "SHELL" "snare-shell" KickParams.size SnareParams.shell + 0.0 1.0 1.0 curve-lin knob
+  "HAT" "AIR"    "hat-air"     KickParams.size SnareParams.size + ClapParams.size + HatParams.air + 0.0 1.0 0.0 curve-lin knob
+  "TOM" "BEND"   "tom-bend"    KickParams.size SnareParams.size + ClapParams.size + HatParams.size + KickParams.sweep-time + 0.01 0.33 0.09 curve-pow knob
+  "TOM" "CLICK"  "tom-click"   KickParams.size SnareParams.size + ClapParams.size + HatParams.size + KickParams.click-level + 0.0 0.8 0.05 curve-lin knob
+
   ( 808-style: a knob column per voice, the voice levels as faders in a
     MIX section, then the master bus. )
-  "KICK" 2 strip
+  "KICK" 3 strip
   "SNARE" 2 strip
   "CLAP" 2 strip
   "HAT" 2 strip

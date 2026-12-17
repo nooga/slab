@@ -10,7 +10,10 @@
 include "decay.fy"
 include "svf2.fy"
 
+include "noise.fy"
+
 ustruct: HatState
+  f64 air-rng
   f64 ph1
   f64 ph2
   f64 ph3
@@ -34,6 +37,7 @@ ustruct: HatParams
   f64 ch-decay      ( closed hat -60 dB time, s )
   f64 oh-decay      ( open hat -60 dB time, s )
   f64 level
+  f64 air           ( blend noise into the metal bank before filtering )
   ( derived - filled by hat-prepare )
   f64 dt1
   f64 dt2
@@ -124,8 +128,12 @@ dsp: hat-amp | state:HatState params:HatParams x -- y |
 ;
 
 ( One mono hat sample - closed and open share the core. )
-dsp: hat-voice | state params -- y |
-  state params  state params  state params hat-metal  hat-filter  hat-amp
+dsp: hat-voice | state:HatState params:HatParams -- y |
+  ( A free-running noise source softens repeated hits. Both hats still
+    share the filter and choke, and AIR 0 keeps the original core. )
+  state params hat-metal | metal |
+  state.air-rng& noise-step 0.38 f* | noise |
+  state params  state params  metal noise metal f- params.air f* f+  hat-filter  hat-amp
 ;
 
 ( out state params -- : one mono hat sample, accumulated into out. )

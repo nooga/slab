@@ -27,6 +27,7 @@ ustruct: KickParams
   f64 sweep-amount  ( peak hz = tune * 1+sweep-amount, 0..12 )
   f64 sweep-time    ( pitch envelope -60 dB time, s )
   f64 decay-s       ( amp envelope -60 dB time, s )
+  f64 click-s       ( noise transient -60 dB time )
   f64 click-level   ( noise transient amount, 0..1 )
   f64 drive         ( pre-clipper gain, 0.5..6 )
   f64 level         ( post-clipper gain, 0..1 )
@@ -46,7 +47,7 @@ dsp: kick-prepare
   -> params.amp-coeff
   params.sweep-time sr decay-exp-coeff
   -> params.pitch-coeff
-  0.0015 sr decay-exp-coeff
+  params.click-s sr decay-exp-coeff
   -> params.click-coeff
 ;
 

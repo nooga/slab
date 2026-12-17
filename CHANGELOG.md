@@ -6,6 +6,10 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- DS-404 adds kick tick length, snare shell level, hat noise, tom bend
+  time and tom click level. Try four new kits or Studio Cut Rack for a
+  gated plate on snare and clap.
+
 - Racks show lane zones, gain, pan, mute and solo together. Open MACROS
   to see named knobs and edit their destinations and ranges. Slabkit
   now enforces the same eight-lane limit as Slab.

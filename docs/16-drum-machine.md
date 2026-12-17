@@ -1,5 +1,31 @@
 # 16 — The drum machine
 
+## Playing DS-404 (drum2)
+
+Start with the same groove on each kit. Use 36 for kick, 38 for snare,
+39 for clap, 42 and 46 for closed and open hats, and 45 for tom.
+
+- **Long Wire** starts with a long 808-style fundamental. Shorten DEC
+  under KICK to leave room for a bass line. CLICK sets attack level and
+  TICK sets its duration independently of the pitch sweep.
+- **Warehouse** puts the 909-style punch up front. Raise AIR to blend
+  filtered noise into the metallic hats. The closed hat still cuts off
+  the open hat.
+- **Studio Cut** takes its short, dry articulation from early digital
+  kits. Reduce SHELL while keeping SNAP high to isolate the snare wires.
+  For a Linn-inspired treatment, load **studio-cut-rack** on an instrument
+  rack. Era processes three lanes independently. Only the backbeat runs
+  through a bright plate and Gate. All drum sources are synthesized.
+- **Paper Room** pairs brushed hats with a tuned tom. TOM BEND controls
+  how long the pitch falls and CLICK adds attack without increasing the
+  sweep depth.
+
+Existing presets keep their original voicing. The five new parameters
+are appended in the manifest and default to the previous fixed values.
+See [the machine reference](20-machine-reference.md#drum2) for ranges.
+
+## Original design notes
+
 A synthesized drum machine (`drum2`, working name) built the MS-20 way:
 every component is a pure-fy `dsp:` kernel developed and ratcheted in the
 workbench (docs/13) — rendered, plotted, measured, and *listened to* —
