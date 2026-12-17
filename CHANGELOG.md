@@ -7,7 +7,8 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 ## Unreleased
 
 - New Ju-Know instances and 21 factory patches use the IR3109 filter.
-  Compare it with A or CLASSIC and shape the attack with COLOR. Four new
+  FILTER groups CUTOFF and RES with a MODE menu. CLASSIC and A are now
+  called SOFT and OPEN. Shape the attack with COLOR. Four new
   patches cover bass, plucks, brass and pads.
 - New Chorus instances use a calibrated TONE cutoff. Older projects keep
   their original Ju-Know filter and Chorus response.

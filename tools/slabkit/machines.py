@@ -44,6 +44,9 @@ class Param:
                 value = int(value)
             if isinstance(value, str):
                 labels = [o.upper() for o in self.options]
+                if self.id == "jn-model" and labels[:2] == ["SOFT", "OPEN"]:
+                    # Accept the original mode names in existing scripts.
+                    value = {"CLASSIC": "SOFT", "A": "OPEN"}.get(value.upper(), value)
                 if value.upper() not in labels:
                     raise SlabError(f"{where}: {self.id} has options {self.options}, not {value!r}")
                 return labels.index(value.upper())
