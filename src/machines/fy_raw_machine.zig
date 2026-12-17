@@ -10598,6 +10598,38 @@ test "unison: SPREAD widens the stack, at 0 it stays centred, the level holds" {
     }
 }
 
+fn passengerAttack(body: f64, depth: f64, velocity: f32) ![512]f32 {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/cream/cream.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    applyControlValue(inst, "cr-body", body);
+    applyControlValue(inst, "cr-vel", depth);
+    var note = uniNote(.note_on, 48);
+    note.velocity = velocity;
+    var l: [512]f32 = @splat(0);
+    var r: [512]f32 = @splat(0);
+    uniBlock(mach, &.{note}, &l, &r);
+    return l;
+}
+
+test "Passenger velocity scales the contour only below full velocity and BODY colors the mix" {
+    const plain = try passengerAttack(0, 0, 1);
+    const hard = try passengerAttack(0, 1, 1);
+    try testing.expectEqualSlices(f32, &plain, &hard);
+    const soft = try passengerAttack(0, 0, 0.4);
+    const sensitive = try passengerAttack(0, 1, 0.4);
+    const hot = try passengerAttack(1, 0, 1);
+    var contour_diff: f32 = 0;
+    var body_diff: f32 = 0;
+    for (plain, soft, sensitive, hot) |a, b, sens, d| {
+        contour_diff += @abs(b - sens);
+        body_diff += @abs(a - d);
+        try testing.expect(std.math.isFinite(d));
+    }
+    try testing.expect(contour_diff > 0.1);
+    try testing.expect(body_diff > 0.1);
+}
+
 test "unison: a mono machine plays its clones as one voice, legato and all" {
     const inst = try FyRawMachine.create(testing.allocator, "machines/cream/cream.fy");
     const mach = inst.machineInterface();

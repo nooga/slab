@@ -107,6 +107,8 @@ ustruct: CreamParams
   f64 lfo-pitch                           ( LFO -> pitch, semitones )
   f64 lfo-cut                             ( LFO -> cutoff, octaves )
   f64 fbk                                 ( FEEDBACK 0..1: VCA out -> mixer )
+  f64 body                                ( blend in the biased mixer and output stage )
+  f64 vel-depth                           ( velocity sensitivity of the filter contour )
   ( derived by cream-block-prepare )
   f64 inv-sr
   f64 inv-osr
@@ -114,6 +116,7 @@ ustruct: CreamParams
   f64 glide-c
   f64 ratio2 f64 ratio3                   ( detune + AGE spread, as ratios )
   f64 drive-g
+  f64 post-g
   f64 lad-in                              ( mix -> ladder input: drive-g / 8 )
   f64 lad-out                             ( ladder makeup at this drive )
   f64 drift-c
@@ -151,7 +154,9 @@ dsp: cream-block-prepare | ctx:Ctx state params:CreamParams -- |
   a -> params.lad-in
   ( 1 / the ladder's large-signal gain, ~0.62 tanh[a / 0.62]; held from
     DRIVE 0.25 down, where the output just gets quieter )
-  0.5  a 0.125 fmax 1.6129032258064515 f* tanh 0.62 f*  f/ -> params.lad-out
+  0.5  a 0.125 fmax 1.6129032258064515 f* tanh 0.62 f*  f/ | makeup |
+  makeup -> params.lad-out
+  0.76 makeup f/ -> params.post-g
   0.35 ctx.inv-sr drift-coef -> params.drift-c
   0.15 ctx.inv-sr drift-coef -> params.cut-drift-c
   params.bass-comp 0.5 f* -> params.comp
@@ -261,7 +266,13 @@ dsp: cr-sub | state:CreamState params:CreamParams dt1 dt2 dt3 nz g k fbx extra -
     [ p3 dt3 0.5 pulse-polyblep ]  [ params.wave3 p3 dt3 params.curve3 cr-wave ]  ifte
     params.lvl3 f* f+
   nz params.noise f* f+
-  fbx f+ | m |
+  fbx f+ | raw |
+  ( A biased mixer before the coupling capacitor. Subtract the idle
+    current with tanh[0.22]. DRIVE still sets ladder input. )
+  params.body 0.0 f>
+  [ raw 0.82 f* 0.22 f+ tanh-fast 0.216518061493029 f- 1.38 f*
+    raw f- params.body f* raw f+ ]
+  [ raw ] ifte | m |
   ( the coupling cap, then the bleed and noise floor )
   m state.dro-x state.dro-y params.dro-a droop-hp | md |
   m -> state.dro-x
@@ -269,7 +280,13 @@ dsp: cr-sub | state:CreamState params:CreamParams dt1 dt2 dt3 nz g k fbx extra -
   md extra f+
   params.lad-in f*  k params.comp f* 1.0 f+ f* | x |
   state.lad& x g k  params.lp-off params.lp-toff params.lp-slope params.lp-hpa  moog-step-aged drop
-  state.lad&  params.mix-a params.mix-b params.mix-c params.mix-d params.mix-e  moog-mix
+  state.lad&  params.mix-a params.mix-b params.mix-c params.mix-d params.mix-e  moog-mix | out |
+  ( A second softer knee after the ladder, still at 4x. Reference the
+    knee to the level after gain compensation so DRIVE can change the ladder separately. )
+  params.body 0.0 f>
+  [ out params.lad-out f* 1.65 f* tanh-fast params.post-g f*
+    out f- params.body f* out f+ ]
+  [ out ] ifte
 ;
 
 ( io ctx state params -- : one output sample. )
@@ -305,7 +322,8 @@ dsp: k-cream-voice | io ctx state:CreamState params:CreamParams -- |
     fenv params.env-osc2 f* 0.08333333333333333 f* exp2 f* | dt2 |
   params.osc3-mode 0.5  dt1 params.sub-oct f*  base params.range3 f* params.ratio3 f* d3 f*  fsel-lt | dt3 |
   ( cutoff in octaves: contour, keyboard from middle C, drift )
-  fenv params.contour f*
+  ( Velocity scales only the filter contour, preserving full depth at 127. )
+  fenv params.contour f*  1.0 1.0 state.vel f- params.vel-depth f* f- f*
   oct 8.031359713524661 f-  params.kbd f*  f+
   state.drc& params.cut-drift-c drift-step  params.age-amt 0.07 f* f*  f+
   lfo params.lfo-cut f*  f+
