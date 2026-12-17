@@ -19,7 +19,7 @@ import json
 
 from .machines import SlabError, machine, preset as load_preset, preset_assets, preset_name, _preset_files
 
-MAX_LANES = 16
+MAX_LANES = 8  # src/machines/rack.zig
 MAX_MACROS = 8
 MAX_DEPTH = 3
 # What a preset file holds besides the rack's own state.

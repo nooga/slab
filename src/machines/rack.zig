@@ -68,7 +68,7 @@ const MAX_EVENTS = 512;
 const MAX_HELD = 32;
 const MAX_LABEL = 31;
 const PRESET_FILE = 256 * 1024;
-pub const SIDE_W: i32 = 200;
+pub const SIDE_W: i32 = 288;
 const PICK_MENU_KEY: u64 = 0x5241434b; // "RACK"
 /// The longest latency lanes are aligned over: what a lane's line holds.
 const MAX_ALIGN = chain_mod.DRY_LEN - MAX_BLOCK;
@@ -298,6 +298,8 @@ pub const Rack = struct {
     formula_for: ?usize = null,
     /// Which zones the lane map shows and the range fields edit.
     zone_tab: Zone = .key,
+    show_macros: bool = false,
+    map_page: usize = 0,
     /// Where a drag on the lane map started (0..127).
     zone_from: ?u8 = null,
     /// An insert's name tile pressed (`armed`), dragging once it travels.
@@ -376,7 +378,7 @@ pub const Rack = struct {
             .host_titlebar = true,
             // Lanes get the notes, bends included; most of them play it.
             .takes_expression = self.kind == .instrument,
-            .panel_w = MACRO_W + SIDE_W + 200,
+            .panel_w = SIDE_W + 200,
         };
     }
 
@@ -899,6 +901,7 @@ pub const Rack = struct {
                 l.chain.publish(l.instrument, l.effects.items);
             }
             self.applyMacrosJson(v.object);
+            self.show_macros = self.map_count != 0;
             if (v.object.get("collapsed")) |x| self.collapsed = x == .bool and x.bool;
         } else if (v.object.get("parts")) |pv| {
             // The first form: instrument lanes, no inserts.
@@ -1706,7 +1709,7 @@ fn chainW(self: *Rack) i32 {
 fn panelWImpl(state: *anyopaque) f32 {
     const self: *Rack = @ptrCast(@alignCast(state));
     if (self.collapsed) return @floatFromInt(MACRO_W);
-    return @floatFromInt(MACRO_W + SIDE_W + chainW(self));
+    return @floatFromInt(SIDE_W + chainW(self) + @as(i32, if (self.show_macros) MACRO_W else 0));
 }
 
 fn noteName(buf: []u8, k: u8) []const u8 {
@@ -1772,8 +1775,8 @@ fn drawPanelImpl(state: *anyopaque, ui: *Ui, rect: Rect) void {
         drawFace(self, ui, body);
         return;
     }
-    drawMacros(self, ui, body.cutLeft(MACRO_W));
     const side = body.cutLeft(SIDE_W);
+    if (self.show_macros) drawMacros(self, ui, body.cutLeft(MACRO_W));
     drawLanes(self, ui, side);
     drawChain(self, ui, body);
     pollMapTouch(self);
@@ -1790,7 +1793,7 @@ fn drawPanelImpl(state: *anyopaque, ui: *Ui, rect: Rect) void {
 //   │ f(x) [x^2       ] │
 //   └───────────────────┘
 
-const MACRO_W: i32 = 184;
+const MACRO_W: i32 = 248;
 const RANGE_W: i32 = 44;
 const KNOB_LABELS = [MAX_MACROS][]const u8{ "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8" };
 
@@ -1800,10 +1803,10 @@ fn drawMacros(self: *Rack, ui: *Ui, r: Rect) void {
     _ = col.cutTop(2);
     const mapb = head.cutRight(34);
     _ = head.cutRight(2);
-    foldButton(self, ui, head.cutRight(ROW_H));
+
     _ = ui.engraved(&ui.fonts.legend, head.x + 2, head.y + 3, "MACROS", ui_style.text_dim);
     if (ctl.button(ui, mapb, "map", &self.map_armed, .{ .kind = .latch, .label = "MAP", .flush = true, .lit = ui_style.accent })) self.map_held = null;
-    menu.tip(ui, mapb, "Map: click a control in the lane, or LV or PN, to put it on the picked macro");
+    menu.tip(ui, mapb, "Map: click a control in the lane, or dB or PAN, to put it on the picked macro");
 
     const cell = ctl.knobCell(.m, true);
     for (0..2) |ri| {
@@ -1813,7 +1816,7 @@ fn drawMacros(self: *Rack, ui: *Ui, r: Rect) void {
             const i = ri * 4 + ci;
             const kr = if (ci == 3) row else row.cutLeft(cw);
             macroKnob(self, ui, kr, i);
-            if (i == self.sel_macro) ui.rect(Rect.xywh(kr.x + 6, kr.bottom() - 1, kr.w - 12, 1), if (self.map_armed) ui_style.accent else ui_style.text_dim);
+            if (i == self.sel_macro) ui.rect(Rect.xywh(kr.x + 6, kr.bottom() - 1, kr.w - 12, 1), ui_style.accent);
         }
     }
     _ = col.cutTop(3);
@@ -1842,12 +1845,35 @@ fn drawMacros(self: *Rack, ui: *Ui, r: Rect) void {
     var frow = col.cutBottom(ROW_H);
     _ = col.cutBottom(2);
 
-    // a row a mapping of the picked macro
+    // Destinations and ranges share one display. Page long mapping lists.
+    ui.rect(col, ui_style.well);
+    var hdr = col.cutTop(ROW_H);
+    ui.textIn(&ui.fonts.legend, hdr.cutRight(RANGE_W), "MAX", ui_style.text_dim, .center, false);
+    ui.textIn(&ui.fonts.legend, hdr.cutRight(RANGE_W + 2), "MIN", ui_style.text_dim, .center, false);
+    _ = hdr.cutLeft(4);
+    ui.textIn(&ui.fonts.legend, hdr, "DESTINATION", ui_style.text_dim, .left, false);
+    const rows: usize = @intCast(@max(1, @divFloor(col.h + 1, ROW_H + 1)));
+    var count: usize = 0;
+    for (self.maps[0..self.map_count]) |*m| {
+        if (m.macro == sel) count += 1;
+    }
+    const last = (count -| 1) / rows;
+    self.map_page = @min(last, self.map_page);
+    if (last > 0) {
+        const next = hdr.cutRight(ROW_H);
+        if (ctl.button(ui, hdr.cutRight(ROW_H), "prev-map", null, .{ .glyph = .tri_left, .flush = true })) self.map_page -|= 1;
+        if (ctl.button(ui, next, "next-map", null, .{ .glyph = .tri_right, .flush = true })) self.map_page = @min(last, self.map_page + 1);
+    }
+    var skip = self.map_page * rows;
     var shown: usize = 0;
     var k: usize = 0;
     while (k < self.map_count) : (k += 1) {
         const m = &self.maps[k];
         if (m.macro != sel) continue;
+        if (skip > 0) {
+            skip -= 1;
+            continue;
+        }
         if (col.h < ROW_H) break;
         shown += 1;
         var row = col.cutTop(ROW_H);
@@ -1867,10 +1893,14 @@ fn drawMacros(self: *Rack, ui: *Ui, r: Rect) void {
         _ = row.cutRight(2);
         const lo_r = row.cutRight(RANGE_W);
         _ = row.cutRight(2);
-        var lb: [40]u8 = undefined;
-        var on = self.sel_map == k;
-        const text = std.fmt.bufPrint(&lb, "{d}\u{00b7}{s}", .{ m.lane + 1, self.targetLabel(m) }) catch "?";
-        if (ctl.button(ui, row, "pick", &on, .{ .kind = .latch, .label = text, .flush = true, .lit = if (m.bad) ui_style.led_red else ui_style.text })) {
+        var lb: [96]u8 = undefined;
+        const text = std.fmt.bufPrint(&lb, "{s} / {s}", .{ self.lanes[m.lane].labelSlice(), self.targetLabel(m) }) catch "?";
+        const hit = ui.behaviorEx(ui.id("pick"), row, .{ .focusable = false });
+        if (hit.hover or self.sel_map == k) ui.rect(row, ui_style.face_lo);
+        ui.rect(row.cutLeft(3), LANE_COLORS[m.lane]);
+        _ = row.cutLeft(3);
+        ui.marquee(&ui.fonts.legend, row, text, if (m.bad) ui_style.led_red else if (self.sel_map == k) ui_style.vfd_hi else ui_style.text, .left, false, hit.hover);
+        if (hit.clicked) {
             self.sel_map = k;
             self.formula_for = null;
         }
@@ -1920,13 +1950,20 @@ fn macroKnob(self: *Rack, ui: *Ui, kr: Rect, i: usize) void {
     defer ui.popId();
     var v = self.ui_auto[i] orelse self.macroBase(i);
     const before = v;
+    const mapped = for (self.maps[0..self.map_count]) |*m| {
+        if (m.macro == i) break true;
+    } else false;
+    if (mapped) ui.rect(Rect.xywh(kr.x + 4, kr.y + 4, 3, 3), ui_style.led_blue);
     var vb: [8]u8 = undefined;
     const readout = std.fmt.bufPrint(&vb, "{d}", .{@as(i32, @intFromFloat(@round(v * 100)))}) catch "?";
     _ = ctl.knob(ui, kr, "knob", &v, .{ .size = .m, .label = if (self.macro_names[i].len > 0) self.macro_names[i].slice() else KNOB_LABELS[i], .readout = readout });
     if (v != before) self.setMacro(i, v, false);
     if (ui.active == ui.id("knob")) {
         self.touch = .{ .control = @intCast(i), .knob = v };
-        if (self.sel_macro != i) self.sel_map = null;
+        if (self.sel_macro != i) {
+            self.sel_map = null;
+            self.map_page = 0;
+        }
         self.sel_macro = i;
     }
 }
@@ -2049,12 +2086,13 @@ fn zoneText(buf: []u8, z: Zone, v: u8) []const u8 {
 fn drawZoneMap(self: *Rack, ui: *Ui, map: Rect, chain_now: f32) void {
     ui.rect(map, ui_style.well);
     const inner_w = map.w - 4;
+    const spacing = @max(3, @divFloor(map.h - 4, @max(1, @as(i32, @intCast(self.count)))));
     for (self.lanes[0..self.count], 0..) |*p, pi| {
         const z = p.zone(self.zone_tab);
         const x0 = map.x + 2 + @divFloor(inner_w * @as(i32, z[0].*), 128);
         const x1 = map.x + 2 + @divFloor(inner_w * (@as(i32, z[1].*) + 1), 128);
         const col = if (p.mute) ui_style.text_mute else LANE_COLORS[pi];
-        ui.rect(Rect.xywh(x0, map.y + 2 + @as(i32, @intCast(pi)) * 3, @max(1, x1 - x0), 2), if (pi == self.selected) col else col.alpha(140));
+        ui.rect(Rect.xywh(x0, map.y + 2 + @as(i32, @intCast(pi)) * spacing, @max(2, x1 - x0), @min(6, spacing - 1)), if (pi == self.selected) col else col.alpha(140));
     }
     switch (self.zone_tab) {
         .key => {
@@ -2087,6 +2125,69 @@ fn drawZoneMap(self: *Rack, ui: *Ui, map: Rect, chain_now: f32) void {
     menu.tip(ui, map, "Drag to set the selected lane's zone");
 }
 
+fn laneToggle(ui: *Ui, r: Rect, key: []const u8, label: []const u8, on: *bool, color: ui_style.Color) bool {
+    const hit = ui.behaviorEx(ui.id(key), r, .{ .focusable = false });
+    if (hit.clicked) on.* = !on.*;
+    ui.rect(r.inset(1), if (on.*) color else if (hit.hover) ui_style.cap else ui_style.face_lo);
+    ui.textIn(&ui.fonts.legend, r, label, if (on.*) ui_style.well else ui_style.text_dim, .center, false);
+    return hit.clicked;
+}
+
+// One flat readout, with identical column widths for the labels and data.
+fn drawLaneDisplay(self: *Rack, ui: *Ui, area: Rect) void {
+    var list = area;
+    ui.rect(list, ui_style.well);
+    const font = &ui.fonts.legend;
+    const zone_name = if (self.kind == .effect) "FX" else switch (self.zone_tab) {
+        .key => "KEY",
+        .vel => "VEL",
+        .chain => "CHAIN",
+    };
+    var labels = list.cutTop(ROW_H);
+    _ = labels.cutRight(40);
+    _ = labels.cutLeft(22);
+    ui.textIn(font, labels.cutRight(32), "PAN", ui_style.text_mute, .right, false);
+    ui.textIn(font, labels.cutRight(36), "dB", ui_style.text_mute, .right, false);
+    ui.textIn(font, labels.cutRight(60), zone_name, ui_style.text_mute, .right, false);
+    ui.textIn(font, labels, "LANE", ui_style.text_mute, .left, false);
+    if (self.count == 0) ui.textIn(font, list, "+ ADD A LANE", ui_style.text_dim, .center, false);
+    for (self.lanes[0..self.count], 0..) |*p, i| {
+        var row = list.cutTop(ROW_H);
+        ui.pushId(i);
+        defer ui.popId();
+        const so = row.cutRight(20);
+        const mu = row.cutRight(20);
+        const hit = ui.behaviorEx(ui.id("sel"), row, .{ .focusable = false });
+        if (hit.clicked) self.selected = i;
+        const selected = i == self.selected;
+        const ink = if (selected) ui_style.vfd_hi else if (p.mute) ui_style.text_mute else ui_style.text;
+        const dim = if (selected) ui_style.vfd else ui_style.text_dim;
+        if (selected or hit.hover) ui.rect(row, if (selected) ui_style.well.mix(ui_style.vfd, 0.18) else ui_style.face_lo);
+        ui.rect(row.cutLeft(3).takeTop(ROW_H - 1), LANE_COLORS[i]);
+        var buf: [32]u8 = undefined;
+        ui.textIn(font, row.cutLeft(19), std.fmt.bufPrint(&buf, "{d}", .{i + 1}) catch "?", dim, .center, false);
+        const pct: i32 = @intFromFloat(@round(p.pan * 100));
+        const pan_text = if (pct == 0) "C" else std.fmt.bufPrint(&buf, "{s}{d}", .{ if (pct < 0) "L" else "R", @abs(pct) }) catch "?";
+        ui.textIn(font, row.cutRight(32), pan_text, dim, .right, false);
+        ui.textIn(font, row.cutRight(36), std.fmt.bufPrint(&buf, "{d:.1}", .{p.level_db}) catch "?", ink, .right, false);
+        var a: [8]u8 = undefined;
+        var b: [8]u8 = undefined;
+        const z = p.zone(self.zone_tab);
+        const info = if (self.kind == .effect)
+            std.fmt.bufPrint(&buf, "{d}", .{p.effects.items.len}) catch "?"
+        else if (z[0].* == z[1].*)
+            zoneText(&a, self.zone_tab, z[0].*)
+        else
+            std.fmt.bufPrint(&buf, "{s}-{s}", .{ zoneText(&a, self.zone_tab, z[0].*), zoneText(&b, self.zone_tab, z[1].*) }) catch "?";
+        ui.textIn(font, row.cutRight(60), info, dim, .right, false);
+        ui.marquee(font, row, p.labelSlice(), ink, .left, false, hit.hover);
+        if (laneToggle(ui, mu, "mute", "M", &p.mute, ui_style.led_red)) self.publishLanes();
+        menu.tip(ui, mu, "Mute this lane");
+        if (laneToggle(ui, so, "solo", "S", &p.solo, ui_style.accent)) self.publishLanes();
+        menu.tip(ui, so, "Solo this lane");
+    }
+}
+
 fn drawLanes(self: *Rack, ui: *Ui, r: Rect) void {
     const inst = self.kind == .instrument;
     var side = ui.plate(r, .{}).inset(3);
@@ -2094,6 +2195,15 @@ fn drawLanes(self: *Rack, ui: *Ui, r: Rect) void {
     // header: LANES, + and −
     var head = side.cutTop(ROW_H);
     _ = side.cutTop(2);
+    foldButton(self, ui, head.cutLeft(ROW_H));
+    _ = head.cutLeft(4);
+    const macros = head.cutRight(56);
+    if (ctl.button(ui, macros, "macros", &self.show_macros, .{ .kind = .latch, .label = "MACROS", .flush = true, .lit = ui_style.accent })) {
+        self.map_armed = false;
+        self.map_held = null;
+    }
+    menu.tip(ui, macros, "Show or hide macro knobs and mappings");
+    _ = head.cutRight(6);
     const rm = head.cutRight(ROW_H);
     _ = head.cutRight(2);
     const add = head.cutRight(ROW_H);
@@ -2134,29 +2244,8 @@ fn drawLanes(self: *Rack, ui: *Ui, r: Rect) void {
         menu.tip(ui, rm, "Remove the selected lane");
     }
 
-    // one row a lane: select, MUTE, SOLO
-    for (self.lanes[0..self.count], 0..) |*p, i| {
-        var row = side.cutTop(ROW_H);
-        ui.pushId(i);
-        defer ui.popId();
-        const so = row.cutRight(ROW_H);
-        const mu = row.cutRight(ROW_H);
-        _ = row.cutRight(2);
-        var on = i == self.selected;
-        var lb: [48]u8 = undefined;
-        var a: [4]u8 = undefined;
-        var b: [4]u8 = undefined;
-        const text = if (inst)
-            std.fmt.bufPrint(&lb, "{d} {s}  {s}-{s}", .{ i + 1, p.labelSlice(), noteName(&a, p.lo), noteName(&b, p.hi) }) catch "?"
-        else
-            std.fmt.bufPrint(&lb, "{d} {s}", .{ i + 1, p.labelSlice() }) catch "?";
-        if (ctl.button(ui, row, "sel", &on, .{ .kind = .latch, .label = text, .flush = true, .lit = LANE_COLORS[i] })) self.selected = i;
-        if (ctl.button(ui, mu, "mute", &p.mute, .{ .kind = .latch, .label = "M", .flush = true, .lit = ui_style.accent })) self.publishLanes();
-        menu.tip(ui, mu, "Mute: the lane takes no new notes or input");
-        if (ctl.button(ui, so, "solo", &p.solo, .{ .kind = .latch, .label = "S", .flush = true, .lit = ui_style.accent })) self.publishLanes();
-        menu.tip(ui, so, "Solo: only soloed lanes take notes or input");
-    }
-    _ = side.cutTop(3);
+    drawLaneDisplay(self, ui, side.cutTop(9 * ROW_H));
+    _ = side.cutTop(4);
 
     // Zones: KEY, VEL and CHN tabs (an effect rack has CHAIN only), a
     // stripe a lane over 0..127 that a drag sets for the selected lane, and
@@ -2186,7 +2275,7 @@ fn drawLanes(self: *Rack, ui: *Ui, r: Rect) void {
         }
         menu.tip(ui, chain_r, "CHAIN: lanes play while it sits inside their chain zone");
 
-        const map = side.cutTop(@intCast(3 * self.count + 6));
+        const map = side.cutTop(@max(0, side.h - 45));
         _ = side.cutTop(3);
         drawZoneMap(self, ui, map, chain_now);
     }
@@ -2208,14 +2297,14 @@ fn drawLanes(self: *Rack, ui: *Ui, r: Rect) void {
     const c2 = cells(side.cutTop(FIELD_H), 4);
     var at: usize = 0;
     if (inst) {
-        const dt = field(ui, c2[0], "trn", "TR", std.fmt.bufPrint(&buf, "{s}{d}", .{ if (s.transpose > 0) "+" else "", s.transpose }) catch "?", 12);
+        const dt = field(ui, c2[0], "trn", "TRNS", std.fmt.bufPrint(&buf, "{s}{d}", .{ if (s.transpose > 0) "+" else "", s.transpose }) catch "?", 12);
         s.transpose = @intCast(std.math.clamp(@as(i32, s.transpose) + dt, -48, 48));
-        const dp = field(ui, c2[1], "poly", "PL", if (s.poly == 0) "ALL" else std.fmt.bufPrint(&buf, "{d}", .{s.poly}) catch "?", 4);
+        const dp = field(ui, c2[1], "poly", "POLY", if (s.poly == 0) "ALL" else std.fmt.bufPrint(&buf, "{d}", .{s.poly}) catch "?", 4);
         s.poly = @intCast(std.math.clamp(@as(i32, s.poly) + dp, 0, 32));
         at = 2;
     }
-    const dl = field(ui, c2[at], "lvl", "LV", std.fmt.bufPrint(&buf, "{d:.0}", .{s.level_db}) catch "?", 6);
-    const dpan = field(ui, c2[at + 1], "pan", "PN", std.fmt.bufPrint(&buf, "{d:.1}", .{s.pan}) catch "?", 5);
+    const dl = field(ui, c2[at], "lvl", "dB", std.fmt.bufPrint(&buf, "{d:.0}", .{s.level_db}) catch "?", 6);
+    const dpan = field(ui, c2[at + 1], "pan", "PAN", std.fmt.bufPrint(&buf, "{d:.1}", .{s.pan}) catch "?", 5);
     if (self.map_armed) {
         // MAP takes the click: the lane's level or pan goes on the macro.
         if (dl != 0) self.mapLane(self.selected, .level);

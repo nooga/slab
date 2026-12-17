@@ -177,52 +177,24 @@ would.
 
 ## UI
 
-The rack draws in the bay like other devices, wider. It has three parts,
-left to right:
+The lane display shows up to eight parallel chains. Each row gives the
+lane name, the current zone, level in dB, pan, mute and solo. Select a row
+to open its devices. Use the controls below the display to set transpose,
+polyphony, level and pan for the selected lane.
 
-```
-┌ GUITAR RIG ───────────────────────────── [▾][MAP][ON] ┐
-│ ┌MACROS──────────────┐ ┌LANES──────────────┐ ┌LANE 1: CLEAN ─────── … ┐
-│ │ PICKUP DRIVE TONE  │ │▣ CLEAN    S ▮▮▮▯ C│ │ [FRETWIRE][AMPSTACK]   │
-│ │  (o)    (o)   (o)  │ │▣ DIRTY    S ▮▮▯▯ C│ │ [DELAY]  [VERB]        │
-│ │ ROOM  …            │ │ + LANE           │ │  (the chain's devices) │
-│ │  (o)               │ ├ZONES KEY|VEL|CHN─┤ │                        │
-│ └────────────────────┘ │  ▬▬▬▬▬▬     ▬▬▬▬  │ └────────────────────────┘
-└────────────────────────┴───────────────────┘
-```
+KEY, VEL and CHN switch the range shown in every row and in the zone
+map below. Drag the ends of a bar or edit LO and HI for precise splits.
+CHAIN sets the current selector value (0–127).
 
-1. **Macros:** eight knobs in two rows of four, at the panel's large
-   tier. Each knob carries its name and a count of its mappings.
-2. **Lanes:** one row per lane, with ON, name, solo, a level bar and pan.
-   Under the list sit the zone editor's KEY, VEL and CHAIN tabs, with
-   one bar per lane, as in Live.
-3. **The selected lane's chain:** its devices are drawn inline as nested
-   bay columns, under a bracket header that shows the depth.
+MACROS opens the eight knobs and their mapping table. Blue marks show
+which knobs have destinations. Pick a knob, arm MAP and click a control
+in the open lane. The table shows each destination by lane and control.
+Adjust MIN and MAX, select a row to edit its formula in f(x), or use × to
+remove the mapping. Page through long lists with the arrows. With MAP
+off, moving a mapped control adjusts the macro to the closest match.
 
-**Collapsed face.** The fold button in the title strip collapses the
-rack to its named macro knobs. A rack loaded from a preset opens
-collapsed. That face is the pseudomachine: on the track it reads as one
-device, GUITAR RIG, with four knobs. The fold state saves as
-`"collapsed"` in the rack's state.
-
-**MAP mode.** Pick a macro and arm MAP. Every mappable control in the
-open lane gets an amber outline, and clicking one adds a mapping. Under the
-macros, a table lists the picked macro's mappings: target, MIN, MAX and
-the formula as a text field. Dragging MIN or MAX on a row sets the range
-the same way dragging the target's knob does. With MAP off, turning a
-mapped control by hand moves the macro instead: the macro takes the
-value whose mapping lands closest to where the hand put the control.
-
-**Zones.** KEY, VEL and CHAIN tabs under the lane list show one bar per
-lane; drag a bar's ends to set its range. CHAIN is also a field beside
-the macros (`rk-chain`, 0–127).
-
-**Reordering.** Drag an insert's title strip along the lane's chain to
-move it.
-
-The colors and widgets are the existing tokens: amber marks the armed
-MAP and the selected lane and nothing else. No new widget kinds are
-needed except the zone bars and the mapping table rows.
+Fold the rack to keep its macros in the bay while hiding the lane devices.
+The fold state saves as `collapsed` in the rack state.
 
 **Group into a rack.** Shift-click devices in the bay to select a run
 (the instrument and some effects, or only effects) and press ⌘G. The
