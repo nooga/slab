@@ -6,6 +6,8 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Mog Passenger adds an optional SWEET ladder setting for gentler
+  resonance at low drive. STD preserves existing patches.
 - Mog Passenger’s eight new presets use ANALOG oscillators. The VCOs
   switch in MIXER returns them to CLASSIC for comparison. Older patches
   keep their original waveforms.

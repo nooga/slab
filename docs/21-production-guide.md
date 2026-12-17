@@ -269,6 +269,14 @@ different rise and fall times. The locked sub keeps its 50% duty cycle
 before buffering. AGE controls drift independently. Allow headroom when
 stacking oscillators, especially with feedback.
 
+For a softer pluck, set LADDER (`cr-ladder`) in MIXER to SWEET (1).
+Start with a single saw, DRIVE at 0.15, EMPH around 0.6 and BODY at zero.
+SWEET biases the ladder input pair, eases the middle of the resonance
+range and moves part of the BASS compensation to the filter output.
+Its effect fades above 0.25 DRIVE or 0.8 EMPH. At DRIVE 0.65 or EMPH 1
+the response matches STD (0), the default for new and existing patches.
+Check output peaks as you switch, especially with several oscillators.
+
 On Ju-Know, raise `color` for more contrast between the attack and tail
 in ENV mode and a little asymmetric saturation. It also offsets the starting
 phase of fresh voices, centers the pulse before the filter and lets `age`
