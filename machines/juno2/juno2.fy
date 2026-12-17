@@ -22,7 +22,7 @@ include "../lib/manifest.fy"
   8 voices!
   JunoState.size  state-size!
   JunoParams.size params-size!
-  636.0 panel-w!
+  680.0 panel-w!
 
 
   "LFO" "RATE" "jn-lfo-rate" JunoParams.lfo-rate 0.3 20.0 1.5 curve-exp knob as-fader
@@ -65,7 +65,8 @@ include "../lib/manifest.fy"
     "ENV" 0.0 opt  "GATE" 1.0 opt
   "VCA" "LEVEL" "jn-level" JunoParams.level 0.0 1.0 0.6 curve-pow knob as-fader
   "VCA" "AGE"   "jn-age"   JunoParams.age-amt 0.0 1.0 0.3 curve-lin knob
-  "VCA" 3 strip
+  "VCA" "COLOR" "jn-color" JunoParams.color 0.0 1.0 0.0 curve-lin knob as-fader
+  "VCA" 4 strip
 
   "ENV EG" "ENV"
     JunoState.env EnvRc.level + JunoState.env EnvRc.stage +

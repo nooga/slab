@@ -1407,6 +1407,7 @@ Presets:
 | `jn-vca-mode` | VCA | MODE | 0 ENV / 1 GATE | 0 | switch |
 | `jn-level` | VCA | LEVEL | 0 … 1 | 0.6 | pow |
 | `jn-age` | VCA | AGE | 0 … 1 | 0.3 | linear |
+| `jn-color` | VCA | COLOR | 0 … 1 | 0 | linear |
 
 Presets:
 
@@ -1415,9 +1416,12 @@ Presets:
 - `breezy-string-pad` — Soft breezy string pad, chorus-ready
 - `bright-brass-stab` — Bright synth brass stab
 - `clean-chorus-keys` — Clean chorused poly keys
+- `cut-brass` — Fast brass for syncopated chord stabs
+- `glass-reed` — Pulse pluck with a short glassy tail
 - `hazy-slow-attack-pad` — Hazy slow-attack modulated pad
 - `juno-bass` — Round mono-style Juno bass
 - `lush-pad` — Lush detuned pad
+- `night-ferry` — Slow PWM and staggered chord attacks
 - `party-chord-stab` — Short party chord stab
 - `pluck-keys` — Short electric pluck, no sustain
 - `polite-synth-pop-keys` — Polite synth-pop chords
@@ -1425,6 +1429,7 @@ Presets:
 - `string-machine-wash` — String-machine-ish ensemble wash
 - `strings` — Classic Juno string ensemble
 - `tv-intro-brass` — Optimistic TV-intro poly brass
+- `voltage-bass` — Short bass with a restrained sub under the saw
 - `warm-chord-plucks` — Warm short chord plucks
 - `wide-sunny-pad` — Wide sunny melancholic pad
 - `afterimage/horizon` — Slow detuned pad without sub, with two-voice stereo unison; Afterimage Express. Upper chord voicings leave space for bass.
