@@ -6,14 +6,10 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
-- DS-404 lets you shape kick impact and pitch curve separately, and dial
-  in snare crack without lengthening the wires. SNARE BEND can take the
-  pitch sweep all the way down to a fixed note.
-
-- DS-404 adds kick tick length, snare shell level, hat noise, tom bend
-  time and tom click level. Try four new kits or Studio Cut Rack for a
-  gated plate on snare and clap.
-
+- DS-404 adds kick impact, click length and pitch curve, snare shell
+  level, crack and pitch bend, hat noise, and tom bend time and click.
+  Try the four new kits, Studio Cut Rack for a gated backbeat, or
+  Short Fuse Arc for a layered snare on D2.
 - Racks show lane zones, gain, pan, mute and solo together. Open MACROS
   to see named knobs and edit their destinations and ranges. Slabkit
   now enforces the same eight-lane limit as Slab.

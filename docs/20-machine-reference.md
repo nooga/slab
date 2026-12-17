@@ -1728,6 +1728,7 @@ Presets:
 - `epiano-pad-layer` — FM e-piano layered over a quiet Juno pad
 - `fretwire-clean-rig` — Fretwire into a clean amp, slapback and a small room. PICKUP picks neck, both or bridge; TONE opens the tone pot and the amp's treble together.
 - `fretwire-crunch-rig` — Fretwire into a crunch amp. DRIVE turns the gain up and the amp's level down with it, so the rig holds its loudness.
+- `short-fuse-arc` — Layered DS-404 snare on D2 (38). HEAD sets the 144 Hz strike, RETURN the 132 Hz tail, CHEST the low thump and WIRES the delayed rattle.
 - `studio-cut-rack` — DS-404 through Era with a gated plate on snare and clap. Play 36, 38, 39, 42, 45, 46.
 
 ## rhodes
