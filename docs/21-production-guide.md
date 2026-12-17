@@ -250,7 +250,12 @@ Tweak after loading a preset: `track.set(cutoff=..., level=...)`. The
 most useful moves are the filter cutoff (darker sits further back),
 env amount, `age` (analog drift on juno2, cream and profit5) and level.
 
-On Mog Passenger (`cream`), try `honey-drop` or `dew` with alternating
+Mog Passenger (`cream`) includes the three Amber Thread parts. Play
+`amber-silk` through a short dub delay, hold A1 on `amber-low-a` and
+answer with `amber-glass` through a plate. These presets store the
+synth settings only. For the Soft Current bass, use `broadside-light`.
+
+On Mog Passenger, try `honey-drop` or `dew` with alternating
 velocities of 65 and 120. VEL (`cr-vel`) reduces the filter contour depth
 on softer notes. At 127 you always get the full AMOUNT. Leave a gap
 between notes to retrigger the contours. Legato keeps the first velocity.
@@ -261,7 +266,7 @@ the signal sent back through FEEDBACK. DRIVE sets the level into the
 ladder. Trim LEVEL when comparing settings. Both new controls default
 to zero, preserving the original response.
 
-The VCOs switch in MIXER (`cr-vco`) selects CLASSIC (0, the default
+The VCOs switch in MODEL (`cr-vco`) selects CLASSIC (0, the default
 for patches without this parameter) or ANALOG (1) for all three
 oscillators. ANALOG shifts the triangle peak, bows the saw and slightly
 offsets pulse widths. Each oscillator has its own output buffer with
@@ -269,7 +274,7 @@ different rise and fall times. The locked sub keeps its 50% duty cycle
 before buffering. AGE controls drift independently. Allow headroom when
 stacking oscillators, especially with feedback.
 
-For a softer pluck, set LADDER (`cr-ladder`) in MIXER to SWEET (1).
+For a softer pluck, set LADDER (`cr-ladder`) in MODEL to SWEET (1).
 Start with a single saw, DRIVE at 0.15, EMPH around 0.6 and BODY at zero.
 SWEET biases the ladder input pair, eases the middle of the resonance
 range and moves part of the BASS compensation to the filter output.

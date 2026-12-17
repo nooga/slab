@@ -770,18 +770,18 @@ Presets:
 | `cr-drive` | MIXER | DRIVE | 0 … 1 | 0.45 | linear |
 | `cr-cutoff` | FILTER | CUTOFF | 20 … 18000 | 700 | exp |
 | `cr-emphasis` | FILTER | EMPH | 0 … 1.1 | 0.35 | linear |
-| `cr-contour` | FILTER | AMOUNT | 0 … 6 | 3 | linear |
+| `cr-contour` | FILTER | ENV | 0 … 6 | 3 | linear |
 | `cr-kbd` | FILTER | KBD | 0 … 1 | 0.33 | linear |
 | `cr-flt-mode` | FILTER | MODE | 0 LP24 / 1 LP12 / 2 BP12 / 3 HP24 | 0 | switch |
 | `cr-bass-comp` | FILTER | BASS | 0 OFF / 1 ON | 1 | switch |
-| `cr-f-atk` | F CONTOUR | ATK | 0.001 … 10 | 0.003 | exp |
-| `cr-f-dec` | F CONTOUR | DEC | 0.005 … 10 | 0.35 | exp |
-| `cr-f-sus` | F CONTOUR | SUS | 0 … 1 | 0.25 | linear |
-| `cr-f-rel` | F CONTOUR | REL | 0.005 … 10 | 0.25 | exp |
-| `cr-a-atk` | L CONTOUR | ATK | 0.001 … 10 | 0.002 | exp |
-| `cr-a-dec` | L CONTOUR | DEC | 0.005 … 10 | 0.6 | exp |
-| `cr-a-sus` | L CONTOUR | SUS | 0 … 1 | 0.8 | linear |
-| `cr-a-rel` | L CONTOUR | REL | 0.005 … 10 | 0.15 | exp |
+| `cr-f-atk` | FILTER ENV | ATK | 0.001 … 10 | 0.003 | exp |
+| `cr-f-dec` | FILTER ENV | DEC | 0.005 … 10 | 0.35 | exp |
+| `cr-f-sus` | FILTER ENV | SUS | 0 … 1 | 0.25 | linear |
+| `cr-f-rel` | FILTER ENV | REL | 0.005 … 10 | 0.25 | exp |
+| `cr-a-atk` | AMP ENV | ATK | 0.001 … 10 | 0.002 | exp |
+| `cr-a-dec` | AMP ENV | DEC | 0.005 … 10 | 0.6 | exp |
+| `cr-a-sus` | AMP ENV | SUS | 0 … 1 | 0.8 | linear |
+| `cr-a-rel` | AMP ENV | REL | 0.005 … 10 | 0.15 | exp |
 | `cr-lfo-rate` | LFO | RATE | 0.1 … 20 | 5 | exp |
 | `cr-lfo-wave` | LFO | WAVE | 0 TRI / 1 SQR / 2 SAW / 3 S&H | 0 | switch |
 | `cr-lfo-pitch` | LFO | PITCH | 0 … 12 | 0 | pow |
@@ -789,16 +789,20 @@ Presets:
 | `cr-glide` | OUT | GLIDE | 0 … 5 | 0 | pow |
 | `cr-age` | OUT | AGE | 0 … 1 | 0.4 | linear |
 | `cr-level` | OUT | LEVEL | 0 … 1 | 0.6 | pow |
-| `cr-fbk` | OUT | FEEDBACK | 0 … 1 | 0 | linear |
+| `cr-fbk` | OUT | FEEDBK | 0 … 1 | 0 | linear |
 | `cr-body` | MIXER | BODY | 0 … 1 | 0 | linear |
-| `cr-vel` | F CONTOUR | VEL | 0 … 1 | 0 | linear |
-| `cr-vco` | MIXER | VCOs | 0 CLASSIC / 1 ANALOG | 0 | switch |
-| `cr-ladder` | MIXER | LADDER | 0 STD / 1 SWEET | 0 | switch |
+| `cr-vel` | FILTER ENV | VEL | 0 … 1 | 0 | linear |
+| `cr-vco` | MODEL | VCOs | 0 CLASSIC / 1 ANALOG | 0 | switch |
+| `cr-ladder` | MODEL | LADDER | 0 STD / 1 SWEET | 0 | switch |
 
 Presets:
 
+- `amber-glass` — Amber Thread / Glass. Hollow square reply. Play short high notes into a plate.
+- `amber-low-a` — Amber Thread / Low A. Resonant low saw sweep. Hold A1 and let the contour close.
+- `amber-silk` — Amber Thread / Silk. Velocity-sensitive single saw pluck. Try a dotted delay.
 - `bass-mog`
 - `broadside` — Wide beating bass with a sustained low midrange. Try a held F1.
+- `broadside-light` — Soft Current bass with a lighter sub and less mixer drive. Try G1.
 - `butter` — Soft attack, close saws and legato glide. Overlap the notes.
 - `chestnut` — Low two-octave pluck for syncopated bass lines.
 - `cream-lead` — Singing lead: saws a hair apart, OSC 3 a free square an octave up, glide, legato
