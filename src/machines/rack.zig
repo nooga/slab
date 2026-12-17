@@ -800,6 +800,7 @@ pub const Rack = struct {
     /// With no params, a named preset is the settings (rigs written by
     /// hand: {"machine":"amp2","preset":"guitar-clean"}).
     fn applyMachineJson(m: Machine, po: std.json.ObjectMap) void {
+        m.restoreLegacySwitches(po);
         const preset: ?usize = if (po.get("preset")) |nv| (if (nv == .string) presetIndex(m, nv.string) else null) else null;
         if (po.get("params") == null) if (preset) |pi| if (m.apply_preset) |apply| apply(m.state, @intCast(pi));
         if (po.get("params")) |pv| if (pv == .object) if (m.set_param) |set| {

@@ -68,7 +68,7 @@ include "../lib/manifest.fy"
   "VCA" "COLOR" "jn-color" JunoParams.color 0.0 1.0 0.0 curve-lin knob as-fader
   "VCA" 4 strip
 
-  "FILTER" "MODEL" "jn-model" JunoParams.model 0 switch
+  "FILTER" "MODEL" "jn-model" JunoParams.model 2 switch
     "CLASSIC" 0.0 opt  "A" 1.0 opt  "IR3109" 2.0 opt  as-list
   "FILTER" 1 strip
 

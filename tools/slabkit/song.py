@@ -92,7 +92,7 @@ class FX:
             raise SlabError(f"{where}: {self.machine_id} is an instrument, not an effect")
         if m.native and self.rack is None:
             raise SlabError(f"{where}: an fxrack takes a rack(kind='effect') or a preset")
-        values = dict(load_preset(m.id, self.preset)) if self.preset else {}
+        values = dict(load_preset(m.id, self.preset)) if self.preset else m.initial_params()
         if self.rack is not None:
             values = self.rack.params
         values.update(m.params_from(self.params, where))
@@ -646,7 +646,7 @@ class Track:
         if self.machine.kind != "instrument":
             raise SlabError(f"track {name}: {machine_id} is an effect; put it in fx=[…]")
         self.preset = preset_name(machine_id, preset) if preset else None
-        self.params = dict(load_preset(machine_id, preset)) if preset else {}
+        self.params = dict(load_preset(machine_id, preset)) if preset else self.machine.initial_params()
         if self.rack is not None:
             self.params = self.rack.params
             self.preset = self.rack.preset

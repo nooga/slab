@@ -6,8 +6,11 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
-- Ju-Know gains two filter options, A and IR3109. CLASSIC keeps the original response.
-
+- New Ju-Know instances and 21 factory patches use the IR3109 filter.
+  Compare it with A or CLASSIC and shape the attack with COLOR. Four new
+  patches cover bass, plucks, brass and pads.
+- New Chorus instances use a calibrated TONE cutoff. Older projects keep
+  their original Ju-Know filter and Chorus response.
 - Juniper-8 shows inverted and key-following envelopes. C-Beam 80 shows
   both channels’ filter and amp envelopes. FM-7.11 highlights the current
   stage and shows the four rate/level pairs for each operator and pitch.
@@ -45,7 +48,6 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
   notes from the chosen bar until the next meter change. The transport
   now displays the meter at the playhead.
 
-- Ju-Know adds a COLOR fader and four new presets. Existing patches open with COLOR off.
 - The instrument note LED now flashes on tracks 17–32 too.
 - Large note arrangements use less UI time during playback by reusing unchanged note data.
 - Smoother arrangement and mixer redraws during playback, especially in dense projects with many clips.

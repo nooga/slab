@@ -88,6 +88,10 @@ class Machine:
     def mono(self):
         return self.voices == 1
 
+    def initial_params(self):
+        """Write new circuit choices explicitly. Missing keys recall legacy audio."""
+        return {key: self.params[key].default for key in ("jn-model", "chorus-lpf") if key in self.params}
+
     def resolve(self, key):
         """Map a kwarg-style name to a param id: exact id, underscores as
         dashes, or the machine prefix added ("thresh" → "comp-thresh")."""

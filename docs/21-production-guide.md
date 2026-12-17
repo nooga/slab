@@ -253,17 +253,23 @@ env amount, `age` (analog drift on juno2, cream and profit5) and level.
 On Ju-Know, raise `color` for more contrast between the attack and tail
 in ENV mode and a little asymmetric saturation. It also offsets the starting
 phase of fresh voices, centers the pulse before the filter and lets `age`
-vary envelope speed across voices. At zero you get the original sound.
+vary envelope speed across voices. At zero you get the original VCA curve.
 Try `voltage-bass` around MIDI 36 or hold a chord with `night-ferry`.
 
 Use Ju-Know’s FILTER selector (`jn-model`) to compare three responses
-with the same patch. CLASSIC (0, default) boosts the signal before the
+with the same patch. CLASSIC (0) boosts the signal before the
 filter as resonance rises. A (1) moves that boost to the output, leaving
-more room for the peak. IR3109 (2) keeps A’s output gain and models four
+more room for the peak. IR3109 (2, new instances) keeps A’s output gain and models four
 nonlinear stages plus a separate resonance amplifier. AGE introduces small
 differences between the poles. For a ringing sine, select IR3109, switch
 off SAW and PULSE, turn SUB and NOISE down, set RES to maximum and ENV
 and KYBD to zero, then play and sweep FREQ. Start with LEVEL low.
+
+For stereo strings, add Chorus in mode I for slow movement or II for a
+faster sweep. I+II is fast and shallow. On new instances, LPF is HZ (1)
+and TONE sets the wet low-pass cutoff at −3 dB. OLD (0) recalls earlier
+projects, where high settings could bypass the filter. Try `juno-i-mild`
+for a darker, narrower layer behind dry keys.
 
 ## 8. Mixing
 

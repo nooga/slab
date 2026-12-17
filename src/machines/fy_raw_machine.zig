@@ -1803,7 +1803,7 @@ fn refFromFile(self: *FyRawMachine, index: usize) void {
     if (params != .object) return;
     // Unnamed controls are the patch's defaults (applyPresetImpl).
     for (self.desc.controls[0..self.desc.control_count], 0..) |*ctl, i| {
-        self.preset_ref[i] = storedValue(ctl.*, ctl.default);
+        self.preset_ref[i] = storedValue(ctl.*, machine.Machine.savedDefault(ctl.idSlice(), ctl.default));
         self.preset_ref_on[i] = true;
     }
     var it = params.object.iterator();
@@ -1897,7 +1897,7 @@ fn applyPresetImpl(state: *anyopaque, index: machine.PresetIndex) void {
     // default, so nothing of the last patch (a matrix route, a switch)
     // lingers.
     for (self.desc.controls[0..self.desc.control_count], 0..) |*ctl, i| {
-        const v = storedValue(ctl.*, ctl.default);
+        const v = storedValue(ctl.*, machine.Machine.savedDefault(ctl.idSlice(), ctl.default));
         switch (ctl.kind) {
             .switch_sel, .int_range => self.setControlRaw(i, v),
             .direct_f64 => self.setControlNormSnap(i, v),
@@ -8691,10 +8691,39 @@ test "limiter2: a transient over the ceiling is ramped down in the lookahead, no
     try testing.expect(max_step < 0.01);
 }
 
+test "Juno and chorus restore missing switches with legacy sound and honor explicit settings" {
+    for ([_]struct { []const u8, []const u8, []const u8, f64 }{
+        .{ "machines/juno2/juno2.fy", "jn-model", "JunoParams.model", 2 },
+        .{ "machines/chorus2/chorus2.fy", "chorus-lpf", "ChorusParams.lpf", 1 },
+    }) |case| {
+        const inst = try FyRawMachine.create(testing.allocator, case[0]);
+        const mach = inst.machineInterface();
+        defer mach.deinit.?(mach.state, testing.allocator);
+        const offset = try fyFieldOffset(inst, case[2]);
+        inst.syncRawParams(48_000, 120);
+        try testing.expectEqual(case[3], inst.readParamF64(offset));
+        try testing.expectEqual(@as(f64, 0), machine.Machine.savedDefault(case[1], case[3]));
+        const saved = try std.json.parseFromSlice(std.json.Value, testing.allocator, "{\"params\":{\"jn-model\":2,\"chorus-lpf\":1}}", .{});
+        defer saved.deinit();
+        mach.restoreLegacySwitches(saved.value.object);
+        adoptImpl(inst);
+        inst.syncRawParams(48_000, 120);
+        try testing.expectEqual(case[3], inst.readParamF64(offset));
+        mach.restoreLegacySwitches(.empty);
+        adoptImpl(inst);
+        inst.syncRawParams(48_000, 120);
+        try testing.expectEqual(@as(f64, 0), inst.readParamF64(offset));
+    }
+}
+
 test "raw DSP2 chorus machine: inverted-LFO stereo spread" {
     const inst = try FyRawMachine.create(testing.allocator, "machines/chorus2/chorus2.fy");
     const mach = inst.machineInterface();
     defer mach.deinit.?(mach.state, testing.allocator);
+
+    inst.syncRawParams(48_000, 120);
+    const tone = try fyFieldOffset(inst, "ChorusParams.tone-a");
+    try testing.expectApproxEqAbs(@as(f64, 0.61803398875), inst.readParamF64(tone), 0.00001);
 
     // Mono tone in: with SPREAD = 1 the two channels' modulated taps run
     // mirrored LFOs, so the wet outputs must differ; the difference is
@@ -8744,14 +8773,13 @@ test "Ju-Know IR3109 starts without a DCO and stays bounded across the cutoff ra
     defer mach.deinit.?(mach.state, testing.allocator);
     inst.syncRawParams(48_000, 120);
     const model = try fyFieldOffset(inst, "JunoParams.model");
-    try testing.expectEqual(@as(f64, 0), inst.readParamF64(model));
+    try testing.expectEqual(@as(f64, 2), inst.readParamF64(model));
 
     applyControlValue(inst, "jn-saw", 0);
     applyControlValue(inst, "jn-env", 0);
     applyControlValue(inst, "jn-sus", 1);
     applyControlValue(inst, "jn-cutoff", 1000);
     applyControlValue(inst, "jn-res", 1);
-    applyControlValue(inst, "jn-model", 2);
     adoptImpl(inst);
     var events = [_]machine.NoteEvent{
         .{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = 1, .pitch = 60, .velocity = 0.9 },
