@@ -1481,7 +1481,7 @@ Presets:
 
 | param | section | label | range | default | notes |
 |---|---|---|---|---|---|
-| `vco1-wave` | VCO1 | WAVE | 0 TRI / 1 SAW / 2 PUL | 1 | switch |
+| `vco1-wave` | VCO1 | WAVE | 0 TRI / 1 SAW / 2 PUL / 3 NOISE | 1 | switch |
 | `vco-octave` | VCO1 | SCALE | 0 32 / 1 16 / 2 8 / 3 4 | 2 | switch |
 | `vco2-wave` | VCO2 | WAVE | 0 SAW / 1 SQR / 2 PUL / 3 RING | 2 | switch |
 | `vco2-octave` | VCO2 | SCALE | 0 16 / 1 8 / 2 4 / 3 2 | 1 | switch |
@@ -1495,7 +1495,7 @@ Presets:
 | `cutoff` | LPF | CUT | 20 … 18000 | 1200 | exp |
 | `resonance` | LPF | PEAK | 0 … 2 | 1 | linear |
 | `drive` | LPF | DRV | 0.25 … 4 | 1 | exp |
-| `lpf-mode` | LPF | MODE | 0 HOT / 1 WET / 2 K35 / 3 OTA | 2 | switch |
+| `lpf-mode` | LPF | MODE | 0 HOT / 1 WET / 2 OLD K35 / 3 OLD OTA / 4 K35 / 5 OTA / 6 ACID | 4 | switch |
 | `env-amount` | LPF | ENV | 0 … 8 | 2 | linear |
 | `level` | VCA | LVL | 0 … 1 | 0.44 | pow |
 | `age` | VCA | AGE | 0 … 1 | 0.4 | linear |
@@ -1532,16 +1532,24 @@ Presets:
 Presets:
 
 - `acid-bass` — Squelchy resonant bass — play low, ride LPF CUT
+- `acid-wire` — Fast bright accent with a hot input and a sharply peaked ACID return.
 - `aggressive-fill-lead` — Short aggressive lead / fill
 - `buzz-lead` — Bright buzzy lead with a touch of MG wobble
+- `k35-cellar` — Short low-pass bends with a little VCA output fed back into the mixer.
+- `k35-claw` — Square through two resonant peaks. The filter envelope pulls the high-pass up under the low-pass.
+- `k35-cone` — Single low square with a slow opening filter. Try F1.
+- `k35-dredge` — Long low sweep with detuned ramps and a little post-VCA feedback.
+- `k35-rasp` — Bright double peak with moving high-pass and overdriven oscillators.
 - `k35-round-bass` — K35 bass: full low end, a gentle peak, short EG2 sweep
 - `k35-scream` — K35 filters both peaked and driven: the early MS-20 scream
+- `k35-undertow` — Twin saws through a low resonant sweep. Hold F1 for the closing growl.
 - `mild-acid-bass` — Mild acid, not techno
 - `minimal-8th-bass` — Minimal 8th-note spoken-verse bass
 - `nasal-sneer-lead` — Nasal sneering mono lead
 - `octave-night-bass` — Faster octave night-drive bass
+- `ota-glass` — Clear high resonance, light input and slow pitch drift.
 - `ota-singing-lead` — OTA LPF, peak high and clean: the later MS-20, symmetric and singing
-- `patch-feedback-growl` — VCA OUT back into FLT IN: the OTA growls and sings as the note swells
+- `patch-feedback-growl` — VCA OUT back into FLT IN: the K35 growls and sings as the note swells
 - `patch-fm-metal-bass` — VCO2 a fifth up into LPF CUT at audio rate: a metallic, clangy bass
 - `patch-sh-bubbles` — S&H on LPF CUT, clocked by the MG: random bubbling under a peaked K35
 - `patch-tracking-lead` — KBD on LPF CUT for full tracking, MG on PITCH for a slow vibrato, PRESS opens it

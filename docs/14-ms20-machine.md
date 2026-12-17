@@ -1,14 +1,64 @@
-# 14 — The MS-20 machine
+# 14 — SM-24 Mono
 
-Turning `raw-ms20` from a two-oscillator test voice into a real MS-20-style
-mono synth: fat analog VCOs, dual self-oscillating filters, two analog
-envelopes, an MG (LFO), a saturating mixer, and hardwired modulation. The
-panel/UI for this lives in [docs/15](15-machine-panels.md); this doc is the
-voice architecture, the fy kernels, and the register/fusion strategy.
+## Playing the three filter modes
 
-Scope call: **no full semi-modular patch bay.** We implement the MS-20's
-*hardwired* routing (MG/EG→pitch, MG→cutoff, EG→cutoff/VCA, PWM, ring) with
-fixed intensity controls. A general routing matrix can come later.
+Start with `k35-undertow` or `k35-dredge` and hold MIDI 29 (F1). For a
+deep closing sweep, set LPF CUT around 100 Hz, PEAK around 1.5, ENV
+around four octaves and low filter sustain. Let it decay for two seconds.
+Try backing off V1 and V2 before adding drive. This leaves room for the
+resonance to rise above the oscillators. `k35-claw` also moves HPF CUT
+with a patch cord. The HPF can remove the fundamental, so start it low.
+
+| Panel | File index | Response |
+|---|---:|---|
+| K35 | 4 | Asymmetric forward limiting, a firmer knee and a stronger VCA curve. The default. |
+| OTA | 5 | More forward headroom and symmetric limiting in the resonance path. Try `ota-glass`. |
+| ACID | 6 | Slab’s extra high-feedback voice. The return gets steeper as PEAK rises. Try `acid-wire`. |
+
+### Recall
+
+The file key remains `lpf-mode`. The first four indices still run the old
+DSP so saved presets and automation can reproduce HOT (0), WET (1), old
+K35 (2) and old OTA (3). The machine reference and `--describe` include
+these values. The panel lights the corresponding family. Clicking its
+lit row selects the current version. A hand-written patch with no mode
+uses the current default. The separate Squelch 33 instrument is unchanged.
+
+### Signal path
+
+Two free-running VCOs feed a linear sum, then a coupling capacitor and
+two resonant filters in series at 4×. VCO1 can select the same white
+noise generator as the independent noise fader. The patch dock has four
+audio-rate cords. Slab keeps its separate filter and amp envelopes, the
+extra noise control and flexible PWM routing.
+
+For K35 and OTA, the ramp has a small fixed curvature plus AGE variation.
+The oscillator mix uses gains of 0.36 and 0.40 respectively. The input
+and output coupling corners are about 5 and 7 Hz. The normal filter
+envelope modulation subtracts sustain, so CUT sets the held frequency
+after decay. The patch jack still carries the raw envelope. The VCA has
+a soft current limit before velocity and output trim. The oscillator
+levels and filter drive determine breakup independently of LEVEL.
+
+The four-times oversampled filter keeps the original two-integrator
+structure. To soften compression near zero while retaining limiting, the
+new feedback law uses `tanh(z + k*z³)`. K35 also shapes the forward path
+before its biased limiter. These are listening fits in normalized units.
+No hardware waveforms are embedded.
+
+The design follows [Korg’s signal path and controls](https://www.korg.com/jp/products/synthesizers/ms_20mini/page_2.php)
+and [Stinchcombe’s filter analysis](https://timstinchcombe.co.uk/synth/MS20_study.pdf).
+The [original and Mini comparison](https://greatsynthesizers.com/en/general/korg-ms-20-original-legacy-mini-a-muscle-testing/)
+informed the input-level and sustain experiments. Listening references
+were [Bass Excursion](https://www.youtube.com/watch?v=A84DcUim2yw) and
+[12 More Patches](https://www.youtube.com/watch?v=rFunC5soOwU). They are
+musical demos with unknown knob settings, so they cannot establish
+component values or an exact hardware match.
+
+## Earlier models and measurements
+
+The following notes describe earlier revisions, including their original
+settings, limitations and measurements.
 
 ## K35 and OTA: the MS-20's own filters (2026-10-21)
 

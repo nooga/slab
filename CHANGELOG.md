@@ -6,12 +6,16 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- SM-24 Mono now offers K35, OTA and ACID on the panel, VCO1 noise and
+  eight new patches, including slow resonant bass sweeps. Existing mode
+  indices retain their original sound.
 - New Ju-Know instances and 21 factory patches use the IR3109 filter.
   FILTER groups CUTOFF and RES with a MODE menu. CLASSIC and A are now
   called SOFT and OPEN. Shape the attack with COLOR. Four new
   patches cover bass, plucks, brass and pads.
 - New Chorus instances use a calibrated TONE cutoff. Older projects keep
   their original Ju-Know filter and Chorus response.
+
 - Juniper-8 shows inverted and key-following envelopes. C-Beam 80 shows
   both channels’ filter and amp envelopes. FM-7.11 highlights the current
   stage and shows the four rate/level pairs for each operator and pitch.

@@ -418,7 +418,7 @@ test "fy manifest loads MS-20 machine entry" {
     try std.testing.expect(e.in_notes);
     try std.testing.expect(!e.in_audio);
     try std.testing.expectEqual(@as(usize, 928), e.raw_state_size);
-    try std.testing.expectEqual(@as(usize, 768), e.params_size);
+    try std.testing.expectEqual(@as(usize, 824), e.params_size);
     try std.testing.expectEqual(@as(f32, 940.0), e.panel_w);
 }
 

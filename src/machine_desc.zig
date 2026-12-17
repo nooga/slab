@@ -1213,7 +1213,7 @@ test "descriptor walker reads the MS-20 manifest from fy" {
     try testing.expect(d.prepareWord() == null);
     try testing.expectEqualStrings("ms20-block-prepare", d.blockPrepareWord().?);
     try testing.expectEqual(@as(usize, 928), d.state_size);
-    try testing.expectEqual(@as(usize, 768), d.params_size);
+    try testing.expectEqual(@as(usize, 824), d.params_size);
     try testing.expectEqual(@as(f32, 940.0), d.panel_w);
     try testing.expectEqual(@as(usize, 47), d.control_count);
     try testing.expectEqual(@as(usize, 14), d.strip_count);
@@ -1233,7 +1233,7 @@ test "descriptor walker reads the MS-20 manifest from fy" {
     try testing.expectEqualStrings("VCO1", c0.moduleSlice());
     try testing.expectEqual(ParamKind.switch_sel, c0.kind);
     try testing.expectEqual(@as(usize, 184), c0.offset); // Ms20VoiceParams.vco1-wave
-    try testing.expectEqual(@as(usize, 3), c0.option_count);
+    try testing.expectEqual(@as(usize, 4), c0.option_count);
     try testing.expectApproxEqAbs(@as(f64, 1.0), c0.option_values[1], 1e-12);
 
     // An exp knob: LPF CUT at the cutoff offset.
