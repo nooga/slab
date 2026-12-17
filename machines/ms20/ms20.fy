@@ -24,9 +24,24 @@ dsp: ms20-block-prepare | ctx:Ctx state params:Ms20VoiceParams -- |
   params.portamento 0.001  1.0
     1.0  -3.0  params.portamento ctx.sr f* f/  exp  f-
   fsel-lt -> params.porta-c
+  ( Keep the four old routes intact. ACID uses the hot core with a
+    resonant return between the two former acid profiles. )
+  params.model | id |
+  id 3.5 f< id id 5.5 f< id 2.0 f- 0.0 select select | mode |
+  mode -> params.lpf-mode
+  id 3.5 f> id 5.5 f< and | analog |
+  id 4.0 f= | early |
+  analog early 0.36 0.4 select 0.62 select -> params.mix-g
+  analog params.filter-sustain 0.0 select -> params.env-zero
+  analog 1.0 1.0 43.98229715 ctx.inv-sr f* f+ f/ 0.9974 select -> params.dc-a
+  analog early 0.86 0.11 select 0.0 select -> params.vca-drive
   params.lpf-pr&  params.drive  params.resonance 0.8 f*  params.lpf-mode osr ms20-lpf-set
+  id 5.5 f> [
+    params.lpf-pr& params.resonance ms20-acid-return
+  ] [ ] ifte
   params.sk-pr&  params.drive  params.resonance  params.hpf-resonance  params.lpf-mode
     params.hpf-cutoff  osr  ms20-sk-set
+  params.sk-pr& id ms20-sk-voice
   params.detune 0.08333333333333333 f* exp2 -> params.detune-ratio
   params.hpf-cutoff ctx.sr svf-g 2.0 f* -> params.hpf-f
   ( HPF damping [q = 1/Q] 1.4 [1 - RES/2]^2: flat at 0, Q 3 at 1, Q 18 at
@@ -36,12 +51,12 @@ dsp: ms20-block-prepare | ctx:Ctx state params:Ms20VoiceParams -- |
   u u f* 1.4 f* -> params.hpf-q
   ( AGE: the analog layer [ms20_voice_probe.fy] )
   params.age-amt | ag |
-  ag 0.3 f* -> params.curve1
-  ag 0.22 f* -> params.curve2
+  ag 0.3 f* analog 0.085 0.0 select f+ -> params.curve1
+  ag 0.22 f* analog 0.055 0.0 select f+ -> params.curve2
   0.35 ctx.inv-sr drift-coef -> params.drift-c
   0.15 ctx.inv-sr drift-coef -> params.cut-drift-c
   0.0 -> params.bleed
-  1.0  1.0  6.283185307179586 15.0 f* ctx.inv-sr f*  f+  f/ -> params.dro-a
+  1.0  1.0  6.283185307179586 analog 5.0 15.0 select f* ctx.inv-sr f*  f+  f/ -> params.dro-a
   params.lpf-pr&  0.1 ag 0.2 f* f+  ms20-lpf-set-offs
   ( the patch panel: is a cord in [SRC and DEST both set], does one
     reach HPF CUT [its coefficients then move per sample] )
@@ -86,7 +101,7 @@ dsp: ms20-block-prepare | ctx:Ctx state params:Ms20VoiceParams -- |
 
   ( module label id offset min max default curve )
   "VCO1" "WAVE"  "vco1-wave"   Ms20VoiceParams.vco1-wave   1 switch
-    "TRI" 0.0 opt  "SAW" 1.0 opt  "PUL" 2.0 opt
+    "TRI" 0.0 opt  "SAW" 1.0 opt  "PUL" 2.0 opt  "NOISE" 3.0 opt
   "VCO1" "SCALE" "vco-octave"  Ms20VoiceParams.vco-octave  2 switch
     "32" 0.25 opt  "16" 0.5 opt  "8" 1.0 opt  "4" 2.0 opt
   "VCO2" "WAVE"  "vco2-wave"   Ms20VoiceParams.vco2-wave   2 switch
@@ -106,8 +121,10 @@ dsp: ms20-block-prepare | ctx:Ctx state params:Ms20VoiceParams -- |
   "LPF" "CUT"  "cutoff"    Ms20VoiceParams.cutoff    20.0 18000.0 1200.0 curve-exp knob
   "LPF" "PEAK" "resonance" Ms20VoiceParams.resonance 0.0 2.0 1.0 curve-lin knob
   "LPF" "DRV"  "drive"     Ms20VoiceParams.drive     0.25 4.0 1.0 curve-exp knob
-  "LPF" "MODE" "lpf-mode"  Ms20VoiceParams.lpf-mode  2 switch
-    "HOT" 0.0 opt  "WET" 1.0 opt  "K35" 2.0 opt  "OTA" 3.0 opt
+  "LPF" "MODE" "lpf-mode"  Ms20VoiceParams.model  4 switch
+    ( First four values are recall-only. Preserve saved lanes and patches. )
+    "HOT" 0.0 opt  "WET" 1.0 opt  "OLD K35" 2.0 opt  "OLD OTA" 3.0 opt
+    "K35" 4.0 opt  "OTA" 5.0 opt  "ACID" 6.0 opt as-list
   "LPF" "ENV"  "env-amount" Ms20VoiceParams.env-amount 0.0 8.0 2.0 curve-lin knob
 
   "VCA" "LVL" "level" Ms20VoiceParams.level 0.0 1.0 0.44 curve-pow knob

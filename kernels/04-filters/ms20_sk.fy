@@ -51,6 +51,8 @@ ustruct: Ms20SkProfile
   f64 fo       ( forward clip offset: K35 asymmetry )
   f64 fto      ( tanh[fo], subtracted so 0 in is 0 out )
   f64 vd       ( feedback diode level )
+  f64 bend
+  f64 knee
   f64 g-hp     ( HPF g at the 4x rate )
   f64 out-g    ( output gain, to the HOT mode's level )
 ;
@@ -84,6 +86,19 @@ dsp: ms20-sk-set | pr:Ms20SkProfile drive res hres mode hz osr -- |
   mode 2.5  1.7 1.75  fsel-lt -> pr.out-g
 ;
 
+( The early circuit limits mainly in the forward amp. The later
+  OTA has more headroom there and limits in the resonance return.
+  Values in normalized voice units, tuned by ear. )
+dsp: ms20-sk-voice | pr:Ms20SkProfile id -- |
+  id 4.0 f= | early |
+  id 3.5 f> id 5.5 f< and | active |
+  early 0.21 0.0 select -> pr.bend
+  active early 0.31 0.30 select 0.0 select -> pr.knee
+  active early 0.77 3.8 select pr.vf select -> pr.vf
+  active early 1.65 0.56 select pr.vd select -> pr.vd
+  active early 1.98 2.0 select pr.out-g select -> pr.out-g
+;
+
 ( f pr x g k dr -- lp hp : one zero-delay substep of the core; dr is the
   input gain [DRIVE for the first filter of the pair, 1 for the second]. )
 dsp: ms20-sk-core | f:Ms20Sk pr:Ms20SkProfile x g k dr -- lp hp |
@@ -95,8 +110,13 @@ dsp: ms20-sk-core | f:Ms20Sk pr:Ms20SkProfile x g k dr -- lp hp |
   a g f+ s1 f* s2 f+ | lin |
   g h f* | gh |
   gh  xd lin f-  f*  s1 f+   1.0 gh k f* f-  f/ | bpl |
-  k bpl f*  pr.vd f/  tanh-fast  pr.vd f* | fb |
-  xd fb f+  pr.vf f/  pr.fo f+  tanh-fast  pr.fto f-  pr.vf f* | u |
+  ( Delay the feedback knee without changing small-signal gain. )
+  k bpl f* pr.vd f/ | z |
+  z 1.0 z z f* pr.knee f* f+ f* tanh-fast pr.vd f* | fb |
+  ( The K35 diode knee keeps the small-signal region straighter before
+    breaking up. Keep the offset inside the shaper and zero at rest. )
+  xd fb f+ pr.vf f/ | w |
+  w 1.0 w w f* pr.bend f* f+ f* pr.fo f+ tanh-fast pr.fto f- pr.vf f* | u |
   u lin f-  h f* | hp |
   g hp f* | ghp |
   ghp s1 f+ | bp |

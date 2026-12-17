@@ -4014,6 +4014,23 @@ fn stripTable(self: *const FyRawMachine, ui: *const Ui, view: StripView, tier: u
     return t;
 }
 
+// Four SM-24 indices remain addressable by old files and automation.
+// The front panel offers just the current three circuits. An old patch
+// lights its corresponding family without changing the saved value.
+fn recallPrefix(ctl: *const Control) usize {
+    return if (ctl.option_count == 7 and ctl.widgetFor() == .list and std.mem.eql(u8, ctl.idSlice(), "lpf-mode")) 4 else 0;
+}
+
+fn panelOption(ctl: *const Control, raw: usize) u8 {
+    const prefix = recallPrefix(ctl);
+    if (raw < prefix) return switch (raw) {
+        2 => 0,
+        3 => 1,
+        else => 2,
+    };
+    return @intCast(raw - prefix);
+}
+
 fn optionSlices(ctl: *const Control, buf: *[MAX_OPTS][]const u8) []const []const u8 {
     for (0..ctl.option_count) |i| buf[i] = std.mem.span(ctl.optionLabelZ(i));
     return buf[0..ctl.option_count];
@@ -4035,7 +4052,7 @@ const IntLabels = struct {
 /// Natural cell of a control's widget at a tier.
 fn controlCell(ui: *const Ui, ctl: *const Control, tier: ui_ctl.Size) [2]i32 {
     var ob: [MAX_OPTS][]const u8 = undefined;
-    const opts = optionSlices(ctl, &ob);
+    const opts = optionSlices(ctl, &ob)[recallPrefix(ctl)..];
     const label = ctl.label[0..ctl.label_len];
     return switch (ctl.widgetFor()) {
         .auto, .knob => ui_ctl.knobCell(tier, false),
@@ -4149,7 +4166,7 @@ fn autoMenuTick(self: *FyRawMachine) void {
 fn drawControl(self: *FyRawMachine, ui: *Ui, kr: Rect, gi: usize, ctl: *const Control, tier: ui_ctl.Size) void {
     const label = ctl.label[0..ctl.label_len];
     var ob: [MAX_OPTS][]const u8 = undefined;
-    const opts = optionSlices(ctl, &ob);
+    const opts = optionSlices(ctl, &ob)[recallPrefix(ctl)..];
     switch (ctl.widgetFor()) {
         .auto, .knob => drawKnob(self, ui, kr, gi, ctl, tier),
         .fader => {
@@ -4183,7 +4200,8 @@ fn drawControl(self: *FyRawMachine, ui: *Ui, kr: Rect, gi: usize, ctl: *const Co
             }
         },
         .lever, .slide, .list, .radio, .vradio => |w| {
-            var idx: u8 = @intCast(switchIndex(ctl.*, self.shownNorm(gi)));
+            const raw = switchIndex(ctl.*, self.shownNorm(gi));
+            var idx = panelOption(ctl, raw);
             const n: u8 = @intCast(opts.len);
             const changed = switch (w) {
                 .lever => ui_ctl.toggle(ui, kr, gi, &idx, .{ .positions = n, .label = label, .marks = opts }),
@@ -4191,7 +4209,10 @@ fn drawControl(self: *FyRawMachine, ui: *Ui, kr: Rect, gi: usize, ctl: *const Co
                 .list => ui_ctl.list(ui, kr, gi, &idx, opts, label),
                 else => ui_ctl.radio(ui, kr, gi, &idx, opts, .{ .size = tier, .label = label, .vertical = w == .vradio }),
             };
-            if (changed) pickOption(self, gi, idx);
+            // Clicking the lit family also upgrades a recalled legacy patch.
+            const first = recallPrefix(ctl);
+            if (changed or (raw < first and ui.active == ui.id(gi) and ui.in.pressed))
+                pickOption(self, gi, idx + first);
         },
     }
 }
@@ -7714,6 +7735,33 @@ test "raw DSP2 MS-20 fixture renders a finite note through generic adapter" {
 fn fyFieldOffset(inst: *FyRawMachine, name: []const u8) !usize {
     const v = try inst.host.callWord(name);
     return @intCast(@divExact(v, Fy.makeInt(1))); // untag (ints are n << TAG_BITS)
+}
+
+test "SM-24 offers three filter families and retains the old file indices" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/ms20/ms20.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const ci = mach.controlIndex("lpf-mode").?;
+    const ctl = &inst.desc.controls[ci];
+    try testing.expectEqual(@as(usize, 3), ctl.option_count - recallPrefix(ctl));
+    try testing.expectEqual(@as(f32, 4), inst.controlNorm(ci));
+    const mode = try fyFieldOffset(inst, "Ms20VoiceParams.lpf-mode");
+    const knee = try fyFieldOffset(inst, "Ms20VoiceParams.sk-pr") + try fyFieldOffset(inst, "Ms20SkProfile.knee");
+    var events = [_]machine.NoteEvent{
+        .{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = -1, .pitch = 36, .velocity = 0.9 },
+    };
+    for ([_]u8{ 2, 2, 0, 1, 0, 1, 2 }, [_]u8{ 0, 1, 2, 3, 2, 3, 0 }, 0..) |shown, route, i| {
+        try testing.expectEqual(shown, panelOption(ctl, i));
+        applyControlValue(inst, "lpf-mode", @floatFromInt(i));
+        applyControlValue(inst, "resonance", 2);
+        applyControlValue(inst, "hpf-resonance", 2);
+        applyControlValue(inst, "drive", 4);
+        adoptImpl(inst);
+        const energy = try testEnergy(mach, &events, 12);
+        try testing.expect(energy > 0.01 and energy < 32768);
+        try testing.expectEqual(@as(f64, @floatFromInt(route)), inst.readParamF64(mode));
+        try testing.expectEqual(i == 4 or i == 5, inst.readParamF64(knee) > 0);
+    }
 }
 
 test "MS-20 block-prepare derives the LPF, HPF and envelope coefficients in fy" {
