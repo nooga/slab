@@ -1207,6 +1207,7 @@ fn parseTrack(alloc: std.mem.Allocator, reg: *registry_mod.Registry, to: std.jso
             if (reg.findById(mid)) |idx| {
                 mach = try reg.instantiate(idx);
                 machine_idx = @intCast(idx);
+                mach.restoreLegacySwitches(iv.object);
                 if (objGet(iv.object, "params")) |pv| applyParams(mach, pv);
                 if (objGet(iv.object, "assets")) |av| applyAssets(mach, av);
                 if (objGet(iv.object, "zones")) |zv| if (mach.apply_zones_json) |f| f(mach.state, zv);
@@ -1317,6 +1318,7 @@ fn applyEffects(alloc: std.mem.Allocator, reg: *registry_mod.Registry, t: *track
         const fxmach = reg.instantiate(idx) catch continue;
         fxmach.reset(fxmach.state);
         try t.addEffect(alloc, fxmach, @intCast(idx));
+        fxmach.restoreLegacySwitches(fo);
         if (objGet(fo, "params")) |pv| applyParams(fxmach, pv);
         if (objGet(fo, "assets")) |av| applyAssets(fxmach, av);
         if (objGet(fo, "state")) |sv| if (fxmach.apply_state_json) |f| f(fxmach.state, sv);

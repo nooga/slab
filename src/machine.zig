@@ -565,6 +565,25 @@ pub const Machine = struct {
         return f(self.state);
     }
 
+    // Schema 1 predates these switches. Absent IDs in saved patches
+    // mean the old circuit, even though a fresh machine uses the new one.
+    const legacy_switches = [_][]const u8{ "jn-model", "chorus-lpf" };
+
+    pub fn savedDefault(id: []const u8, current: f64) f64 {
+        for (legacy_switches) |key| if (std.mem.eql(u8, id, key)) return 0;
+        return current;
+    }
+
+    pub fn restoreLegacySwitches(self: Machine, obj: std.json.ObjectMap) void {
+        const set = self.set_param orelse return;
+        for (legacy_switches) |id| {
+            if (obj.get("params")) |pv| {
+                if (pv == .object and pv.object.contains(id)) continue;
+            }
+            if (self.controlIndex(id) != null) set(self.state, id, 0);
+        }
+    }
+
     /// Set control `i` to `knob` (knob space) from the UI thread: through
     /// the machine's smoothed hand path, else as a restored value.
     pub fn setKnob(self: *const Machine, i: usize, knob: f32) void {

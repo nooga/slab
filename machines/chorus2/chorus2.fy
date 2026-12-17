@@ -31,9 +31,11 @@ include "../lib/manifest.fy"
   "CHOKE" "WET HP" "chorus-hp"     ChorusParams.hp-hz     0.0   800.0 0.0  curve-pow knob
   "CHOKE" "INVERT" "chorus-invert" ChorusParams.invert 0.0 switch
     "OFF" 0.0 opt  "ON" 1.0 opt  as-radio
+  "CHOKE" "LPF" "chorus-lpf" ChorusParams.lpf 1 switch
+    "OLD" 0.0 opt  "HZ" 1.0 opt  as-radio
   "SWEEP" "chorus" chorus-display
   "CHORUS" 3 strip
-  "CHOKE" 3 strip
+  "CHOKE" 4 strip
   1.0 row
     1.0 cell  "SWEEP" 1.0 item
   1.0 row

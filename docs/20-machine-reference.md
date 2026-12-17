@@ -1408,7 +1408,7 @@ Presets:
 | `jn-level` | VCA | LEVEL | 0 … 1 | 0.6 | pow |
 | `jn-age` | VCA | AGE | 0 … 1 | 0.3 | linear |
 | `jn-color` | VCA | COLOR | 0 … 1 | 0 | linear |
-| `jn-model` | FILTER | MODEL | 0 CLASSIC / 1 A / 2 IR3109 | 0 | switch |
+| `jn-model` | FILTER | MODEL | 0 CLASSIC / 1 A / 2 IR3109 | 2 | switch |
 
 Presets:
 
@@ -2028,6 +2028,7 @@ Presets:
 | `chorus-fb` | CHOKE | FDBK | 0 … 0.9 | 0 | linear |
 | `chorus-hp` | CHOKE | WET HP | 0 … 800 | 0 | pow |
 | `chorus-invert` | CHOKE | INVERT | 0 OFF / 1 ON | 0 | switch |
+| `chorus-lpf` | CHOKE | LPF | 0 OLD / 1 HZ | 1 | switch |
 
 Presets:
 

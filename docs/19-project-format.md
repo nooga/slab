@@ -53,8 +53,11 @@ copies of the files only the project has: into the home folder's
 - Switches store the **option index** (0-based), not the option's
   value. `jn-pwmod: 1` is `LFO` in `MAN/LFO/ENV`.
 - Values are clamped into the param's range on apply. Unknown ids are
-  ignored. Params the preset leaves out keep their current value, which
-  is the manifest default on a fresh instance.
+  ignored. Applying a preset resets unspecified controls to their defaults.
+  In projects, racks and presets, missing `jn-model` and `chorus-lpf`
+  select the original sound (index 0). Write `jn-model` as 2 for IR3109
+  and `chorus-lpf` as 1 for calibrated TONE. Slab and slabkit write these
+  choices explicitly for fresh instances.
 - `unison` (top level, same form as `instrument.unison`) is the stack
   the sound needs. A preset without one plays one voice a note.
 - `slab` and `schema` tag the format (docs/25 §Formats). `machine` and

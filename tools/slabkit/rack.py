@@ -261,7 +261,7 @@ def _machine_json(machine_id, preset, params, where, depth):
         if r is None:
             raise SlabError(f"{where}: a {m.id} needs a Rack object or a preset")
         return _machine_json(r, None, None, where, depth)
-    values = dict(load_preset(m.id, preset)) if preset else {}
+    values = dict(load_preset(m.id, preset)) if preset else m.initial_params()
     values.update(m.params_from(params or {}, where))
     out = {"machine": m.id, "params": values}
     if preset:
