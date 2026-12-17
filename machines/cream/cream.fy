@@ -87,6 +87,9 @@ include "../lib/manifest.fy"
   "MIXER" "VCOs" "cr-vco" CreamParams.analog 0 switch
     "CLASSIC" 0.0 opt  "ANALOG" 1.0 opt  as-lever
 
+  "MIXER" "LADDER" "cr-ladder" CreamParams.sweet 0 switch
+    "STD" 0.0 opt  "SWEET" 1.0 opt  as-lever
+
   ( The Moog face: the oscillator bank as three rows, the mixer, the
     modifiers [filter over its contour over the loudness contour], then
     the LFO and output over the contours.  Range, waveform and filter

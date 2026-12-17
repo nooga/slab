@@ -793,6 +793,7 @@ Presets:
 | `cr-body` | MIXER | BODY | 0 … 1 | 0 | linear |
 | `cr-vel` | F CONTOUR | VEL | 0 … 1 | 0 | linear |
 | `cr-vco` | MIXER | VCOs | 0 CLASSIC / 1 ANALOG | 0 | switch |
+| `cr-ladder` | MIXER | LADDER | 0 STD / 1 SWEET | 0 | switch |
 
 Presets:
 

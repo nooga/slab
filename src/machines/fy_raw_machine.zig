@@ -10599,18 +10599,42 @@ test "unison: SPREAD widens the stack, at 0 it stays centred, the level holds" {
 }
 
 fn passengerAttack(body: f64, depth: f64, velocity: f32, analog: bool) ![512]f32 {
+    return passengerAttackAt(body, depth, velocity, analog, false, 0.45, 0.35);
+}
+
+fn passengerAttackAt(body: f64, depth: f64, velocity: f32, analog: bool, sweet: bool, drive: f64, emphasis: f64) ![512]f32 {
     const inst = try FyRawMachine.create(testing.allocator, "machines/cream/cream.fy");
     const mach = inst.machineInterface();
     defer mach.deinit.?(mach.state, testing.allocator);
     applyControlValue(inst, "cr-body", body);
     applyControlValue(inst, "cr-vel", depth);
     if (analog) applyControlValue(inst, "cr-vco", 1);
+    if (sweet) applyControlValue(inst, "cr-ladder", 1);
+    applyControlValue(inst, "cr-drive", drive);
+    applyControlValue(inst, "cr-emphasis", emphasis);
     var note = uniNote(.note_on, 48);
     note.velocity = velocity;
     var l: [512]f32 = @splat(0);
     var r: [512]f32 = @splat(0);
     uniBlock(mach, &.{note}, &l, &r);
     return l;
+}
+
+test "Passenger sweet ladder changes quiet drive but preserves hot drive and oscillation" {
+    for ([_][2]f64{ .{ 0.15, 0.6 }, .{ 0.8, 0.6 }, .{ 0.15, 1.05 } }, 0..) |setting, i| {
+        const standard = try passengerAttackAt(0, 0, 1, true, false, setting[0], setting[1]);
+        const sweet = try passengerAttackAt(0, 0, 1, true, true, setting[0], setting[1]);
+        var delta: f32 = 0;
+        for (standard, sweet) |x, y| {
+            try testing.expect(std.math.isFinite(y));
+            delta += @abs(x - y);
+        }
+        if (i == 0) {
+            try testing.expect(delta > 0.1);
+        } else {
+            try testing.expectEqualSlices(f32, &standard, &sweet);
+        }
+    }
 }
 
 test "Passenger velocity scales the contour only below full velocity and BODY colors the mix" {
