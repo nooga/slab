@@ -34,6 +34,7 @@ ustruct: SnareParams
   f64 snap-decay    ( wires decay -60 dB time, s )
   f64 snap-hz       ( noise high-pass cutoff )
   f64 level
+  f64 shell         ( body level, independent of snappy wires )
   ( derived - filled by snare-prepare )
   f64 inv-sample-rate
   f64 body-coeff
@@ -96,7 +97,7 @@ dsp: snare-shell | state:SnareState params:SnareParams -- shell |
 
 ( Wires - high-passed noise * snap env, added to the shell. )
 dsp: snare-snap | state:SnareState params:SnareParams shell -- mix |
-  shell
+  shell params.shell f*
   state.svf-lp&
   state.noise-rng& noise-step
   params.svf-f

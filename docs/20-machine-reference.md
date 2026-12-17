@@ -979,6 +979,11 @@ Drum notes: kick = 36, snare = 38, clap = 39, ch = 42, tom = 45, oh = 46.
 | `master-accent` | MASTER | ACC | 0 … 1 | 0.7 | linear |
 | `master-drive` | MASTER | DRIVE | 0.5 … 5 | 1 | exp |
 | `master-level` | MASTER | LVL | 0 … 1 | 0.9 | pow |
+| `kick-tick` | KICK | TICK | 0.0005 … 0.0645 | 0.0015 | pow |
+| `snare-shell` | SNARE | SHELL | 0 … 1 | 1 | linear |
+| `hat-air` | HAT | AIR | 0 … 1 | 0 | linear |
+| `tom-bend` | TOM | BEND | 0.01 … 0.33 | 0.09 | pow |
+| `tom-click` | TOM | CLICK | 0 … 0.8 | 0.05 | linear |
 
 Presets:
 
@@ -990,14 +995,18 @@ Presets:
 - `gated-snare-kit` — Euro romance: gated snare, big entries
 - `light-disco-kit` — 707-ish clean lightweight beach disco
 - `lofi-kit` — Soft, dark lo-fi kit
+- `long-wire` — Long clean sub, dry wires and a metallic open hat. Leave space between kicks.
+- `paper-room` — Quiet, high-pitched kit with brushed noise, soft ticks and a tuned wooden tom.
 - `polite-studio-kit` — RAI studio: TV-theme drums, dry and polite
 - `soft-disco-kit` — Library: softer funk/disco kit
+- `studio-cut` — Short kick, low shell and airy hats. Try Era / linndrum, then a short gated plate.
 - `synthetic-tom-kit` — Simmons-ish synthetic toms for fills
 - `thin-hat-kit` — Poolside 606: thin hats, little kick, charming
 - `tight-funk-kit` — Tighter kick/snare, percussion-friendly
 - `tom-fill-kit` — Casello: tom-heavy transition kit
 - `tough-night-kit` — DMX-ish tougher night-drive kit
 - `trap-808` — Long booming trap 808 kit, tight hats
+- `warehouse` — Short driven pitch drop, bright snare and a sharp hat choke for four-on-the-floor patterns.
 - `afterimage/chrome-hats` — Short bright closed hats and restrained open hats; Afterimage Express. Hat-focused full kit; no song EQ or gain inserts.
 - `afterimage/kick` — 55 Hz outrun kick with a short body and firm attack; Afterimage Express. Other kit voices remain available.
 - `afterimage/snare` — Snappy 194 Hz synth snare; Afterimage Express. Dry patch: the song adds a keyed gated-room return.
@@ -1715,6 +1724,7 @@ Presets:
 - `epiano-pad-layer` — FM e-piano layered over a quiet Juno pad
 - `fretwire-clean-rig` — Fretwire into a clean amp, slapback and a small room. PICKUP picks neck, both or bridge; TONE opens the tone pot and the amp's treble together.
 - `fretwire-crunch-rig` — Fretwire into a crunch amp. DRIVE turns the gain up and the amp's level down with it, so the rig holds its loudness.
+- `studio-cut-rack` — DS-404 through Era with a gated plate on snare and clap. Play 36, 38, 39, 42, 45, 46.
 
 ## rhodes
 

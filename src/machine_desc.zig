@@ -1186,9 +1186,9 @@ test "descriptor walker reads the drum2 note map" {
     try testing.expectEqualStrings("CH", d.note_labels[3].labelSlice());
     try testing.expectEqual(@as(u8, 46), d.note_labels[5].pitch);
     try testing.expectEqualStrings("OH", d.note_labels[5].labelSlice());
-    try testing.expectEqual(@as(usize, 30), d.control_count);
+    try testing.expectEqual(@as(usize, 35), d.control_count);
     try testing.expectEqual(@as(usize, 7), d.strip_count);
-    try testing.expectEqual(@as(usize, 2), d.const_count);
+    try testing.expectEqual(@as(usize, 1), d.const_count);
     try testing.expectEqual(@as(usize, 2), d.row_count);
     try testing.expectEqual(DisplayKind.drums, d.displays[0].kind);
 
@@ -1197,7 +1197,7 @@ test "descriptor walker reads the drum2 note map" {
     var found = false;
     for (d.controls[0..d.control_count]) |*ctl| {
         if (std.mem.eql(u8, ctl.idSlice(), "snare-tune")) {
-            try testing.expectEqual(@as(usize, 88 + 0), ctl.offset);
+            try testing.expectEqual(@as(usize, 96 + 0), ctl.offset);
             found = true;
         }
     }

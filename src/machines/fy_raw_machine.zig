@@ -7446,6 +7446,38 @@ test "FM-86 is polyphonic — a chord sounds all three notes" {
     }
 }
 
+fn drumHit(pitch: f32, control: []const u8, value: f64) ![512]f32 {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/drum2/drum2.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    applyControlValue(inst, control, value);
+    var l: [512]f32 = @splat(0);
+    var r: [512]f32 = @splat(0);
+    uniBlock(mach, &.{uniNote(.note_on, pitch)}, &l, &r);
+    return l;
+}
+
+test "DS-404 transient, shell and air controls change their voices" {
+    const Case = struct { pitch: f32, control: []const u8, low: f64, high: f64 };
+    for ([_]Case{
+        .{ .pitch = 36, .control = "kick-tick", .low = 0.0015, .high = 0.04 },
+        .{ .pitch = 38, .control = "snare-shell", .low = 0, .high = 1 },
+        .{ .pitch = 42, .control = "hat-air", .low = 0, .high = 1 },
+        .{ .pitch = 46, .control = "hat-air", .low = 0, .high = 1 },
+        .{ .pitch = 45, .control = "tom-click", .low = 0, .high = 0.8 },
+        .{ .pitch = 45, .control = "tom-bend", .low = 0.01, .high = 0.33 },
+    }) |t| {
+        const a = try drumHit(t.pitch, t.control, t.low);
+        const b = try drumHit(t.pitch, t.control, t.high);
+        var delta: f32 = 0;
+        for (a, b) |x, y| {
+            try testing.expect(std.math.isFinite(x) and std.math.isFinite(y));
+            delta += @abs(x - y);
+        }
+        try testing.expect(delta > 0.1);
+    }
+}
+
 test "DS-404 stays finite and bounded under live-style blocks" {
     const inst = try FyRawMachine.create(testing.allocator, "machines/drum2/drum2.fy");
     const mach = inst.machineInterface();
