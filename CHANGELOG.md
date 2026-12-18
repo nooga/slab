@@ -6,6 +6,8 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+## 0.0.25 — 2026-12-18
+
 - DS-404 adds kick impact, click length and pitch curve, snare shell
   level, crack and pitch bend, hat noise, and tom bend time and click.
   Try the four new kits, Studio Cut Rack for a gated backbeat, or
