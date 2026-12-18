@@ -814,6 +814,7 @@ Presets:
 - `ironwood` — Octave square over a saw. Short accents open the filter.
 - `outstanding-funk-bass` — Snappy funk bass: two 16' saws and a sub, fast filter pluck, a little glide
 - `pearl` — Soft square pluck with a rounded attack. Play lightly for a hollow bell.
+- `swell` — Hold low notes and overlap transitions for a soft attack and long glide.
 - `sync-scream` — Hard-sync lead: OSC 2 synced and swept by the filter contour
 - `synthwave-bass` — Driving 16th-note bass: saw + square, snappy contour, resonant bite
 - `whistle` — The ladder alone: oscillators off, emphasis past 1, full keyboard tracking - a pure sine that follows the keys
@@ -1725,6 +1726,7 @@ Presets:
 
 - `bass-di-amp` — Fretwire Bass split into a compressed DI and a 15-inch amp. BLEND crossfades them, GROWL drives the amp, PUNCH squeezes the DI.
 - `bass-pad-split` — Juno bass under the split point, string pad over it
+- `bloom` — One centered bass and two slowly opening detuned voices. Overlap notes for glide. Try E1 through B2.
 - `epiano-pad-layer` — FM e-piano layered over a quiet Juno pad
 - `fretwire-clean-rig` — Fretwire into a clean amp, slapback and a small room. PICKUP picks neck, both or bridge; TONE opens the tone pot and the amp's treble together.
 - `fretwire-crunch-rig` — Fretwire into a crunch amp. DRIVE turns the gain up and the amp's level down with it, so the rig holds its loudness.
