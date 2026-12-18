@@ -105,28 +105,36 @@ state. Each clone keeps both channels through the host pan gains.
 **Settings.** The instrument's titlebar has a **UNI** chip (`UNI 4` with
 its LED lit when on). It opens a small panel (`src/ui/unison_panel.zig`):
 
-| knob | range | what |
-|---|---|---|
-| VOICES | 1–16 | a poly machine's pool, default its `voices!` |
-| UNISON | 1–8 | voices per note |
-| DETUNE | 0–400 cents | lowest voice to highest; default 50. The JP-8000 supersaw reaches about 380 |
-| SPREAD | 0–1 | the outer voices' pan, hard at 1 |
-| BLEND | 0–1 | the side voices' level against the centre one (or two) |
-| WALL | off / on | a stack that adds up and pans in pitch order (below) |
+Choose 1–8 voices per note on the numbered strip. The display traces
+each voice from its nominal pitch above to its horizontal position below.
+Lower marker height shows relative gain. DETUNE spans 0–400 cents from
+lowest to highest. SPREAD controls pan and BLEND sets the outer voices'
+level relative to the center voice or pair.
 
-**Pool.** A poly machine shares its pool: notes = VOICES / UNISON, so
-juno2's 8 voices at UNISON 4 play two notes. When one note fills the
-pool, the machine plays mono, with the mono note stack and legato. A mono
-machine (Mog Passenger, SM-24) gets UNISON clones of its voice instead
-(the pool follows UNISON) and keeps its mono behaviour. Growing VOICES
-costs CPU on purpose; shrinking it stops the voices it drops.
+**Pool.** Selecting a stack size allocates as many complete groups as
+fit within 16 voices and the instrument's native note count. For example,
+a four-way stack on juno2 gives four notes. POOL lets you override this
+budget on poly instruments. Growing the pool can increase CPU use.
+Shrinking it stops the removed voices. A single group uses the mono
+note stack and legato. Mono machines always play one group.
 
 **Groups.** A note's voices share a voice age. Stealing takes the oldest
 group whole, note-off releases the group, and note expression retunes
 every voice in it, keeping each voice's detune. Moving DETUNE retunes
 sounding groups through the machine's `note-expr` word.
 
-**Voicing.**
+**New stacks** save `"wide":true`. With p running evenly from −1 to +1,
+pitch offset is half DETUNE times p·(0.32 + 0.68p²). The pairs are
+symmetric without random pitch jitter. Pan follows the fourth root of
+|p| with alternating pair orientation. Both SPREAD and BLEND follow
+x·(2−x). The stack normalizes squared gains to sum to one before
+equal-power panning. Correlated waveforms can still add at peaks.
+
+**Legacy playback.** Saved stacks without `wide` keep their pool and
+the following voicing. The panel identifies CLASSIC or WALL stacks.
+Changing the stack size adopts the new voicing and clears WALL.
+
+**Classic voicing.**
 
 - Voice k of n sits at p = 2k/(n−1) − 1. Its pitch offset is
   ½·DETUNE·sign(p)·|p|^1.5: the inner voices sit close and the outer

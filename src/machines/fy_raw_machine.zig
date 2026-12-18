@@ -659,6 +659,7 @@ pub const FyRawMachine = struct {
     uni_detune: f32 = machine.Unison.DEF_DETUNE,
     uni_spread: f32 = machine.Unison.DEF_SPREAD,
     uni_blend: f32 = machine.Unison.DEF_BLEND,
+    uni_wide: bool = false,
     uni_wall: bool = false,
     uni_rng: u64 = 0x9E37_79B9_7F4A_7C15,
     // Some voice renders through the panned path this block.
@@ -3196,6 +3197,10 @@ fn uniCents(self: *const FyRawMachine, v: usize) f64 {
     const n = self.voice_uni_n[v];
     if (n <= 1) return 0;
     const det: f64 = self.uni_detune;
+    if (self.uni_wide) {
+        const place = machine.Unison.placement(self.voice_uni_k[v], n, 0, 1, true, false);
+        return 0.5 * det * place.pitch;
+    }
     const p = uniPos(self.voice_uni_k[v], n);
     const bent = std.math.copysign(std.math.pow(f64, @abs(p), 1.5), p);
     return 0.5 * det * bent + 0.2 * @as(f64, self.voice_jit[v]) * det / @as(f64, @floatFromInt(n - 1));
@@ -3220,17 +3225,9 @@ fn voiceGains(self: *const FyRawMachine, v: usize) [2]f64 {
     const n: usize = self.voice_uni_n[v];
     if (n <= 1) return .{ 1, 1 };
     const k: usize = self.voice_uni_k[v];
-    const j = @min(k, n - 1 - k);
-    const centres: f64 = if (n % 2 == 1) 1 else 2;
-    const b: f64 = self.uni_blend;
-    const w: f64 = if (j == (n - 1) / 2) 1 else b;
-    var g = w / @sqrt(centres + (@as(f64, @floatFromInt(n)) - centres) * b * b);
-    if (self.uni_wall) g *= std.math.pow(f64, @floatFromInt(n), 0.42);
-    const side: f64 = if (self.uni_wall or j % 2 == 0) 1 else -1;
-    const place = uniPos(k, n);
-    // WALL bends the places outward (|p|^0.5) so the inner voices sit well off centre too.
-    const spot = if (self.uni_wall) std.math.copysign(@sqrt(@abs(place)), place) else place;
-    const pan = @as(f64, self.uni_spread) * spot * side;
+    const pos = machine.Unison.placement(k, n, self.uni_spread, self.uni_blend, self.uni_wide, self.uni_wall);
+    const pan = pos.pan;
+    const g = pos.gain;
     const th = (pan + 1.0) * (std.math.pi / 4.0);
     return .{ g * std.math.sqrt2 * @cos(th), g * std.math.sqrt2 * @sin(th) };
 }
@@ -3253,7 +3250,9 @@ fn syncUnison(self: *FyRawMachine) !void {
     self.uni_blend = u.blend();
     self.uni_wall = u.isWall();
     const det = u.detune();
-    if (det != self.uni_detune) {
+    const wide = u.isWide();
+    if (det != self.uni_detune or wide != self.uni_wide) {
+        self.uni_wide = wide;
         self.uni_detune = det;
         if (self.note_expr_caller) |*caller| for (0..pool) |v| {
             if (self.voice_idle[v] or self.voice_uni_n[v] <= 1) continue;
