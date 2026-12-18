@@ -6,6 +6,8 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Ju-Know gains 16 factory presets in Sodium. Try Bottle Green for resonant plucks.
+
 - C-Beam 80 starts in M BOARD mode with independent oscillator starts,
   per-board envelope timing and revised resonant filters. Older projects
   retain CLASSIC. The 16 Nocturne patches include pressure-sensitive
