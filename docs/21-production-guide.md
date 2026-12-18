@@ -250,6 +250,18 @@ Tweak after loading a preset: `track.set(cutoff=..., level=...)`. The
 most useful moves are the filter cutoff (darker sits further back),
 env amount, `age` (analog drift on juno2, cream and profit5) and level.
 
+C-Beam 80 (`cs80`) starts in M BOARD mode. On CONTROL, the MASTER
+section also offers CLASSIC. Try `nocturne/meridian` on E4 and draw a
+pressure curve from 0.5 to 0.85 and back. On `nocturne/nightfall`,
+hold an open chord and press its highest key. The lower notes stay still.
+
+| Part | Nocturne presets |
+|---|---|
+| Brass and leads | meridian, harbour, gold-leaf, solstice |
+| Pads and textures | nightfall, slow-glass, high-tide, downpour, oxide |
+| Keys and bells | carbon-paper, vesper, frostline, pendulum, porcelain |
+| Bass | keel, switchyard |
+
 Juniper-8 (`jp8`) starts in IR3109 mode. Select CLASSIC under MASTER
 to compare the old voice. Try `song.track("Strings", "jp8", preset="aurora/silk-road")`.
 Switch SLOPE between 12 and 24 dB on a held chord to hear the difference

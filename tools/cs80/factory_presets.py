@@ -137,7 +137,7 @@ def preset(name, note, ch1, ch2, **glob):
     g.update(glob)
     if name in PEAK:
         g["vol"] = round(max(0.2, min(1.0, 0.7 * 10 ** ((-10.0 - PEAK[name]) / 20))), 3)
-    params = {}
+    params = {"cb-board": 1}
     params.update(channel(1, ch1))
     params.update(channel(2, ch2))
     for k, v in g.items():

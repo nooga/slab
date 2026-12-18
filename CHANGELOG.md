@@ -6,6 +6,11 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- C-Beam 80 starts in M BOARD mode with independent oscillator starts,
+  per-board envelope timing and revised resonant filters. Older projects
+  retain CLASSIC. The 16 Nocturne patches include pressure-sensitive
+  brass, strings, keys and metallic textures.
+
 - Juniper-8 starts in IR3109 mode. Try both filter slopes and the 18
   new Aurora presets. Restored the second oscillator on 13 factory
   patches and adjusted Lo Brass and Lo Strings against recordings.

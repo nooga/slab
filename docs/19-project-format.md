@@ -55,7 +55,8 @@ copies of the files only the project has: into the home folder's
 - Values are clamped into the param's range on apply. Unknown ids are
   ignored. Applying a preset resets unspecified controls to their defaults.
   In projects, racks and presets, missing `jn-model`, `chorus-lpf`,
-  `cr-vco`, `cr-ladder`, `jp-model` and `p5-ftype` select the original sound (index 0).
+  `cr-vco`, `cr-ladder`, `jp-model`, `cb-board` and `p5-ftype` select the original sound (index 0).
+  Set `cb-board` to 1 for C-Beam M BOARD.
   Profit-5 adds REV 3 at index 3 after P5, OB and OB BP.
   Write `jn-model` as 2 or `jp-model` as 1 for IR3109,
   `chorus-lpf` as 1 for calibrated TONE, and both Passenger switches

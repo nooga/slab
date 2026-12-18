@@ -68,6 +68,7 @@ ustruct: CbChan
   f64 curve                          ( saw bow, from AGE )
   f64 pitch-sp  f64 hz-sp            ( tuning spread: a ratio and an offset in Hz )
   f64 cut-sp  f64 pw-sp              ( cutoff [volts] and pulse width spread )
+  f64 filter-rate  f64 amp-rate
   Drift dr
 ;
 
@@ -133,7 +134,7 @@ ustruct: CbParams
   ( master )
   f64 mix  f64 bril  f64 reso  f64 pitch  f64 detune
   f64 porta  f64 porta-t  f64 sus-mode  f64 sus-t
-  f64 age  f64 vol
+  f64 age  f64 vol  f64 board
   ( shared state the note hooks keep: per-voice keys and pressures )
   f64 gates 16
   f64 prs 16
@@ -175,6 +176,30 @@ dsp: cb-svf | f:CbSvf x g a h -- hp bp lp |
   hp bp lp
 ;
 
+( IG00156 approximation: predict both OTA swings with the linear
+  trapezoidal solution. Freeze their current gains and solve again,
+  including the reduced second integrator gain in the damping term.
+  Each step is bounded work, including at the upper cutoff limit. )
+dsp: cb-board-step | f:CbSvf x g a h -- hp lp |
+  f.s1 | s1 |
+  f.s2 | s2 |
+  x a s1 f* f- s2 f- h f* | high |
+  high g f* s1 f+ | band |
+  high 0.48 f* | u |
+  band 0.48 f* | v |
+  g 1.0 u u f* f+ fsqrt f/ | g1 |
+  g 1.0 v v f* f+ fsqrt f/ | g2 |
+  a g f- g2 f+ | damp |
+  x damp s1 f* f- s2 f- 1.0 g1 damp f* f+ f/ | hp |
+  hp g1 f* | i1 |
+  i1 s1 f+ | bp |
+  bp g2 f* | i2 |
+  i2 s2 f+ | lp |
+  bp i1 f+ -> f.s1
+  lp i2 f+ -> f.s2
+  hp lp
+;
+
 ( --- one channel ---------------------------------------------------------- )
 
 ( one 2x substep: the core, the mixer, both filters, the sine, the VCA. )
@@ -191,8 +216,15 @@ dsp: cb-sub | c:CbChan cp:CbChanParams p:CbParams dt pw gh ah hh gl al hl gp g n
   x c.dro-x c.dro-y p.dro-a droop-hp | xd |
   x -> c.dro-x
   xd -> c.dro-y
-  c.hp& xd gh ah hh cb-svf | h0 h1 h2 |
-  c.lp& h0 gl al hl cb-svf | l0 l1 l2 |
+  p.board 0.5 f> [
+    c.hp& xd gh ah hh cb-board-step | high low |
+    c.lp& high gl al hl cb-board-step | hp lp |
+    lp
+  ] [
+    c.hp& xd gh ah hh cb-svf | h0 h1 h2 |
+    c.lp& h0 gl al hl cb-svf | l0 l1 l2 |
+    l2
+  ] ifte | l2 |
   ( the gentle pole the IG00156's damping network adds above the LPF )
   l2 c.lp1 f- gp f* | u |
   c.lp1 u f+ | v |
@@ -219,7 +251,7 @@ dsp: cb-chan | c:CbChan cp:CbChanParams p:CbParams t k po vib ipb cvc gmul vp pr
   cp.pw-c  pl cp.pwm-d f*  f+  c.pw-sp f+  0.03 0.97 fclamp | pw |
   ( VCF EG: IL -> AL -> 0 [the sliders], release back to IL )
   c.fstage | fs |
-  c.fp  1.2 c.fp f- cp.fca f*  f+ | fp1 |
+  c.fp  1.2 c.fp f- cp.fca f* c.filter-rate f*  f+ | fp1 |
   fs 0.5 f>  fs 1.5 f< and | fatk |
   fatk  fp1 1.0 f>= and | ftop |
   cut  cp.fcr  c.fcr  select | fcr |
@@ -227,7 +259,7 @@ dsp: cb-chan | c:CbChan cp:CbChanParams p:CbParams t k po vib ipb cvc gmul vp pr
     c.fy  cp.il-v c.fy f- fcr f*  f+
     fs 1.5 f<
       c.fstart  cp.al-v c.fstart f-  fp1 1.0 fmin f*  f+
-      c.fy  c.fy cp.fcd f*  f-
+      c.fy  c.fy cp.fcd f* c.filter-rate f*  f-
     select
   select | fy |
   fy -> c.fy
@@ -239,8 +271,8 @@ dsp: cb-chan | c:CbChan cp:CbChanParams p:CbParams t k po vib ipb cvc gmul vp pr
   ast 0.5 f<
     c.ay  c.ay acr f*  f-
     ast 1.5 f<
-      c.ay  1.2 c.ay f- cp.aca f*  f+
-      c.ay  cp.as-l c.ay f- cp.acd f*  f+
+      c.ay  1.2 c.ay f- cp.aca f* c.amp-rate f*  f+
+      c.ay  cp.as-l c.ay f- cp.acd f* c.amp-rate f*  f+
     select
   select | ay0 |
   ast 0.5 f>  ast 1.5 f< and  ay0 1.0 f>= and | atop |
@@ -401,9 +433,17 @@ dsp: cb-block-prepare | ctx:Ctx state params:CbParams -- |
 dsp: cb-chan-on | c:CbChan cp:CbChanParams p:CbParams ctx:Ctx salt -- |
   ctx.chan | v |
   c.dr& v 1.0 f+ salt 13.0 f* f+ drift-seed-once
-  c.ph 0.0 f=  ctx.phase salt 0.381966 f* f+ ffrac  c.ph  select -> c.ph
+  ( Each of the sixteen cores starts independently. Preserve an
+    explicitly supplied unison phase and never restart a running core. )
+  p.board 0.5 f> ctx.phase 0.0 f= and
+    v salt f* salt 3.0 f* spread 0.5 f* 0.5 f+
+    ctx.phase salt 0.381966 f* f+ ffrac select | start |
+  c.ph 0.0 f= start c.ph select -> c.ph
   ( AGE: this board's parts, the same way every time )
   p.age | ag |
+  p.board 0.5 f> ag 0.0 select | tolerance |
+  v salt 7.0 f+ spread tolerance f* 0.095 f* 1.0 f+ -> c.filter-rate
+  v salt 10.0 f+ spread tolerance f* 0.06 f* 1.0 f+ -> c.amp-rate
   v salt 1.0 f+ spread ag f* 0.05 f* 0.1 f+ -> c.curve
   v salt 2.0 f+ spread ag f* 0.0015 f* exp2 -> c.pitch-sp
   v salt 3.0 f+ spread ag f* 0.12 f* -> c.hz-sp
