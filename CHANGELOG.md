@@ -6,6 +6,10 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- The unison panel shows each voice's pitch and pan. Pick a stack size
+  to resize the voice pool and use a wider stereo distribution. Existing
+  stacks retain their original sound, including the former WALL option.
+
 - Mog Passenger adds SPREAD for stereo oscillators within a single voice.
   It defaults to zero so existing patches keep their sound.
 

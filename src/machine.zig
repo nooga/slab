@@ -350,6 +350,7 @@ pub const Unison = struct {
     blend_bits: std.atomic.Value(u32) = .init(@bitCast(DEF_BLEND)),
     /// WALL: the stack adds up instead of holding one voice's power, and
     /// its voices pan in pitch order (docs/08 §Unison, WALL).
+    wide: std.atomic.Value(bool) = .init(false),
     wall: std.atomic.Value(bool) = .init(false),
 
     pub fn init(native: u8) Unison {
@@ -386,6 +387,48 @@ pub const Unison = struct {
     pub fn setWall(u: *Unison, on: bool) void {
         u.wall.store(on, .monotonic);
     }
+    pub fn isWide(u: *const Unison) bool {
+        return u.wide.load(.monotonic);
+    }
+    pub fn setWide(u: *Unison, on: bool) void {
+        u.wide.store(on, .monotonic);
+    }
+
+    /// Panel gesture only. Loading a project respects its explicit pool.
+    pub fn resizeStack(u: *Unison, requested: u8) void {
+        const n = std.math.clamp(requested, 1, MAX_COUNT);
+        u.setWall(false);
+        u.setWide(n > 1);
+        if (!u.mono()) u.setPool(n * @min(u.native, MAX_POOL / n));
+        u.setCount(n);
+    }
+
+    pub const Placement = struct { pitch: f64, pan: f64, gain: f64 };
+
+    /// Nominal placement shared by the scope and the render path.
+    /// Pitch is relative to half the total detune range.
+    pub fn placement(k: usize, n: usize, spread_amt: f64, blend_amt: f64, wide_mode: bool, wall_mode: bool) Placement {
+        if (n <= 1) return .{ .pitch = 0, .pan = 0, .gain = 1 };
+        const j = @min(k, n - 1 - k);
+        const centres: f64 = if (n % 2 == 1) 1 else 2;
+        const p = 2.0 * @as(f64, @floatFromInt(k)) / @as(f64, @floatFromInt(n - 1)) - 1.0;
+        const a = @abs(p);
+        // WIDE keeps a stable root with paired, progressively wider wings.
+        const b = if (wide_mode) blend_amt * (2 - blend_amt) else blend_amt;
+        const w: f64 = if (j == (n - 1) / 2) 1 else b;
+        var gain = w / @sqrt(centres + (@as(f64, @floatFromInt(n)) - centres) * b * b);
+        if (wall_mode) gain *= std.math.pow(f64, @floatFromInt(n), 0.42);
+        const sign: f64 = if ((!wide_mode and wall_mode) or j % 2 == 0) 1 else -1;
+        const spot = if (wide_mode)
+            std.math.copysign(@sqrt(@sqrt(a)), p)
+        else if (wall_mode) std.math.copysign(@sqrt(a), p) else p;
+        return .{
+            .pitch = if (wide_mode) p * (0.32 + 0.68 * a * a) else std.math.copysign(std.math.pow(f64, a, 1.5), p),
+            .pan = (if (wide_mode) spread_amt * (2 - spread_amt) else spread_amt) * spot * sign,
+            .gain = gain,
+        };
+    }
+
     pub fn setCount(u: *Unison, n: u8) void {
         u.count.store(std.math.clamp(n, 1, MAX_COUNT), .monotonic);
     }
@@ -404,7 +447,7 @@ pub const Unison = struct {
 
     /// Off, on the machine's own pool: nothing to save.
     pub fn isDefault(u: *const Unison) bool {
-        return u.voices() == 1 and !u.isWall() and (u.mono() or u.pool.load(.monotonic) == u.native);
+        return u.voices() == 1 and !u.isWide() and !u.isWall() and (u.mono() or u.pool.load(.monotonic) == u.native);
     }
     pub fn reset(u: *Unison) void {
         // UI reset may overlap audio reads; retain atomic stores for each
@@ -414,6 +457,7 @@ pub const Unison = struct {
         u.detune_bits.store(@bitCast(DEF_DETUNE), .monotonic);
         u.spread_bits.store(@bitCast(DEF_SPREAD), .monotonic);
         u.blend_bits.store(@bitCast(DEF_BLEND), .monotonic);
+        u.setWide(false);
         u.wall.store(false, .monotonic);
     }
 
@@ -428,6 +472,7 @@ pub const Unison = struct {
             try out.appendSlice(alloc, p);
         }
         // Only when on: a project saved before WALL, or with it off, is byte-identical.
+        if (u.isWide()) try out.appendSlice(alloc, ",\"wide\":true");
         if (u.isWall()) try out.appendSlice(alloc, ",\"wall\":true");
         try out.append(alloc, '}');
     }
@@ -452,6 +497,7 @@ pub const Unison = struct {
         if (num(o, "detune")) |x| u.setDetune(@floatCast(x));
         if (num(o, "spread")) |x| u.setSpread(@floatCast(x));
         if (num(o, "blend")) |x| u.setBlend(@floatCast(x));
+        if (o.get("wide")) |w| if (w == .bool) u.setWide(w.bool);
         if (o.get("wall")) |w| if (w == .bool) u.setWall(w.bool);
     }
 };
@@ -642,6 +688,7 @@ test "unison WALL is saved only when on and old projects load without it" {
     try u.writeJson(&out, alloc);
     try std.testing.expect(std.mem.indexOf(u8, out.items, "wall") == null);
 
+    u.setWide(true);
     u.setWall(true);
     out.clearRetainingCapacity();
     try u.writeJson(&out, alloc);
@@ -651,11 +698,34 @@ test "unison WALL is saved only when on and old projects load without it" {
     defer parsed.deinit();
     var v = Unison.init(8);
     v.applyJson(parsed.value);
+    try std.testing.expect(v.isWide());
     try std.testing.expect(v.isWall());
     try std.testing.expect(!v.isDefault());
 
     var old = try std.json.parseFromSlice(std.json.Value, alloc, "{\"count\":4,\"detune\":20,\"spread\":0.7,\"blend\":0.75,\"voices\":8}", .{});
     defer old.deinit();
     v.applyJson(old.value);
+    try std.testing.expect(!v.isWide());
     try std.testing.expect(!v.isWall());
+}
+
+test "wide unison fills whole groups and balances power and pitch" {
+    var u = Unison.init(8);
+    var mono = Unison.init(1);
+    for (1..Unison.MAX_COUNT + 1) |n| {
+        u.resizeStack(@intCast(n));
+        mono.resizeStack(@intCast(n));
+        try std.testing.expectEqual(@min(8, 16 / n), u.notes());
+        try std.testing.expectEqual(n * u.notes(), u.poolSize());
+        try std.testing.expectEqual(1, mono.notes());
+        var power: f64 = 0;
+        for (0..n) |k| {
+            const a = Unison.placement(k, n, 1, 0.75, true, false);
+            const b = Unison.placement(n - 1 - k, n, 1, 0.75, true, false);
+            try std.testing.expectApproxEqAbs(a.pitch, -b.pitch, 1e-12);
+            try std.testing.expectApproxEqAbs(a.pan, -b.pan, 1e-12);
+            power += a.gain * a.gain;
+        }
+        try std.testing.expectApproxEqAbs(@as(f64, 1), power, 1e-12);
+    }
 }
