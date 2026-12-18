@@ -6,6 +6,10 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Mog Passenger adds three bass presets. Try Highwater for sweeping
+  legato lines, Undercurrent for sustained low notes and Piston for
+  short, separated notes.
+
 - Mog Passenger adds Swell, a soft bass with legato glide. The Bloom
   instrument rack layers a centered Passenger bass with two detuned
   voices that open slowly on either side.

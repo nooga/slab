@@ -810,13 +810,16 @@ Presets:
 - `dew` — Quiet single saw with a short bright edge and a longer tail. Vary velocity.
 - `growl` — Mixer driven to the rail: fat, compressed, dirty
 - `heavy-water` — Slowly beating saws and a locked sub. Hold G1 and ease up on DRIVE.
+- `highwater` — Three detuned oscillators. Overlap E1 and B2. The audition adds pitch bends, level and cutoff automation.
 - `honey-drop` — Single saw, singing ladder and a velocity-sensitive pluck. Try G3 to D5.
 - `ironwood` — Octave square over a saw. Short accents open the filter.
 - `outstanding-funk-bass` — Snappy funk bass: two 16' saws and a sub, fast filter pluck, a little glide
 - `pearl` — Soft square pluck with a rounded attack. Play lightly for a hollow bell.
+- `piston` — Short, separated notes around E1 with upper-register answers.
 - `swell` — Hold low notes and overlap transitions for a soft attack and long glide.
 - `sync-scream` — Hard-sync lead: OSC 2 synced and swept by the filter contour
 - `synthwave-bass` — Driving 16th-note bass: saw + square, snappy contour, resonant bite
+- `undercurrent` — Slowly beating low D. Overlap higher notes. The audition adds bends and level automation.
 - `whistle` — The ladder alone: oscillators off, emphasis past 1, full keyboard tracking - a pure sine that follows the keys
 - `afterimage/v8-bass` — Short saw/pulse octave bass with a restrained sub and snappy filter; Afterimage Express. Dry, before saturation and ducking.
 
