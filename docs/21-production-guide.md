@@ -260,6 +260,7 @@ These are instrument patches. They need no external effects.
 |---|---|---|
 | Ju-Know | Sodium | Hold an open ninth on `sodium-lamps` to hear pulse width and filter movement. Try `bottle-green` for a pitched, resonant pluck or `floorboard` for bass. |
 | SM-24 | Basalt | Start with `deep-fault` on A1. Compare the K35 growl on `tar-pit` with the OTA on `slipstream`. Try pressure on `red-clay` or change the clock rate on `telemetry`. |
+| Mog Passenger | Wildwood | Compare `walnut` and `redwood` in stereo. Overlap notes for glide on `low-slung`. Play `sea-glass` above A3 with gaps between notes. |
 
 C-Beam 80 (`cs80`) starts in M BOARD mode. On CONTROL, the MASTER
 section also offers CLASSIC. Try `nocturne/meridian` on E4 and draw a

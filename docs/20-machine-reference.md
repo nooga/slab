@@ -824,6 +824,22 @@ Presets:
 - `undercurrent` — Slowly beating low D. Overlap higher notes. The audition adds bends and level automation.
 - `whistle` — The ladder alone: oscillators off, emphasis past 1, full keyboard tracking - a pure sine that follows the keys
 - `afterimage/v8-bass` — Short saw/pulse octave bass with a restrained sub and snappy filter; Afterimage Express. Dry, before saturation and ducking.
+- `wildwood/beeswax` — Pluck. A hollow square through a slowly closing ladder. Let the high note sing.
+- `wildwood/blackstrap` — Bass. Saturated saw and octave square. Use separated low notes.
+- `wildwood/brown-sugar` — Bass. A wide pulse and a resonant ladder. Play with a light swing.
+- `wildwood/buckshot` — Bass. Sync transient over a solid root. Play quick octave jumps.
+- `wildwood/canary` — Lead. Triangle and narrow pulse with a whistling peak. Hold D5.
+- `wildwood/dulcimer` — Pluck. A thin saw strike with a little noise. Alternate accents.
+- `wildwood/flare-stack` — Lead. A bright sync sweep with a long vowel. Let the contour rise.
+- `wildwood/low-slung` — Bass. Rounded single saw with a trace of sub. Overlap the last two notes.
+- `wildwood/maple-drop` — Pluck. A single narrow pulse with a sweet tail. Try a broken ninth.
+- `wildwood/redwood` — Bass. A slow stack of three saws. Glide between long roots.
+- `wildwood/reed-bed` — Lead. Wide pulse through a moving band-pass. Leave room below.
+- `wildwood/satin` — Lead. Two close saws with restrained vibrato. Play legato.
+- `wildwood/sea-glass` — Pluck. A high fifth catches the light over a triangle. Play above A3.
+- `wildwood/switchgrass` — Texture. A stepped filter with a fraying edge. LFO rate sets the pulse.
+- `wildwood/timberline` — Texture. A slow fifth suspended above a wide octave. Hold D2.
+- `wildwood/walnut` — Bass. Two upper saws against a centered triangle. Hold a low A.
 
 ## cs80
 
@@ -948,6 +964,22 @@ Presets:
 - `manual/solo-violin` — Owner's Manual §III, SOLO VIOLIN: Channel II
 - `manual/timpani` — Owner's Manual §III, TIMPANI: both channels
 - `manual/trumpet` — Owner's Manual §III, TRUMPET: Channel II
+- `nocturne/carbon-paper` — Keys. Soft reeds with wood in the attack. Alternate hard and soft notes.
+- `nocturne/downpour` — Texture. A gust of resonant wind over a low bowed note. Press to open the sky.
+- `nocturne/frostline` — Pluck. Glassy fifth falling into a low sine. Play broken chords.
+- `nocturne/gold-leaf` — Brass. Short fanfare with a pulse edge. Release each chord cleanly.
+- `nocturne/harbour` — Brass. A soft low horn behind a bright pressure swell. Play open triads.
+- `nocturne/high-tide` — Pad. A fifth slowly emerges from the lower strings. Try a two-note chord.
+- `nocturne/keel` — Bass. Smooth weight below a fast falling saw. Keep the notes short.
+- `nocturne/meridian` — Lead. Lean into a long high note to bring out the upper brass and vibrato.
+- `nocturne/nightfall` — Pad. A low string section. Press only the top note for a moving octave.
+- `nocturne/oxide` — Texture. A dark metallic swell. Hold a fifth and move the ring speed.
+- `nocturne/pendulum` — Bell. A slow ring carrier gives each chime two beating pitches.
+- `nocturne/porcelain` — Pluck. A fine struck octave. Play the high register with a light touch.
+- `nocturne/slow-glass` — Pad. A drifting sine core under two moving pulses. Hold a major seventh.
+- `nocturne/solstice` — Lead. Two flutes a fifth apart. Increase pressure for a slow vibrato.
+- `nocturne/switchyard` — Bass. A short high-pass growl over a hard pulse.
+- `nocturne/vesper` — Keys. A warm electric piano with a faint oscillating high tine.
 
 ## drum2
 
@@ -1413,6 +1445,24 @@ Presets:
 - `87-upright-bass` — 87 UPRIGHT BASS: triangle under a synced pulse, ENV-1 on VCO-2 for the pluck
 - `88-harmonica` — 88 HARMONICA: Blues harp: VCO-2 saw at 4' synced to a square VCO-1, with ENV-1 (A 3.5, D 5, S 5) sweeping VCO-2 pitch at 2.5 for a sync reed bite; 12 dB filter at 5, res 3, HPF 2.5, full key follow; env key follows on. Left third of the sheet is washed out.
 - `cross-bells` — (ours) CROSS MOD: VCO-2's sine a fifth up drives VCO-1's pitch, clangorous bells
+- `aurora/blue-hour` — Lead. A square lead with a trace of vibrato and a low sine.
+- `aurora/celeste` — Pluck. A quiet FM chime with a glassy aftertone. Leave space above C5.
+- `aurora/crystal-radio` — Pluck. High pulse and a sine root. Let the top of a broken ninth ring.
+- `aurora/deep-blue` — Bass. A saw above a sine foundation. Hold A1 and answer an octave up.
+- `aurora/eclipse` — Pad. A distant fifth moving under a low pulse. Hold a minor ninth.
+- `aurora/flashbulb` — Brass. Bright pulse stabs for offbeats. Keep the chords short.
+- `aurora/grand-prix` — Brass. A wide brass stab that opens behind the beat. Try a major sixth.
+- `aurora/ion-tail` — Pad. A rising high octave through a four-pole sweep. Hold for four seconds.
+- `aurora/laser-harp` — Pluck. Narrow pulse, fast rising filter and a short octave answer.
+- `aurora/night-bus` — Bass. A moving pulse behind a solid saw. Sustain the last note.
+- `aurora/opal` — Pluck. A soft triangle with a bright upper fifth. Play in the middle register.
+- `aurora/pacific` — Pad. Wide saws with a gentle delayed vibrato. Play open sevenths.
+- `aurora/panther` — Bass. Two octaves of saw into an inverted envelope. Leave gaps for the snap.
+- `aurora/polar-night` — Texture. Shifting sidebands from a low modulator. Play a low fifth.
+- `aurora/silk-road` — Pad. Slow PWM strings. Spread the left hand and let the voices overlap.
+- `aurora/sunflare` — Lead. A climbing sync vowel. Let the attack finish before the next note.
+- `aurora/torque` — Bass. A short sync snarl with the low root left intact.
+- `aurora/white-dwarf` — Texture. A narrow band of wind through a resonant filter. Try high inversions.
 
 ## juno2
 
@@ -1741,9 +1791,50 @@ Presets:
 - `poly-strings` — String ensemble pad: detuned saws, slow vibrato, soft attack
 - `prophet-brass` — Classic 5-voice brass: two detuned saws, slow filter swell
 - `shred-lead` — Serious shred: FEEDBACK past unity, hot DRIVE and HEAT, sputtering lead
+- `slow-sync-sweep` — Rev 3 pulse brass. Hold a chord for three seconds as the voices rise through the sync sweep.
 - `sync-lead` — Sync sweep lead: filter env sweeps synced OSC A through POLY-MOD
 - `afterimage/solar-brass` — Short Oberheim-mode brass with a soft attack and detuned oscillators; Afterimage Express.
 - `afterimage/vector-arp` — Narrow-pulse pluck with two-voice unison; Afterimage Express. Try sixteenths above middle C; delay is not included.
+- `halation/alloy` — Bell. Inharmonic triangle FM over a pitched low tine. Leave space between strikes.
+- `halation/black-chrome` — Bass. Sync growl over a steady root. Dig into the first note of each bar.
+- `halation/black-ice` — Texture. A cracked high partial rises through a dark root. Hold a low fifth and vary Poly-Mod OSC B.
+- `halation/brass-knuckle` — Bass. Slow brass scoop and a wide pair of saws. Leave room between notes.
+- `halation/breakwater` — Bass. Dense low saw with a triangle foundation. Hold the root, then answer an octave up.
+- `halation/carbon` — Bass. Hard pulse bite and a short resonant snap for clipped sixteenths.
+- `halation/chandelier` — Pluck. A high silvery chime above the root. Let the notes ring.
+- `halation/clavinetta` — Keys. A short nasal pulse with velocity-sensitive bite.
+- `halation/copper-cut` — Brass. Short sync stabs with a bright upward flick. Play off the beat.
+- `halation/dewpoint` — Pluck. Rounded square with a bright octave that fades into the tail.
+- `halation/drowned-bell` — Texture. Fixed-frequency modulation bends a struck bell into a metallic drone. Play slow single notes around C3.
+- `halation/dust-storm` — Texture. A pitched gust of filtered noise. Hold a wide chord and raise resonance gently.
+- `halation/felt` — Keys. A quiet triangle and a dusty pulse. Play close voicings softly.
+- `halation/flare` — Lead. A singing sync octave. Lean into long high notes.
+- `halation/foundry` — Percussion. Noise and a diving sync saw for low industrial hits.
+- `halation/high-cloud` — Pad. A bright octave floats above a triangle. Voice it in the middle register.
+- `halation/ice-nine` — Pluck. A glassy filter ping tuned by the keyboard. Accent the top note.
+- `halation/kiln` — Bass. Rough filter modulation over a solid low octave. Try a slow riff.
+- `halation/lightwell` — Pluck. Shimmering high partials over a quiet triangle. Let adjacent notes overlap.
+- `halation/low-tide` — Bass. A deep rounded triangle with just enough saw to read on small speakers.
+- `halation/marquee` — Brass. Broad twin saws that open just after the downbeat.
+- `halation/night-train` — Pad. A dark fifth with a trace of air and a low beating filter.
+- `halation/parade` — Brass. A firm octave stack for a two-handed hook.
+- `halation/polaroid` — Keys. Detuned saws mellow into a sustained bed under the melody.
+- `halation/quartz` — Pluck. Narrow resonant glint from a short noise burst and a fifth.
+- `halation/radio-star` — Bell. A fixed modulator splinters the upper notes. Try octave jumps.
+- `halation/red-shift` — Texture. A slow sync climb breaks into a ragged choir. Voice a minor ninth across two octaves.
+- `halation/relay` — Bass. A hollow pulse steps through a changing duty cycle on held notes.
+- `halation/rubber-sole` — Bass. Springy filter accent. Alternate soft ghost notes and hard octaves.
+- `halation/silk-screen` — Pad. Two pulses narrow and widen together. Hold open chords.
+- `halation/slow-orbit` — Pad. A low oscillator bends pulse width and cutoff together. Hold for two bars.
+- `halation/sugar-wire` — Pluck. Fine metallic edge from audio-rate pulse modulation. Try quick arpeggios.
+- `halation/sundown` — Pad. Warm detuned saws with a slow filter tide. Spread the left hand.
+- `halation/switchback` — Lead. A stepped octave trill. Hold one note and change LFO rate.
+- `halation/tines` — Pluck. A quick sync strike falls into a soft fundamental.
+- `halation/torch` — Lead. Biting saws with feedback and a broad fifth.
+- `halation/undertow` — Texture. Two slow modulations pull a sub pulse in and out of focus. Sustain a low octave.
+- `halation/velour` — Lead. A mellow square and a light vibrato for lyrical lines.
+- `halation/viola-section` — Strings. A soft bow and a gently moving pulse. Join adjacent chords.
+- `halation/vitreous` — Pluck. A thin pulse over a clean triangle. Play broken ninths above middle C.
 
 ## rack
 

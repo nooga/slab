@@ -6,6 +6,8 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Mog Passenger gains 16 factory presets in Wildwood. Try Walnut for stereo bass.
+
 - SM-24 gains 16 factory presets in Basalt. Try Deep Fault for K35 sweeps.
 
 - Ju-Know gains 16 factory presets in Sodium. Try Bottle Green for resonant plucks.
