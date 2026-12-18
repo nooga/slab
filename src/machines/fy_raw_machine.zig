@@ -8844,8 +8844,9 @@ test "limiter2: a transient over the ceiling is ramped down in the lookahead, no
     try testing.expect(max_step < 0.01);
 }
 
-test "Juno, chorus and Passenger restore missing switches with legacy sound and honor explicit settings" {
+test "Profit-5, Juno, chorus and Passenger restore missing switches with legacy sound and honor explicit settings" {
     for ([_]struct { []const u8, []const u8, []const u8, f64 }{
+        .{ "machines/profit5/profit5.fy", "p5-ftype", "P5Params.ftype", 3 },
         .{ "machines/cream/cream.fy", "cr-vco", "CreamParams.analog", 1 },
         .{ "machines/cream/cream.fy", "cr-ladder", "CreamParams.sweet", 1 },
         .{ "machines/juno2/juno2.fy", "jn-model", "JunoParams.model", 2 },
@@ -8858,7 +8859,7 @@ test "Juno, chorus and Passenger restore missing switches with legacy sound and 
         inst.syncRawParams(48_000, 120);
         try testing.expectEqual(case[3], inst.readParamF64(offset));
         try testing.expectEqual(@as(f64, 0), machine.Machine.savedDefault(case[1], case[3]));
-        const saved = try std.json.parseFromSlice(std.json.Value, testing.allocator, "{\"params\":{\"jn-model\":2,\"chorus-lpf\":1,\"cr-vco\":1,\"cr-ladder\":1}}", .{});
+        const saved = try std.json.parseFromSlice(std.json.Value, testing.allocator, "{\"params\":{\"jn-model\":2,\"chorus-lpf\":1,\"cr-vco\":1,\"cr-ladder\":1,\"p5-ftype\":3}}", .{});
         defer saved.deinit();
         mach.restoreLegacySwitches(saved.value.object);
         adoptImpl(inst);
@@ -11754,5 +11755,91 @@ test "Prism isolates the side and attenuates bass without narrowing the highs" {
     for (x, y, l, r) |a, b, left, right| {
         try testing.expectEqual(left, right);
         try testing.expectApproxEqAbs((a + b) * 0.5, left, 1e-6);
+    }
+}
+
+test "Profit-5 Rev 3 keeps the bottom octave and sustains low resonance" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/profit5/profit5.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    applyControlValue(inst, "p5-lvl-b", 0);
+    applyControlValue(inst, "p5-vel", 0);
+    applyControlValue(inst, "p5-age", 0);
+    applyControlValue(inst, "p5-a-sus", 1);
+    applyControlValue(inst, "p5-env", 0);
+    applyControlValue(inst, "p5-kbd", 0);
+    applyControlValue(inst, "p5-res", 0);
+    applyControlValue(inst, "p5-cutoff", 18000);
+    var power: [2]f64 = undefined;
+    var l: [24000]f32 = undefined;
+    var r: [256]f32 = undefined;
+    for ([_]f32{ 24, 48, 36 }, 0..) |pitch, i| {
+        mach.reset(mach.state);
+        if (i == 2) {
+            applyControlValue(inst, "p5-res", 1.05);
+            applyControlValue(inst, "p5-cutoff", 39);
+        }
+        const on = [_]machine.NoteEvent{uniNote(.note_on, pitch)};
+        var start: usize = 0;
+        while (start < l.len) : (start += r.len) {
+            const n = @min(r.len, l.len - start);
+            uniBlock(mach, if (start == 0) &on else &.{}, l[start..][0..n], r[0..n]);
+        }
+        for (l) |sample| try testing.expect(std.math.isFinite(sample) and @abs(sample) < 2);
+        if (i < 2) {
+            power[i] = industrialPower(l[12000..], midiToHz(pitch), 48000);
+        } else {
+            try testing.expect(industrialPower(l[12000..], 39, 48000) > 0.0001);
+        }
+    }
+    try testing.expect(power[1] > 0.0001);
+    try testing.expectApproxEqAbs(@as(f64, 1), power[0] / power[1], 0.14);
+}
+
+test "Profit-5 Rev 3 sync leaves a pulse high when the master resets before its falling edge" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/profit5/profit5.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    applyControlValue(inst, "p5-lvl-b", 0);
+    applyControlValue(inst, "p5-fine-b", 0);
+    applyControlValue(inst, "p5-age", 0);
+    applyControlValue(inst, "p5-cutoff", 18000);
+    applyControlValue(inst, "p5-env", 0);
+    applyControlValue(inst, "p5-res", 0);
+    applyControlValue(inst, "p5-freq-a", -12);
+    applyControlValue(inst, "p5-saw-a", 0);
+    applyControlValue(inst, "p5-pul-a", 1);
+    applyControlValue(inst, "p5-pw-a", 0.65);
+    applyControlValue(inst, "p5-sync", 1);
+    var l: [256]f32 = undefined;
+    var r: [256]f32 = undefined;
+    uniBlock(mach, &.{uniNote(.note_on, 93)}, &l, &r);
+    // Let the DC blockers settle, then move the edge inside the cycle.
+    for (0..160) |_| uniBlock(mach, &.{}, &l, &r);
+    try testing.expect(industrialEnergy(&l) < 1e-7);
+    applyControlValue(inst, "p5-pw-a", 0.25);
+    for (0..8) |_| uniBlock(mach, &.{}, &l, &r);
+    try testing.expect(industrialEnergy(&l) > 1e-4);
+}
+
+test "Profit-5 Rev 3 keeps oscillator phases bounded under stacked audio-rate Poly-Mod" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/profit5/profit5.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    for ([_][]const u8{ "p5-pul-b", "p5-tri-b", "p5-pm-oscb", "p5-pm-fenv", "p5-pm-dfa", "p5-pm-dpw", "p5-pm-dfl", "p5-pul-a" }) |id| applyControlValue(inst, id, 1);
+    applyControlValue(inst, "p5-freq-a", 24);
+    applyControlValue(inst, "p5-freq-b", 24);
+    const pha = try fyFieldOffset(inst, "P5State.pha");
+    const phb = try fyFieldOffset(inst, "P5State.phb");
+    var l: [256]f32 = undefined;
+    var r: [256]f32 = undefined;
+    uniBlock(mach, &.{uniNote(.note_on, 108)}, &l, &r);
+    for (0..32) |_| {
+        uniBlock(mach, &.{}, &l, &r);
+        for (l) |v| try testing.expect(std.math.isFinite(v) and @abs(v) < 4);
+        for ([_]usize{ pha, phb }) |off| {
+            const phase = inst.readStateF64(0, off);
+            try testing.expect(phase >= 0 and phase < 1);
+        }
     }
 }

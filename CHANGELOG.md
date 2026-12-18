@@ -6,6 +6,16 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Profit-5 gains Halation, a bank of 40 REV 3 presets including eight
+  basses, eight plucks and five dark textures. Each includes a playing tip.
+
+- Profit-5 starts on REV 3, with fuller low notes, a more open top end,
+  independent oscillator starts and a four-pole filter that sustains
+  deep resonance. REV 3 also smooths hard sync, rounds off stacked
+  waveforms and adds more bite to audio-rate Poly-Mod. AGE varies
+  envelope timing across voices. Try the new Slow Sync Sweep factory
+  preset on a held chord. Saved patches keep their existing filter.
+
 - Fresh Mog Passenger instances start with ANALOG oscillators and the
   SWEET ladder. Older patches keep their original circuit choices.
 

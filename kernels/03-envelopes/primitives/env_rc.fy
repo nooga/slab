@@ -78,7 +78,8 @@ dsp: env-rc-release | e:EnvRc co:EnvRcCoefs -- |
 ;
 
 ( e co rate -- level : one sample with a per-voice RC rate multiplier. )
-dsp: env-rc-step-rate | e:EnvRc co:EnvRcCoefs rate -- y |
+( The charge target and co.ca must describe the same attack time. )
+dsp: env-rc-step-target | e:EnvRc co:EnvRcCoefs rate target -- y |
   ( the gate reaches the stages once its timer runs out )
   e.timer co.dt f- | tm |
   tm -> e.timer
@@ -88,7 +89,7 @@ dsp: env-rc-step-rate | e:EnvRc co:EnvRcCoefs rate -- y |
   due down and  st0 0.5 f< and  1.0
     due down not and  0.0  st0  select  select | st |
   e.level | l |
-  st 0.5 f<  0.0  st 1.5 f<  1.2  co.sus  select  select | tgt |
+  st 0.5 f<  0.0  st 1.5 f<  target  co.sus  select  select | tgt |
   st 0.5 f<  co.cr  st 1.5 f<  co.ca  co.cd  select  select | c |
   l  tgt l f- c f* rate f*  f+ | n |
   ( an attack that crosses 1 hands over to the decay )
@@ -99,4 +100,5 @@ dsp: env-rc-step-rate | e:EnvRc co:EnvRcCoefs rate -- y |
   y
 ;
 
+dsp: env-rc-step-rate  1.2 env-rc-step-target ;
 dsp: env-rc-step  1.0 env-rc-step-rate ;

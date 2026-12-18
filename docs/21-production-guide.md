@@ -250,6 +250,43 @@ Tweak after loading a preset: `track.set(cutoff=..., level=...)`. The
 most useful moves are the filter cutoff (darker sits further back),
 env amount, `age` (analog drift on juno2, cream and profit5) and level.
 
+Profit-5 (`profit5`) starts on REV 3. Use TYPE in FILTER to compare
+with the original P5. For a dry oscillator check, bring OSC B down in
+the mixer, turn RES, ENV, KBD and HEAT to zero, open CUTOFF and step
+through C1 to C6. Then set RES near 1 and sweep CUTOFF down through
+100 Hz with the monitoring level low. REV 3 can keep oscillating into
+the sub-bass. High DRIVE limits resonance as the input saturates.
+The two OB modes keep their previous signal paths.
+
+On REV 3, stack saw and pulse on one oscillator to hear the mixer
+soften their combined peaks. For Poly-Mod, turn OSC B down in the
+mixer and raise its amount in POLY-MOD with FILT selected. Start low,
+especially with resonance up. B still modulates at audio rate. Its
+triangle swings around zero, while saw and pulse can also lift cutoff
+or pull A sharp when routed to its frequency. For a sync sweep, enable
+SYNC and route the filter envelope to A's frequency. Raise AGE on a
+held chord to stagger the sweep slightly across voices. Each voice
+keeps its own envelope timing and modulation trim across notes. At full
+AGE, filter envelope rates vary by up to 16% and Poly-Mod envelope
+depth by up to 1.5%, so voices can peak at different times while
+reaching similar pitches. Load `slow-sync-sweep` and hold Ab2, Ab3,
+C4 and Eb4 for six seconds to hear the rise and fall.
+
+The Halation bank uses REV 3 throughout. In slabkit, use
+`song.track("Glass", "profit5", preset="halation/vitreous")`.
+Try the same phrase on the patches in each row to compare them dry.
+
+| Part | Halation presets | Playing tip |
+|---|---|---|
+| Bass | breakwater, carbon, low-tide, black-chrome, rubber-sole, brass-knuckle, relay, kiln | Start on A1. Alternate held roots and short octave jumps. |
+| Plucks | vitreous, ice-nine, dewpoint, sugar-wire, lightwell, tines, quartz, chandelier | Break an Am9 chord into eighth notes from A3 up to E5. |
+| Pads | sundown, silk-screen, night-train, high-cloud, slow-orbit | Hold an open chord for two bars to hear the modulation. |
+| Brass and strings | marquee, copper-cut, parade, viola-section | Play short stabs on copper-cut and connect the chords on viola-section. |
+| Keys | felt, clavinetta, polaroid | Vary velocity on repeated triads. |
+| Leads | flare, velour, torch, switchback | Hold a note on switchback and adjust LFO rate for the octave trill. |
+| Bells and percussion | alloy, radio-star, foundry | Compare the bells high up, then play foundry around C2. |
+| Dark textures | black-ice, drowned-bell, dust-storm, undertow, red-shift | Hold a low fifth on black-ice for six seconds. Try a wide minor ninth on red-shift. |
+
 Mog Passenger (`cream`) includes the three Amber Thread parts. Play
 `amber-silk` through a short dub delay, hold A1 on `amber-low-a` and
 answer with `amber-glass` through a plate. These presets store the

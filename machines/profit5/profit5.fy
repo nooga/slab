@@ -58,8 +58,8 @@ include "../lib/manifest.fy"
   "MIXER" "OSC B" "p5-lvl-b" P5Params.lvl-b 0.0 1.0 0.8 curve-pow knob
   "MIXER" "NOISE" "p5-lvl-n" P5Params.lvl-n 0.0 1.0 0.0 curve-pow knob
 
-  "FILTER" "TYPE"   "p5-ftype"  P5Params.ftype 0 switch
-    "P5" 0.0 opt  "OB" 1.0 opt  "OB BP" 2.0 opt  as-list span-rows
+  "FILTER" "TYPE"   "p5-ftype"  P5Params.ftype 3 switch
+    "P5" 0.0 opt  "OB" 1.0 opt  "OB BP" 2.0 opt  "REV 3" 3.0 opt  as-list span-rows
   "FILTER" "CUTOFF" "p5-cutoff" P5Params.cutoff 20.0 18000.0 1600.0 curve-exp knob
   "FILTER" "RES"    "p5-res"    P5Params.res 0.0 1.1 0.15 curve-lin knob
   "FILTER" "ENV"    "p5-env"    P5Params.env-amt 0.0 1.0 0.35 curve-lin knob
