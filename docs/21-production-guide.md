@@ -253,12 +253,13 @@ env amount, `age` (analog drift on juno2, cream and profit5) and level.
 ### Factory bank auditions
 
 Slabkit accepts bank and preset together, for example
-`song.track("Sub", "juno2", preset="sodium/floorboard")`.
+`song.track("Sub", "ms20", preset="basalt/deep-fault")`.
 These are instrument patches. They need no external effects.
 
 | Instrument | Bank | Start here |
 |---|---|---|
 | Ju-Know | Sodium | Hold an open ninth on `sodium-lamps` to hear pulse width and filter movement. Try `bottle-green` for a pitched, resonant pluck or `floorboard` for bass. |
+| SM-24 | Basalt | Start with `deep-fault` on A1. Compare the K35 growl on `tar-pit` with the OTA on `slipstream`. Try pressure on `red-clay` or change the clock rate on `telemetry`. |
 
 C-Beam 80 (`cs80`) starts in M BOARD mode. On CONTROL, the MASTER
 section also offers CLASSIC. Try `nocturne/meridian` on E4 and draw a

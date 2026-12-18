@@ -1617,6 +1617,22 @@ Presets:
 - `tight-pulse-bass` — Tight tollgate pulse bass
 - `vibrato-lead` — Vibrato + portamento lead
 - `afterimage/ion-trail` — Resonant mono call with brief portamento and a soft onset; Afterimage Express. Overlap notes for glide.
+- `basalt/blue-flame` — Lead. OTA singing triangle with a light vibrato. Hold high notes.
+- `basalt/caustic` — Lead. Acid squelch. Run a slide between octaves.
+- `basalt/deep-fault` — Bass. K35 low sweep with a small feedback return. Hold a low A.
+- `basalt/flint` — Pluck. K35 woody short pluck. Velocity moves the low-pass cutoff.
+- `basalt/jackhammer` — Bass. K35 hard initial pitch dive. Play dry sixteenths.
+- `basalt/live-wire` — Lead. K35 audio-rate cutoff movement. Bend a sustained note.
+- `basalt/magma` — Texture. K35 slowly moving feedback drone. Sustain D2.
+- `basalt/obsidian` — Pluck. OTA bright pulse pluck with key tracking. Play above C4.
+- `basalt/quarry` — Bass. K35 saw over a firm triangle. Play short, hard octaves.
+- `basalt/red-clay` — Bass. K35 pressure pushes the high-pass peak up into a nasal snarl.
+- `basalt/sheet-metal` — Hit. K35 filtered noise and ring percussion. Sequence octave jumps.
+- `basalt/sinkhole` — Hit. K35 low tom. Trigger short notes below C3.
+- `basalt/siren` — Lead. OTA sweeping band with a delayed envelope. Leave a long gap.
+- `basalt/slipstream` — Bass. OTA rounded pulse bass with a slow width sweep.
+- `basalt/tar-pit` — Bass. K35 ring modulation and a resonant low shelf. Play a sparse riff.
+- `basalt/telemetry` — Texture. OTA stepped noise and resonant chirps. MG sets the clock.
 
 ## organ
 
