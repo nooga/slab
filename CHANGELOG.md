@@ -6,6 +6,9 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Mog Passenger adds SPREAD for stereo oscillators within a single voice.
+  It defaults to zero so existing patches keep their sound.
+
 - Mog Passenger adds three bass presets. Try Highwater for sweeping
   legato lines, Undercurrent for sustained low notes and Piston for
   short, separated notes.

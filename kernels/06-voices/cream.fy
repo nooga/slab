@@ -74,6 +74,8 @@ ustruct: CreamState
   Dec4 dec
   Drift dr1  Drift dr2  Drift dr3  Drift drc
   f64 dro-x  f64 dro-y   ( the mix's coupling cap, at 4x )
+  MoogLadder side-lad  Dec4 side-dec
+  f64 side-lp1  f64 side-lp2
   f64 y-prev             ( VCA output, for FEEDBACK )
 ;
 
@@ -135,11 +137,13 @@ ustruct: CreamParams
   f64 lp-off f64 lp-toff f64 lp-slope f64 lp-hpa   ( the aged ladder loop )
   EnvRcCoefs f-co
   EnvRcCoefs a-co
+  f64 width  f64 side-coef
 ;
 
 ( ctx state params -- )
 dsp: cream-block-prepare | ctx:Ctx state params:CreamParams -- |
   ctx.inv-sr -> params.inv-sr
+  1.0 -753.98223686 ctx.inv-sr f* exp f- -> params.side-coef
   ctx.sr 4.0 f* | osr |
   osr -> params.osr
   ( One-pole slew coefficients at 14 and 11 kHz, evaluated at 4x. )
@@ -323,8 +327,20 @@ dsp: cr-sub | state:CreamState params:CreamParams dt1 dt2 dt3 nz g k pre post fb
   [ out ] ifte
 ;
 
+( Stereo difference at 4x. Keep OSC 1, locked SUB and the feedback loop
+  centered. Follow the main filter taps but limit side resonance below
+  self-oscillation so a silent oscillator pair cannot sing on its own. )
+dsp: cr-side-step | state:CreamState params:CreamParams g k pre post -- side |
+  params.width 0.0 f>
+  [ state.out2 params.lvl2 f* state.out3 params.lvl3 f* params.osc3-mode f* f-
+    params.lad-in f* pre f* | x |
+    state.side-lad& x g k 3.4 fmin moog-step drop
+    state.side-lad& params.mix-a params.mix-b params.mix-c params.mix-d params.mix-e moog-mix post f* ]
+  [ 0.0 ] ifte
+;
+
 ( io ctx state params -- : one output sample. )
-dsp: k-cream-voice | io ctx state:CreamState params:CreamParams -- |
+dsp: k-cream-voice | io:Io ctx state:CreamState params:CreamParams -- |
   ( LFO: TRI SQR SAW S&H, bipolar )
   state.lfo-ph params.lfo-rate params.inv-sr f* f+ | lq |
   lq wrap01 | lp |
@@ -372,9 +388,13 @@ dsp: k-cream-voice | io ctx state:CreamState params:CreamParams -- |
   fenv params.bleed f*  nz 0.0001 f* f+ | extra |
   state.dec&
     state params dt1 dt2 dt3 nz g k pre post fbx extra cr-sub
+    state params g k pre post cr-side-step | s0 |
     state params dt1 dt2 dt3 nz g k pre post fbx extra cr-sub
+    state params g k pre post cr-side-step | s1 |
     state params dt1 dt2 dt3 nz g k pre post fbx extra cr-sub
+    state params g k pre post cr-side-step | s2 |
     state params dt1 dt2 dt3 nz g k pre post fbx extra cr-sub
+    state params g k pre post cr-side-step | s3 |
   dec4  params.lad-out f* | y |
   y aenv f* -> state.y-prev
   ( VCA, velocity a gentle 6 dB, then a ~10 Hz DC block )
@@ -382,5 +402,13 @@ dsp: k-cream-voice | io ctx state:CreamState params:CreamParams -- |
   x state.dc-x f-  state.dc-y 0.9987 f*  f+ | o |
   x -> state.dc-x
   o -> state.dc-y
-  io f@64 o f+ io f!64
+  ( Two 120 Hz high passes keep the bottom of the note near center. )
+  state.side-dec& s0 s1 s2 s3 dec4 params.lad-out f* | raw |
+  raw state.side-lp1 f- | hi |
+  state.side-lp1 hi params.side-coef f* f+ -> state.side-lp1
+  hi state.side-lp2 f- | band |
+  state.side-lp2 band params.side-coef f* f+ -> state.side-lp2
+  band params.width f* aenv f* 0.5 state.vel 0.5 f* f+ f* params.level f* 2.0 f* | side |
+  io.out-l o side f+ f+ -> io.out-l
+  io.out-r o side f- f+ -> io.out-r
 ;

@@ -11,6 +11,7 @@ include "../lib/manifest.fy"
 
 : manifest
   "Mog Passenger" voice-sample machine*
+  stereo
   "k-cream-voice"       render!
   "cream-note-on"       note-on!
   "cream-note-expr"     note-expr!
@@ -89,6 +90,8 @@ include "../lib/manifest.fy"
 
   "MODEL" "LADDER" "cr-ladder" CreamParams.sweet 0 switch
     "STD" 0.0 opt  "SWEET" 1.0 opt  as-display
+
+  "OUT" "SPREAD" "cr-spread" CreamParams.width 0.0 1.0 0.0 curve-lin knob
 
   ( Sources, mixer, filter and output, then each contour with its trace. )
   "OSC 1" 2 strip

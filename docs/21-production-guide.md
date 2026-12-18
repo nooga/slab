@@ -255,6 +255,12 @@ Mog Passenger (`cream`) includes the three Amber Thread parts. Play
 answer with `amber-glass` through a plate. These presets store the
 synth settings only. For the Soft Current bass, use `broadside-light`.
 
+For width on a single Passenger voice, try SPREAD (`cr-spread`) at
+75% on `highwater`. OSC 2 leans left and free OSC 3 leans right.
+OSC 1 and the locked sub stay centered. The difference signal follows
+the filter and rolls off below 120 Hz. Summing to mono recovers the
+original voice before any downstream processing. Zero is the default.
+
 On Mog Passenger, try `honey-drop` or `dew` with alternating
 velocities of 65 and 120. VEL (`cr-vel`) reduces the filter contour depth
 on softer notes. At 127 you always get the full AMOUNT. Leave a gap
