@@ -1471,6 +1471,22 @@ Presets:
 - `warm-chord-plucks` — Warm short chord plucks
 - `wide-sunny-pad` — Wide sunny melancholic pad
 - `afterimage/horizon` — Slow detuned pad without sub, with two-voice stereo unison; Afterimage Express. Upper chord voicings leave space for bass.
+- `sodium/alley-cat` — Bass. The inverted envelope opens as the note falls away. Hold the root.
+- `sodium/bottle-green` — Pluck. A resonant droplet. Let notes overlap.
+- `sodium/curtain-call` — Keys. Bright brass scoop with a little drift. Play wide triads.
+- `sodium/eastbound` — Bass. A focused saw with an octave below. Play short low octaves.
+- `sodium/floorboard` — Bass. Long square bass with a slow moving top. Try the second octave.
+- `sodium/lifeline` — Lead. Singing saw with delayed vibrato. Hold the highest note.
+- `sodium/mirrorball` — Pluck. An octave up with a square underneath. Alternate high and low notes.
+- `sodium/pinlight` — Pluck. Glassy pulse over a quiet octave. Use broken sevenths.
+- `sodium/rubber-stamp` — Bass. Hollow pulse snap. Play gaps between the notes.
+- `sodium/shortwave` — Texture. Tuned static through the resonant filter. Try minor ninths.
+- `sodium/sodium-lamps` — Pad. A slow pulse against a steady saw. Hold a major ninth.
+- `sodium/soft-focus` — Pad. A dark bank of bowed squares. Spread both hands.
+- `sodium/soft-pedal` — Keys. A gentle square and sub. Let notes run together.
+- `sodium/square-mile` — Lead. A hollow octave with a rapid pulse shimmer.
+- `sodium/teletype` — Pluck. Dry, muted sixteenths with a little key noise.
+- `sodium/thin-air` — Pad. High filtered strings. Leave room for bass underneath.
 
 ## kit
 

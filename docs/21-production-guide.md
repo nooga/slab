@@ -250,6 +250,16 @@ Tweak after loading a preset: `track.set(cutoff=..., level=...)`. The
 most useful moves are the filter cutoff (darker sits further back),
 env amount, `age` (analog drift on juno2, cream and profit5) and level.
 
+### Factory bank auditions
+
+Slabkit accepts bank and preset together, for example
+`song.track("Sub", "juno2", preset="sodium/floorboard")`.
+These are instrument patches. They need no external effects.
+
+| Instrument | Bank | Start here |
+|---|---|---|
+| Ju-Know | Sodium | Hold an open ninth on `sodium-lamps` to hear pulse width and filter movement. Try `bottle-green` for a pitched, resonant pluck or `floorboard` for bass. |
+
 C-Beam 80 (`cs80`) starts in M BOARD mode. On CONTROL, the MASTER
 section also offers CLASSIC. Try `nocturne/meridian` on E4 and draw a
 pressure curve from 0.5 to 0.85 and back. On `nocturne/nightfall`,

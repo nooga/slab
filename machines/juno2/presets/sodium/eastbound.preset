@@ -1,0 +1,1 @@
+{"slab": "preset", "schema": 1, "machine": "juno2", "note": "Bass. A focused saw with an octave below. Play short low octaves.", "params": {"jn-model": 2, "jn-color": 0.82, "jn-age": 0.42, "jn-kybd": 0.18, "jn-hpf": 0, "jn-cutoff": 185, "jn-env": 0.29, "jn-res": 0.15, "jn-atk": 0.003, "jn-dec": 0.49, "jn-sus": 0.59, "jn-rel": 0.14, "jn-sub": 0.26, "jn-level": 0.3855}}
