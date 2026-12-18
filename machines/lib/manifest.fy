@@ -794,6 +794,15 @@ struct: AssetDesc   ptr next  ptr name  ptr ptr-offset  ptr len-offset  ptr sr-o
   _mf-append-disp
 ;
 
+( Stereo output pairs for the vectorscope and correlation meter. )
+: stereo-scope-display  ( name -- )
+  DisplayDesc.alloc
+  0 swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  33 swap DisplayDesc.kind!
+  _mf-append-disp
+;
+
 ( The mod matrix on one display [kind 18]: a row per `mod-matrix` slot,
   SOURCE -> DEST and the amount, with what the row adds now.  Edits go
   to the slots' own controls. )

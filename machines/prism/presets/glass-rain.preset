@@ -1,0 +1,16 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "prism",
+  "note": "Moving high reflections for short FM notes.",
+  "params": {
+    "pr-bass": 260,
+    "pr-cross": 1650,
+    "pr-low": 1.02,
+    "pr-high": 1.55,
+    "pr-air": 0.38,
+    "pr-motion": 0.52,
+    "pr-rate": 0.67,
+    "pr-out": -2
+  }
+}

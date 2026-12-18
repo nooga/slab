@@ -78,6 +78,7 @@ pub const builtin_machines = [_][]const u8{
     "machines/sampler/sampler.fy",
     "machines/concoction/concoction.fy",
     "machines/unfairlight/unfairlight.fy",
+    "machines/prism/prism.fy",
     "machines/shift2/shift2.fy",
     "machines/resonator2/resonator2.fy",
     "machines/buffer2/buffer2.fy",

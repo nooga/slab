@@ -6,6 +6,10 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Prism adds two-band stereo width, a bass mono filter, optional phase
+  dispersion and slow panning, a live vectorscope and mono/side monitoring.
+  Try the four presets or open the nine-track Halation demo.
+
 - The unison panel shows each voice's pitch and pan. Pick a stack size
   to resize the voice pool and use a wider stereo distribution. Existing
   stacks retain their original sound, including the former WALL option.

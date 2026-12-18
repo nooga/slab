@@ -495,6 +495,7 @@ pub const FyRawMachine = struct {
     // A scope-display's ring: the audio thread appends each block's
     // output, mono, and moves the head. UI reads an owned telemetry copy.
     has_scope: bool = false,
+    stereo_scope: bool = false,
     kit_piece: ?usize = null,
     tail_trace: ?TailTrace = null,
     show_decay: bool = false, // UI only
@@ -727,7 +728,8 @@ pub const FyRawMachine = struct {
         };
         for (desc.displays[0..desc.display_count]) |*d| {
             if (d.kind == .kit) self.kit_piece = d.offsets[0];
-            if (d.kind == .scope) self.has_scope = true;
+            if (d.kind == .scope or d.kind == .stereo_scope) self.has_scope = true;
+            if (d.kind == .stereo_scope) self.stereo_scope = true;
             if (d.kind == .decay and desc.stereo) {
                 if (prefixedCtl(self, d.sourceSlice(), "-mix")) |i|
                     self.tail_trace = .{ .mix_offset = desc.controls[i].offset };
@@ -2796,7 +2798,13 @@ fn renderImpl(state: *anyopaque, ctx: *const machine.MachineCtx, l: []f32, r: []
     if (self.desc.mode == .voice_sample) self.updateIdle();
     if (self.has_scope) {
         var h = self.scope_head.load(.monotonic);
-        for (l[0..frames], r[0..frames]) |a, b| {
+        if (self.stereo_scope) {
+            for (l[0..frames], r[0..frames]) |a, b| {
+                self.scope_buf[h % SCOPE_LEN] = a;
+                self.scope_buf[h % SCOPE_LEN + 1] = b;
+                h +%= 2;
+            }
+        } else for (l[0..frames], r[0..frames]) |a, b| {
             self.scope_buf[h % SCOPE_LEN] = (a + b) * 0.5;
             h +%= 1;
         }
@@ -3808,6 +3816,7 @@ fn itemNatural(self: *const FyRawMachine, ui: *const Ui, it: machine_desc.Layout
         .kit => .{ 456, 48 },
         .rc_env, .jp_env, .cb_env => .{ 152, 52 },
         .drums => .{ 420, 50 },
+        .stereo_scope => .{ 220, 100 },
         .pitch => .{ 184, 60 },
         .rotor => .{ 200, 68 },
         .taps => .{ 188, 64 },
@@ -4305,6 +4314,7 @@ fn drawDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void
         .drums => drawDrumDisplay(self, ui, r, disp),
         .env, .rc_env, .jp_env, .cb_env => drawEnvDisplay(self, ui, r, disp),
         .dock => drawDockDisplay(self, ui, r),
+        .stereo_scope => drawStereoScope(self, ui, r),
         .scope => drawScopeDisplay(self, ui, r),
         .matrix => drawMatrixDisplay(self, ui, r),
     }
@@ -4943,6 +4953,65 @@ fn drawEnvDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) v
         x = end;
         y = target;
     }
+}
+
+/// Stereo pairs live in the existing snapshot ring. Read the full window
+/// for correlation, and draw a bounded subset in mid/side coordinates.
+fn drawStereoScope(self: *FyRawMachine, ui: *Ui, r: Rect) void {
+    var box = ui.well(r, ui_style.well).insetXY(6, 4);
+    if (box.h < 44 or box.w < 110) return;
+    const bar = box.cutBottom(16);
+    const snap = self.display();
+    const samples = &snap.scope;
+    var ll: f64 = 0;
+    var rr: f64 = 0;
+    var lr: f64 = 0;
+    var peak: f64 = 0.02;
+    for (0..SCOPE_LEN / 2) |i| {
+        const l: f64 = samples[i * 2];
+        const right: f64 = samples[i * 2 + 1];
+        ll += l * l;
+        rr += right * right;
+        lr += l * right;
+        peak = @max(peak, @abs(l) + @abs(right));
+    }
+    const cx = box.x + @divFloor(box.w, 2);
+    const cy = box.y + @divFloor(box.h, 2);
+    const radius = @divFloor(@min(box.w, box.h), 2) - 2;
+    const dim = ui_style.vfd.alpha(54);
+    ui.rect(Rect.xywh(cx, cy - radius, 1, 2 * radius), dim);
+    ui.rect(Rect.xywh(cx - radius, cy, 2 * radius, 1), dim);
+    for ([_]i32{ -1, 1 }) |sign| {
+        ui.line(@floatFromInt(cx - radius), @floatFromInt(cy - sign * radius), @floatFromInt(cx + radius), @floatFromInt(cy + sign * radius), dim);
+    }
+    const font = &ui.fonts.legend;
+    ui.textIn(font, box.takeTop(14), "L", ui_style.text_dim, .left, false);
+    ui.textIn(font, box.takeTop(14), "R", ui_style.text_dim, .right, false);
+    const scale = @as(f64, @floatFromInt(radius)) / peak;
+    if (ll + rr > 1e-8 and std.math.isFinite(ll + rr)) {
+        ui.animate();
+        for (0..512) |i| {
+            const j = (snap.scope_head +% (i * 8)) % SCOPE_LEN;
+            const l: f64 = samples[j];
+            const right: f64 = samples[j + 1];
+            const x = cx + @as(i32, @intFromFloat(@round((right - l) * scale)));
+            const y = cy - @as(i32, @intFromFloat(@round((right + l) * scale)));
+            ui.rect(Rect.xywh(x, y, 2, 2), ui_style.vfd.alpha(@intCast(48 + i / 3)));
+        }
+    }
+    var meter = bar;
+    const value = meter.cutRight(48);
+    const center = meter.x + @divFloor(meter.w, 2);
+    ui.rect(Rect.xywh(meter.x, meter.y + 6, meter.w, 4), ui_style.well_hi);
+    ui.rect(Rect.xywh(center, meter.y + 3, 1, 10), ui_style.text_mute);
+    const den = @sqrt(ll * rr);
+    if (den > 1e-8 and std.math.isFinite(den)) {
+        const corr = std.math.clamp(lr / den, -1, 1);
+        const dx: i32 = @intFromFloat(@round(corr * @as(f64, @floatFromInt(@divFloor(meter.w, 2)))));
+        ui.rect(Rect.xywh(@min(center, center + dx), meter.y + 6, @intCast(@abs(dx)), 4), ui_style.vfd);
+        var buf: [16]u8 = undefined;
+        ui.textIn(font, value, std.fmt.bufPrint(&buf, "{d:.2}", .{corr}) catch "", ui_style.vfd_hi, .right, false);
+    } else ui.textIn(font, value, "--", ui_style.text_mute, .right, false);
 }
 
 /// The machine's output (scope-display): two cycles of the newest
@@ -11625,4 +11694,63 @@ test "Concoction LFO sync uses beats for short divisions and preserves Hz mode" 
     adoptImpl(inst);
     inst.syncRawParams(48_000, 90);
     try testing.expectApproxEqAbs(@as(f64, 2 * 32.0 / 48_000.0), inst.readParamF64(first), 1e-8);
+}
+
+test "Prism neutral, moving stereo and mono compatibility" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/prism/prism.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    var x: [8192]f32 = undefined;
+    var y: [8192]f32 = undefined;
+    var l: [8192]f32 = undefined;
+    var r: [8192]f32 = undefined;
+    for (&x, &y, 0..) |*a, *b, i| {
+        a.* = @sin(@as(f32, @floatFromInt(i)) * 0.11) * 0.25;
+        b.* = @cos(@as(f32, @floatFromInt(i)) * 0.09) * 0.25;
+    }
+    industrialStream(mach, 48000, 127, &x, &y, &l, &r);
+    try testing.expectEqualSlices(f32, &x, &l);
+    try testing.expectEqualSlices(f32, &y, &r);
+    applyControlValue(inst, "pr-motion", 0.6);
+    applyControlValue(inst, "pr-rate", 2);
+    applyControlValue(inst, "pr-air", 0.4);
+    applyControlValue(inst, "pr-bass", 140);
+    industrialStream(mach, 48000, 128, &x, &x, &l, &r);
+    var width: f32 = 0;
+    for (x, l, r) |a, b, right| {
+        try testing.expectApproxEqAbs(a, (b + right) * 0.5, 1e-6);
+        width = @max(width, @abs(b - right));
+    }
+    try testing.expect(width > 0.05);
+}
+
+test "Prism isolates the side and attenuates bass without narrowing the highs" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/prism/prism.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const n = 12000;
+    var x: [n]f32 = undefined;
+    var y: [n]f32 = undefined;
+    var l: [n]f32 = undefined;
+    var r: [n]f32 = undefined;
+    for (&x, &y, 0..) |*a, *b, i| {
+        const t = 2 * std.math.pi * @as(f64, @floatFromInt(i)) / 48000;
+        const diff = 0.2 * (@sin(40 * t) + @sin(4000 * t));
+        a.* = @floatCast(0.1 * @sin(600 * t) + diff);
+        b.* = @floatCast(0.1 * @sin(600 * t) - diff);
+    }
+    applyControlValue(inst, "pr-bass", 200);
+    applyControlValue(inst, "pr-listen", 2);
+    industrialStream(mach, 48000, 127, &x, &y, &l, &r);
+    try testing.expectEqualSlices(f32, &l, &r);
+    const tail = l[6000..];
+    try testing.expect(industrialPower(tail, 40, 48000) < 0.000025);
+    try testing.expect(industrialPower(tail, 600, 48000) < 1e-10);
+    try testing.expect(industrialPower(tail, 4000, 48000) > 0.009);
+    applyControlValue(inst, "pr-listen", 1);
+    industrialStream(mach, 48000, 256, &x, &y, &l, &r);
+    for (x, y, l, r) |a, b, left, right| {
+        try testing.expectEqual(left, right);
+        try testing.expectApproxEqAbs((a + b) * 0.5, left, 1e-6);
+    }
 }
