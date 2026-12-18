@@ -6,6 +6,9 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Fresh Mog Passenger instances start with ANALOG oscillators and the
+  SWEET ladder. Older patches keep their original circuit choices.
+
 - Prism adds two-band stereo width, a bass mono filter, optional phase
   dispersion and slow panning, a live vectorscope and mono/side monitoring.
   Try the four presets or open the nine-track Halation demo.

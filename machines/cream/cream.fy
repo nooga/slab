@@ -85,10 +85,10 @@ include "../lib/manifest.fy"
   "MIXER" "BODY" "cr-body" CreamParams.body 0.0 1.0 0.0 curve-lin knob
   "FILTER ENV" "VEL" "cr-vel" CreamParams.vel-depth 0.0 1.0 0.0 curve-lin knob
 
-  "MODEL" "VCOs" "cr-vco" CreamParams.analog 0 switch
+  "MODEL" "VCOs" "cr-vco" CreamParams.analog 1 switch
     "CLASSIC" 0.0 opt  "ANALOG" 1.0 opt  as-display
 
-  "MODEL" "LADDER" "cr-ladder" CreamParams.sweet 0 switch
+  "MODEL" "LADDER" "cr-ladder" CreamParams.sweet 1 switch
     "STD" 0.0 opt  "SWEET" 1.0 opt  as-display
 
   "OUT" "SPREAD" "cr-spread" CreamParams.width 0.0 1.0 0.0 curve-lin knob
