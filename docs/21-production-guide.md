@@ -499,6 +499,25 @@ correlation is a clue, not a pass/fail threshold. Check the mix in mono
 and listen for disappearing parts; a whole-song average can hide local
 cancellation.
 
+**Prism** starts at unity. LOW and HIGH scale the stereo difference
+below and above SPLIT (Hz). At 1 the width is unchanged. At 0 that
+band narrows toward mono. BASS rolls the difference off at 12 dB per
+octave below the chosen frequency in Hz. Zero bypasses that filter.
+Try `solid-floor` on a wide bass or a mix bus.
+
+AIR creates width from a mono source using phase dispersion. MOVE
+sweeps the image at RATE in Hz, starting from center on reset. Zero
+MOVE leaves the image stationary. Try `slow-orbit` for sustained pads
+and `glass-rain` for FM percussion. Increasing HIGH also widens the
+movement. Trim LEVEL in dB if either channel peaks too high.
+
+LISTEN switches the output between STEREO, MONO and SIDE. SIDE plays
+the half-difference through both speakers. Restore STEREO before export.
+In stereo the vertical axis shows the center and horizontal displacement
+shows the difference. The bar below shows output correlation from −1 to
++1. A vertical trace reads +1. A horizontal trace reads −1 and cancels in
+mono. The trace scales to fit, so use the channel meters to check levels.
+
 ### The master
 
 ```

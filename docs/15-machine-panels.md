@@ -337,6 +337,10 @@ percent. DLY and HOLD appear when their times are nonzero.
 - `mod-dock ( name -- )` is the modulation dock (§Modulation).
 - `matrix-display ( name -- )` is the mod matrix on one display
   (§Modulation).
+- `stereo-scope-display ( name -- )` draws a vectorscope and correlation
+  meter from the last 2048 output frames. It uses the same snapshot
+  ring as the mono scope, with interleaved pairs. Choose one scope type
+  per machine. Prism shows an example.
 - `scope-display ( name -- )` draws the machine's output: the engine
   appends each block, mono, to a ring, and the display shows two cycles
   of the newest voice's note from a rising zero crossing, scaled to fit.

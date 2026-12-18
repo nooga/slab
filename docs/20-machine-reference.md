@@ -50,6 +50,7 @@ project or preset stores (docs/19): real units for knobs, the option
 | [`multi2`](#multi2) | Multi | effect | — | `—` |
 | [`oct2`](#oct2) | Octaver | effect | — | `oct-` |
 | [`phaser2`](#phaser2) | Phaser | effect | — | `ph-` |
+| [`prism`](#prism) | Prism | effect | — | `pr-` |
 | [`resonator2`](#resonator2) | Modal Bank | effect | — | `rs-` |
 | [`rotary`](#rotary) | Rotary Speaker | effect | — | `ro-` |
 | [`sat2`](#sat2) | Saturator | effect | — | `sat-` |
@@ -2581,6 +2582,29 @@ Presets:
 - `six-stage-keys` — Slow six-stage swirl with moderate stereo motion for electric piano and pads
 - `steel-vortex` — Wide resonant twelve-stage movement for industrial foley; compensated drive
 - `twelve-stage-orbit` — Deep twelve-stage sweep; opposite stereo LFOs for sustained synths
+
+## prism
+
+**Prism**, stereo insert effect.
+
+| param | section | label | range | default | notes |
+|---|---|---|---|---|---|
+| `pr-bass` | FIELD | BASS | 0 … 400 | 0 | linear |
+| `pr-cross` | FIELD | SPLIT | 100 … 10000 | 1100 | exp |
+| `pr-low` | FIELD | LOW | 0 … 2 | 1 | linear |
+| `pr-high` | FIELD | HIGH | 0 … 2 | 1 | linear |
+| `pr-air` | DRIFT | AIR | 0 … 1 | 0 | linear |
+| `pr-motion` | DRIFT | MOVE | 0 … 1 | 0 | linear |
+| `pr-rate` | DRIFT | RATE | 0.01 … 5 | 0.12 | exp |
+| `pr-listen` | OUT | LISTEN | 0 STEREO / 1 MONO / 2 SIDE | 0 | switch |
+| `pr-out` | OUT | LEVEL | -24 … 6 | 0 | linear |
+
+Presets:
+
+- `glass-rain` — Moving high reflections for short FM notes.
+- `single-source` — Static phase dispersion for mono sources.
+- `slow-orbit` — A long sweep for sustained chords. Bass stays centered.
+- `solid-floor` — Narrow the low end and lift existing stereo detail.
 
 ## resonator2
 
