@@ -1319,11 +1319,11 @@ pub const FyRawMachine = struct {
         return if (self.desc.mode == .voice_sample) self.pool else 2;
     }
 
-    /// Melodic voice machines without host buffers or stereo voices can
-    /// stack voices (docs/08 §Unison).
+    /// Stereo stacks use independent single-voice instances only (docs/08 §Unison).
     fn canUnison(self: *const FyRawMachine) bool {
         return self.desc.mode == .voice_sample and !self.desc.note_pitch and
-            self.desc.buffer_count == 0 and !self.desc.stereo;
+            self.desc.buffer_count == 0 and
+            (!self.desc.stereo or (self.desc.voices == 1 and self.desc.shared_size == 0));
     }
 
     fn paramsPtr(self: *FyRawMachine) usize {
@@ -2996,9 +2996,10 @@ fn panVoice(self: *FyRawMachine, v: usize, y: []const IoFrame, io: []IoFrame) vo
     const g = voiceGains(self, v);
     var pk = self.voice_peak[v];
     for (io, y) |*f, s| {
-        pk = @max(pk, @abs(s.out_l));
+        const right = if (self.desc.stereo) s.out_r else s.out_l;
+        pk = @max(pk, @abs(s.out_l), @abs(right));
         f.out_l += g[0] * s.out_l;
-        f.out_r += g[1] * s.out_l;
+        f.out_r += g[1] * right;
     }
     self.voice_peak[v] = pk;
 }
@@ -10636,6 +10637,33 @@ test "unison: SPREAD widens the stack, at 0 it stays centred, the level holds" {
 
 fn passengerAttack(body: f64, depth: f64, velocity: f32, analog: bool) ![512]f32 {
     return passengerAttackAt(body, depth, velocity, analog, false, 0.45, 0.35);
+}
+
+test "Passenger oscillator spread preserves the center including stacked voices" {
+    for ([_]u8{ 1, 3 }) |count| {
+        var dry: [512]f32 = undefined;
+        for ([_]f64{ 0, 1 }) |spread| {
+            const inst = try FyRawMachine.create(testing.allocator, "machines/cream/cream.fy");
+            const mach = inst.machineInterface();
+            defer mach.deinit.?(mach.state, testing.allocator);
+            const u = mach.unison.?;
+            u.setCount(count);
+            u.setSpread(0);
+            applyControlValue(inst, "cr-spread", spread);
+            applyControlValue(inst, "cr-osc3-mode", 1);
+            applyControlValue(inst, "cr-lvl3", 0.3);
+            var l: [512]f32 = @splat(0);
+            var r: [512]f32 = @splat(0);
+            uniBlock(mach, &.{uniNote(.note_on, 48)}, &l, &r);
+            if (spread == 0) dry = l;
+            var width: f32 = 0;
+            for (l, r, dry) |a, b, mid| {
+                try testing.expectApproxEqAbs(mid, (a + b) * 0.5, 0.000001);
+                width = @max(width, @abs(a - b));
+            }
+            try testing.expect(if (spread == 0) width == 0 else width > 0.001);
+        }
+    }
 }
 
 fn passengerAttackAt(body: f64, depth: f64, velocity: f32, analog: bool, sweet: bool, drive: f64, emphasis: f64) ![512]f32 {

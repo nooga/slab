@@ -98,8 +98,9 @@ Default: `oldest-release` (prefer voices already releasing).
 Built (`src/machines/fy_raw_machine.zig`, `machine.Unison`). The host
 plays each note on a group of the machine's own voices, so any melodic
 voice machine stacks without changing its DSP. Drum machines
-(`note-pitch`), stereo voices and machines with host buffers don't take
-it (`Machine.unison` is null).
+(`note-pitch`) and machines with host buffers are excluded. Stereo
+instruments can stack when they have one native voice and no shared
+state. Each clone keeps both channels through the host pan gains.
 
 **Settings.** The instrument's titlebar has a **UNI** chip (`UNI 4` with
 its LED lit when on). It opens a small panel (`src/ui/unison_panel.zig`):
