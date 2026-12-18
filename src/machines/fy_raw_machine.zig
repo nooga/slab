@@ -8844,8 +8844,9 @@ test "limiter2: a transient over the ceiling is ramped down in the lookahead, no
     try testing.expect(max_step < 0.01);
 }
 
-test "Profit-5, Juno, chorus and Passenger restore missing switches with legacy sound and honor explicit settings" {
+test "Juniper, Profit-5, Juno, chorus and Passenger restore missing switches with legacy sound and honor explicit settings" {
     for ([_]struct { []const u8, []const u8, []const u8, f64 }{
+        .{ "machines/jp8/jp8.fy", "jp-model", "JpParams.model", 1 },
         .{ "machines/profit5/profit5.fy", "p5-ftype", "P5Params.ftype", 3 },
         .{ "machines/cream/cream.fy", "cr-vco", "CreamParams.analog", 1 },
         .{ "machines/cream/cream.fy", "cr-ladder", "CreamParams.sweet", 1 },
@@ -8859,7 +8860,7 @@ test "Profit-5, Juno, chorus and Passenger restore missing switches with legacy 
         inst.syncRawParams(48_000, 120);
         try testing.expectEqual(case[3], inst.readParamF64(offset));
         try testing.expectEqual(@as(f64, 0), machine.Machine.savedDefault(case[1], case[3]));
-        const saved = try std.json.parseFromSlice(std.json.Value, testing.allocator, "{\"params\":{\"jn-model\":2,\"chorus-lpf\":1,\"cr-vco\":1,\"cr-ladder\":1,\"p5-ftype\":3}}", .{});
+        const saved = try std.json.parseFromSlice(std.json.Value, testing.allocator, "{\"params\":{\"jn-model\":2,\"chorus-lpf\":1,\"cr-vco\":1,\"cr-ladder\":1,\"p5-ftype\":3,\"jp-model\":1}}", .{});
         defer saved.deinit();
         mach.restoreLegacySwitches(saved.value.object);
         adoptImpl(inst);
@@ -11842,4 +11843,32 @@ test "Profit-5 Rev 3 keeps oscillator phases bounded under stacked audio-rate Po
             try testing.expect(phase >= 0 and phase < 1);
         }
     }
+}
+
+test "Juniper IR3109 second pole passes more top end and both taps stay bounded" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/jp8/jp8.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    applyControlValue(inst, "jp-mix", 0);
+    applyControlValue(inst, "jp-env-mod", 0);
+    applyControlValue(inst, "jp-kf", 0);
+    applyControlValue(inst, "jp-age", 0);
+    applyControlValue(inst, "jp-cutoff", 3);
+    var power: [2]f64 = undefined;
+    var l: [12000]f32 = undefined;
+    var r: [256]f32 = undefined;
+    for (0..4) |i| {
+        mach.reset(mach.state);
+        applyControlValue(inst, "jp-slope", @floatFromInt(i % 2));
+        applyControlValue(inst, "jp-res", if (i < 2) 0 else 10);
+        const on = [_]machine.NoteEvent{uniNote(.note_on, 69)};
+        var start: usize = 0;
+        while (start < l.len) : (start += r.len) {
+            const n = @min(r.len, l.len - start);
+            uniBlock(mach, if (start == 0) &on else &.{}, l[start..][0..n], r[0..n]);
+        }
+        for (l) |sample| try testing.expect(std.math.isFinite(sample) and @abs(sample) < 2);
+        if (i < 2) power[i] = industrialPower(l[6000..], 1320, 48000);
+    }
+    try testing.expect(power[1] > 0.000001 and power[1] > 4 * power[0]);
 }

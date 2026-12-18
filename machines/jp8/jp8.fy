@@ -96,12 +96,14 @@ include "../lib/manifest.fy"
   "PORTA" "TIME" "jp-porta-t" JpParams.porta-t 0.0 3.0 0.15 curve-pow knob
   "MASTER" "TUNE"   "jp-tune" JpParams.tune -50.0 50.0 0.0 curve-lin knob
   "MASTER" "AGE"    "jp-age"  JpParams.age 0.0 1.0 0.3 curve-lin knob
+  "MASTER" "MODEL" "jp-model" JpParams.model 1 switch
+    "CLASSIC" 0.0 opt  "IR3109" 1.0 opt  as-list
   "MASTER" "VOLUME" "jp-vol"  JpParams.vol 0.0 1.0 0.7 curve-pow knob
 
   "LFO" 3 strip  "VCO MOD" 3 strip  "VCO-1" 3 strip  "VCO-2" 5 strip
   "PWM" 2 strip  "MIX" 1 strip  "HPF" 1 strip  "VCF" 7 strip  "VCA" 2 strip
   "ENV-1" 6 strip  "ENV-2" 5 strip
-  "BENDER" 3 strip  "PORTA" 1 strip  "MASTER" 1 strip
+  "BENDER" 3 strip  "PORTA" 1 strip  "MASTER" 2 strip
 
   "ENV 1" "ENV-1" JpState.e1 JpEnv.level + JpState.e1 JpEnv.stage + JpState.ekf jp-env-display
   "ENV 2" "ENV-2" JpState.e2 JpEnv.level + JpState.e2 JpEnv.stage + JpState.ekf jp-env-display
@@ -114,7 +116,7 @@ include "../lib/manifest.fy"
     0.45 cell  "PWM" 1.0 item
     0.25 cell  "MIX" 1.0 item
     0.6 cell  "BENDER" 1.0 item
-    0.3 cell  "MASTER" 1.0 item
+    0.55 cell  "MASTER" 1.0 item
   1.0 row
     0.25 cell  "HPF" 1.0 item
     1.2 cell  "VCF" 1.0 item

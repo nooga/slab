@@ -6,6 +6,11 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Juniper-8 starts in IR3109 mode. Try both filter slopes and the 18
+  new Aurora presets. Restored the second oscillator on 13 factory
+  patches and adjusted Lo Brass and Lo Strings against recordings.
+  Older projects and user presets keep their Classic sound.
+
 - Profit-5 gains Halation, a bank of 40 REV 3 presets including eight
   basses, eight plucks and five dark textures. Each includes a playing tip.
 

@@ -1342,6 +1342,7 @@ Presets:
 | `jp-porta-t` | PORTA | TIME | 0 … 3 | 0.15 | pow |
 | `jp-tune` | MASTER | TUNE | -50 … 50 | 0 | linear |
 | `jp-age` | MASTER | AGE | 0 … 1 | 0.3 | linear |
+| `jp-model` | MASTER | MODEL | 0 CLASSIC / 1 IR3109 | 1 | switch |
 | `jp-vol` | MASTER | VOLUME | 0 … 1 | 0.7 | pow |
 
 Presets:

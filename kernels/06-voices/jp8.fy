@@ -41,6 +41,7 @@ include "../01-oscillators/primitives/shapes.fy"
 include "../01-oscillators/primitives/vco.fy"
 include "../03-envelopes/primitives/env_rc.fy"
 include "../04-filters/ota_cascade.fy"
+include "../04-filters/ir3109.fy"
 include "../08-analog/analog.fy"
 
 :: JP-OCTC 8.031359713524661 ;      ( log2 261.63 Hz: C2 on Roland's keyboard, middle C )
@@ -71,6 +72,9 @@ ustruct: JpState
   JpEnv e1
   JpEnv e2
   JpVcf vcf
+  LadderState ir
+  f64 fb-dc  f64 skew
+  f64 rate1  f64 rate2
   Hb4 h4
   Hb9 h9
   Drift dr1  Drift dr2
@@ -99,6 +103,7 @@ ustruct: JpParams
   ( performance )
   f64 bend  f64 bend-vco  f64 bend-v1  f64 bend-v2  f64 bend-vcf   ( lever -1..1, 0..10, 0/1, 0/1, 0..10 )
   f64 porta  f64 porta-t  f64 tune  f64 age  f64 vol              ( 0/1, s, cents, 0..1, 0..1 )
+  f64 model
   ( shared state the note hooks keep )
   f64 gates 16
   f64 lfo-trig
@@ -211,7 +216,16 @@ dsp: jp-filt | state:JpState params:JpParams x g k -- y |
   state.hpf-lp | l0 |
   l0  x l0 f- params.hpa f*  f+ | l |
   l -> state.hpf-lp
-  state.vcf&  x l f- JP-IN f*  g k  params.vcf-hpa jp-vcf | p2 p4 |
+  x l f- JP-IN f* | input |
+  params.model 0.5 f> [
+    ( The two outputs share a feedback loop around all four poles.
+      Keep the board's 3.4 Hz AC coupling in the resonance path. )
+    state.ir& input g k 1.18 2.45 state.skew state.fb-dc ir3109-step | lo deep fb |
+    state.fb-dc fb state.fb-dc f- 1.0 params.vcf-hpa f- f* f+ -> state.fb-dc
+    lo deep
+  ] [
+    state.vcf& input g k params.vcf-hpa jp-vcf
+  ] ifte | p2 p4 |
   p4  p2 p4 f- params.p2w f*  f+
 ;
 
@@ -277,8 +291,10 @@ dsp: jp-block-prepare | ctx:Ctx state params:JpParams -- |
   ps 1.5 f>  pd 0.0 select -> params.pw-env
   ( SOURCE MIX: one pot between the two )
   params.mix 0.1 f* | mx |
-  1.0 mx f- -> params.m1
-  mx -> params.m2
+  ( Partial compensation for independent phases at the pot centre. )
+  params.model 0.5 f>  1.0 mx 1.0 mx f- f* 1.12 f* f+  1.0 select | trim |
+  1.0 mx f- trim f* -> params.m1
+  mx trim f* -> params.m2
   ( HPF: 6 dB, 15 Hz to ~2.7 kHz, our guess at the slider's law )
   params.hpf 0.75 f* exp2 15.0 f* 6.283185307179586 f* osr2 f/ | wh |
   1.0  wh fneg exp  f- -> params.hpa
@@ -335,9 +351,16 @@ dsp: jp-note-on | ctx:Ctx state:JpState params:JpParams -- |
   state.noise-rng& v 37.0 f+ rand-seed-once
   ( unison: a fresh voice starts at the host's phase, not 0 )
   state.ph1 0.0 f=  ctx.phase  state.ph1  select -> state.ph1
-  state.ph2 0.0 f=  ctx.phase 2.618 f* ffrac  state.ph2  select -> state.ph2
+  ( Free VCO-2 start for independent boards. Respect host unison phase. )
+  params.model 0.5 f> ctx.phase 0.0 f= and
+    v 6.0 spread 0.5 f* 1.19 f+ ffrac  ctx.phase 2.618 f* ffrac select | start2 |
+  state.ph2 0.0 f=  start2  state.ph2  select -> state.ph2
   ( AGE: this voice's parts, the same way every time )
   params.age | ag |
+  params.model 0.5 f> ag 0.0 select | tol |
+  v 7.0 spread tol f* 0.065 f* 1.0 f+ -> state.rate1
+  v 8.0 spread tol f* 0.045 f* 1.0 f+ -> state.rate2
+  v 9.0 spread tol f* 0.016 f* -> state.skew
   v 1.0 spread 0.5 f* 0.5 f+  ag f* 0.2 f* -> state.curve1
   v 2.0 spread 0.5 f* 0.5 f+  ag f* 0.2 f* -> state.curve2
   v 4.0 spread ag f* 0.08 f* -> state.cut-sp
@@ -387,8 +410,8 @@ dsp: k-jp-voice | io ctx state:JpState params:JpParams -- |
   ( envelopes; KEY FOLLOW per envelope )
   params.e1-kf 0.5 f>  state.ekf 1.0 select | m1 |
   params.e2-kf 0.5 f>  state.ekf 1.0 select | m2 |
-  state.e1& params.e1ca params.e1cd params.e1sus params.e1cr m1 jp-env | e1u |
-  state.e2& params.e2ca params.e2cd params.e2sus params.e2cr m2 jp-env | e2 |
+  state.e1& params.e1ca params.e1cd params.e1sus params.e1cr m1 state.rate1 f* jp-env | e1u |
+  state.e2& params.e2ca params.e2cd params.e2sus params.e2cr m2 state.rate2 f* jp-env | e2 |
   e1u params.e1s f* | e1 |
   ( portamento, in octaves )
   state.oct  state.target-oct state.oct f-  params.glide-c f*  f+ | oct |
@@ -399,7 +422,10 @@ dsp: k-jp-voice | io ctx state:JpState params:JpParams -- |
   oct params.r1 f+  lfo params.vl1 f* f+  e1 params.ve1 f* f+  params.b1 f+  d1 f+
     exp2 params.inv-osr4 f* | dt1 |
   oct params.lowk f*  params.lowo f+  params.r2 f+  lfo params.vl2 f* f+  e1 params.ve2 f* f+  params.b2 f+  d2 f+
-    exp2 params.inv-osr4 f* | dt2 |
+    exp2 params.inv-osr4 f* | raw2 |
+  ( At extreme bends and octave settings keep VCO-2 inside the
+    single-wrap phase accumulator, like VCO-1. )
+  params.model 0.5 f> raw2 0.45 fmin raw2 select | dt2 |
   ( PWM: both VCOs' pulses, from the LFO, the slider or ENV-1 )
   0.5
     params.pw-man
@@ -415,7 +441,14 @@ dsp: k-jp-voice | io ctx state:JpState params:JpParams -- |
     params.bvcf f+
     state.cut-sp f+
   exp2 | fc |
-  fc params.osr2 params.res-k ota-coeffs | g kr |
+  params.model 0.5 f> [
+    ( Prewarp for the 2x TPT core. Keep the hardware trim just below
+      the small-signal oscillation threshold of four. )
+    fc params.osr2 0.34 f* fmin 3.141592653589793 f* params.osr2 f/ tan-warp
+    params.res-k 4.0 f*
+  ] [
+    fc params.osr2 params.res-k ota-coeffs
+  ] ifte | g kr |
   ( the resonance's passband loss, partly made up: our guess )
   1.0 kr 0.3 f* f+  JP-OUT f* | mk |
   state.h9&

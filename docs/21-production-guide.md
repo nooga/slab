@@ -250,6 +250,19 @@ Tweak after loading a preset: `track.set(cutoff=..., level=...)`. The
 most useful moves are the filter cutoff (darker sits further back),
 env amount, `age` (analog drift on juno2, cream and profit5) and level.
 
+Juniper-8 (`jp8`) starts in IR3109 mode. Select CLASSIC under MASTER
+to compare the old voice. Try `song.track("Strings", "jp8", preset="aurora/silk-road")`.
+Switch SLOPE between 12 and 24 dB on a held chord to hear the difference
+between the second and fourth filter outputs.
+
+| Part | Aurora presets | Playing tip |
+|---|---|---|
+| Bass | deep-blue, panther, torque, night-bus | Play a slow A1 riff and sustain the last note to hear the pulse move. |
+| Plucks | crystal-radio, opal, laser-harp, celeste | Play broken ninths from A3 to E5. |
+| Pads | silk-road, ion-tail, pacific, eclipse | Hold a wide chord for four seconds on ion-tail. |
+| Brass and leads | grand-prix, flashbulb, sunflare, blue-hour | Try short chords on flashbulb and a single sustained melody on sunflare. |
+| Textures | polar-night, white-dwarf | Hold an open fifth and ride the cutoff slowly. |
+
 Profit-5 (`profit5`) starts on REV 3. Use TYPE in FILTER to compare
 with the original P5. For a dry oscillator check, bring OSC B down in
 the mixer, turn RES, ENV, KBD and HEAT to zero, open CUTOFF and step
