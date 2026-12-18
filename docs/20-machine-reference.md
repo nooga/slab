@@ -916,6 +916,7 @@ Presets:
 | `cb-porta-t` | PITCH | TIME | 0.00017 … 0.16 | 0.01 | exp |
 | `cb-sus-mode` | SUSTAIN | MODE | 0 OFF / 1 I / 2 II | 0 | switch |
 | `cb-sus-t` | SUSTAIN | TIME | 0.01 … 10.24 | 2 | exp |
+| `cb-board` | MASTER | VOICE | 0 CLASSIC / 1 M BOARD | 1 | switch |
 | `cb-age` | MASTER | AGE | 0 … 1 | 0.5 | linear |
 
 Presets:

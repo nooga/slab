@@ -8844,8 +8844,9 @@ test "limiter2: a transient over the ceiling is ramped down in the lookahead, no
     try testing.expect(max_step < 0.01);
 }
 
-test "Juniper, Profit-5, Juno, chorus and Passenger restore missing switches with legacy sound and honor explicit settings" {
+test "C-Beam, Juniper, Profit-5, Juno, chorus and Passenger restore missing switches with legacy sound and honor explicit settings" {
     for ([_]struct { []const u8, []const u8, []const u8, f64 }{
+        .{ "machines/cs80/cs80.fy", "cb-board", "CbParams.board", 1 },
         .{ "machines/jp8/jp8.fy", "jp-model", "JpParams.model", 1 },
         .{ "machines/profit5/profit5.fy", "p5-ftype", "P5Params.ftype", 3 },
         .{ "machines/cream/cream.fy", "cr-vco", "CreamParams.analog", 1 },
@@ -8860,7 +8861,7 @@ test "Juniper, Profit-5, Juno, chorus and Passenger restore missing switches wit
         inst.syncRawParams(48_000, 120);
         try testing.expectEqual(case[3], inst.readParamF64(offset));
         try testing.expectEqual(@as(f64, 0), machine.Machine.savedDefault(case[1], case[3]));
-        const saved = try std.json.parseFromSlice(std.json.Value, testing.allocator, "{\"params\":{\"jn-model\":2,\"chorus-lpf\":1,\"cr-vco\":1,\"cr-ladder\":1,\"p5-ftype\":3,\"jp-model\":1}}", .{});
+        const saved = try std.json.parseFromSlice(std.json.Value, testing.allocator, "{\"params\":{\"jn-model\":2,\"chorus-lpf\":1,\"cr-vco\":1,\"cr-ladder\":1,\"p5-ftype\":3,\"jp-model\":1,\"cb-board\":1}}", .{});
         defer saved.deinit();
         mach.restoreLegacySwitches(saved.value.object);
         adoptImpl(inst);
@@ -11871,4 +11872,37 @@ test "Juniper IR3109 second pole passes more top end and both taps stay bounded"
         if (i < 2) power[i] = industrialPower(l[6000..], 1320, 48000);
     }
     try testing.expect(power[1] > 0.000001 and power[1] > 4 * power[0]);
+}
+
+test "C-Beam M Board stays bounded with both filters at full resonance" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/cs80/cs80.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    applyControlValue(inst, "cb-reso", 10);
+    applyControlValue(inst, "cb1-saw", 1);
+    applyControlValue(inst, "cb1-sqr", 1);
+    applyControlValue(inst, "cb1-pw", 6);
+    applyControlValue(inst, "cb1-a-a", 0.01);
+    applyControlValue(inst, "cb1-il", 8);
+    applyControlValue(inst, "cb1-al", 10);
+    applyControlValue(inst, "cb1-f-a", 0.06);
+    applyControlValue(inst, "cb1-f-d", 0.3);
+    applyControlValue(inst, "cb1-hpf", 2);
+    applyControlValue(inst, "cb1-lpf", 8);
+    applyControlValue(inst, "cb-age", 1);
+    var l: [256]f32 = undefined;
+    var r: [256]f32 = undefined;
+    for ([_]f32{ 28, 68, 109 }) |pitch| {
+        mach.reset(mach.state);
+        const on = [_]machine.NoteEvent{uniNote(.note_on, pitch)};
+        var peak: f32 = 0;
+        for (0..96) |i| {
+            uniBlock(mach, if (i == 0) &on else &.{}, &l, &r);
+            for (l, r) |a, b| {
+                try testing.expect(std.math.isFinite(a) and std.math.isFinite(b));
+                peak = @max(peak, @abs(a), @abs(b));
+            }
+        }
+        try testing.expect(peak > 0.001 and peak < 2);
+    }
 }

@@ -145,12 +145,14 @@ include "../lib/manifest.fy"
   "SUSTAIN" "MODE" "cb-sus-mode" CbParams.sus-mode 0 switch
     "OFF" 0.0 opt  "I" 1.0 opt  "II" 2.0 opt  as-list
   "SUSTAIN" "TIME" "cb-sus-t"    CbParams.sus-t 0.01 10.24 2.0 curve-exp knob
+  "MASTER" "VOICE" "cb-board" CbParams.board 1 switch
+    "CLASSIC" 0.0 opt  "M BOARD" 1.0 opt  as-list
   "MASTER" "AGE"   "cb-age"      CbParams.age 0.0 1.0 0.5 curve-lin knob
 
   "VCO I" 7 strip  "VCF I" 9 strip  "VCA I" 7 strip  "TOUCH I" 2 strip
   "VCO II" 7 strip  "VCF II" 9 strip  "VCA II" 7 strip  "TOUCH II" 2 strip
   "SUB OSC" 5 strip  "TOUCH RESPONSE" 4 strip  "KEYBOARD" 4 strip
-  "RING MOD" 5 strip  "CHORUS" 3 strip  "MASTER" 5 strip
+  "RING MOD" 5 strip  "CHORUS" 3 strip  "MASTER" 6 strip
   "PITCH" 4 strip  "SUSTAIN" 2 strip
   "VCF I EG" "VCF I" CbState.c1 CbChan.fy + CbState.c1 CbChan.fstage + cb-env-display
   "VCA I EG" "VCA I" CbState.c1 CbChan.ay + CbState.c1 CbChan.astage + cb-env-display
@@ -181,7 +183,7 @@ include "../lib/manifest.fy"
       1.0 cell  "RING MOD" 1.0 item
     1.0 row
       0.55 cell  "CHORUS" 1.0 item
-      0.75 cell  "MASTER" 1.0 item
+      0.95 cell  "MASTER" 1.0 item
       0.75 cell  "PITCH" 1.0 item
       0.55 cell  "SUSTAIN" 1.0 item
       0.6 cell  "SCOPE" 1.0 item
