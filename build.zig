@@ -111,7 +111,9 @@ fn configureNativeDeps(b: *std.Build, mod: *std.Build.Module, target: std.Build.
     mod.addLibraryPath(.{ .cwd_relative = "/opt/homebrew/lib" });
     mod.linkSystemLibrary("raylib", .{});
     // LAME for MP3 export, static: the installed app needs no Homebrew.
+    // LAME 4.x's decoder needs libmpg123; link it static too.
     mod.addObjectFile(.{ .cwd_relative = "/opt/homebrew/lib/libmp3lame.a" });
+    mod.addObjectFile(.{ .cwd_relative = "/opt/homebrew/lib/libmpg123.a" });
 
     // miniaudio — vendored single-header, single-TU.
     mod.addCSourceFile(.{
