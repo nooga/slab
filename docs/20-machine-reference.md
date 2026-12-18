@@ -793,8 +793,8 @@ Presets:
 | `cr-fbk` | OUT | FEEDBK | 0 … 1 | 0 | linear |
 | `cr-body` | MIXER | BODY | 0 … 1 | 0 | linear |
 | `cr-vel` | FILTER ENV | VEL | 0 … 1 | 0 | linear |
-| `cr-vco` | MODEL | VCOs | 0 CLASSIC / 1 ANALOG | 0 | switch |
-| `cr-ladder` | MODEL | LADDER | 0 STD / 1 SWEET | 0 | switch |
+| `cr-vco` | MODEL | VCOs | 0 CLASSIC / 1 ANALOG | 1 | switch |
+| `cr-ladder` | MODEL | LADDER | 0 STD / 1 SWEET | 1 | switch |
 | `cr-spread` | OUT | SPREAD | 0 … 1 | 0 | linear |
 
 Presets:

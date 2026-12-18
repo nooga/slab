@@ -8844,8 +8844,10 @@ test "limiter2: a transient over the ceiling is ramped down in the lookahead, no
     try testing.expect(max_step < 0.01);
 }
 
-test "Juno and chorus restore missing switches with legacy sound and honor explicit settings" {
+test "Juno, chorus and Passenger restore missing switches with legacy sound and honor explicit settings" {
     for ([_]struct { []const u8, []const u8, []const u8, f64 }{
+        .{ "machines/cream/cream.fy", "cr-vco", "CreamParams.analog", 1 },
+        .{ "machines/cream/cream.fy", "cr-ladder", "CreamParams.sweet", 1 },
         .{ "machines/juno2/juno2.fy", "jn-model", "JunoParams.model", 2 },
         .{ "machines/chorus2/chorus2.fy", "chorus-lpf", "ChorusParams.lpf", 1 },
     }) |case| {
@@ -8856,7 +8858,7 @@ test "Juno and chorus restore missing switches with legacy sound and honor expli
         inst.syncRawParams(48_000, 120);
         try testing.expectEqual(case[3], inst.readParamF64(offset));
         try testing.expectEqual(@as(f64, 0), machine.Machine.savedDefault(case[1], case[3]));
-        const saved = try std.json.parseFromSlice(std.json.Value, testing.allocator, "{\"params\":{\"jn-model\":2,\"chorus-lpf\":1}}", .{});
+        const saved = try std.json.parseFromSlice(std.json.Value, testing.allocator, "{\"params\":{\"jn-model\":2,\"chorus-lpf\":1,\"cr-vco\":1,\"cr-ladder\":1}}", .{});
         defer saved.deinit();
         mach.restoreLegacySwitches(saved.value.object);
         adoptImpl(inst);
@@ -10740,8 +10742,8 @@ fn passengerAttackAt(body: f64, depth: f64, velocity: f32, analog: bool, sweet: 
     defer mach.deinit.?(mach.state, testing.allocator);
     applyControlValue(inst, "cr-body", body);
     applyControlValue(inst, "cr-vel", depth);
-    if (analog) applyControlValue(inst, "cr-vco", 1);
-    if (sweet) applyControlValue(inst, "cr-ladder", 1);
+    applyControlValue(inst, "cr-vco", if (analog) 1 else 0);
+    applyControlValue(inst, "cr-ladder", if (sweet) 1 else 0);
     applyControlValue(inst, "cr-drive", drive);
     applyControlValue(inst, "cr-emphasis", emphasis);
     var note = uniNote(.note_on, 48);

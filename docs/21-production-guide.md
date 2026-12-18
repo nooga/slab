@@ -272,7 +272,8 @@ the signal sent back through FEEDBACK. DRIVE sets the level into the
 ladder. Trim LEVEL when comparing settings. Both new controls default
 to zero, preserving the original response.
 
-The VCOs switch in MODEL (`cr-vco`) selects CLASSIC (0, the default
+New Passenger instances start with ANALOG oscillators and the SWEET
+ladder. The VCOs switch in MODEL (`cr-vco`) selects CLASSIC (0, the default
 for patches without this parameter) or ANALOG (1) for all three
 oscillators. ANALOG shifts the triangle peak, bows the saw and slightly
 offsets pulse widths. Each oscillator has its own output buffer with
@@ -285,7 +286,7 @@ Start with a single saw, DRIVE at 0.15, EMPH around 0.6 and BODY at zero.
 SWEET biases the ladder input pair, eases the middle of the resonance
 range and moves part of the BASS compensation to the filter output.
 Its effect fades above 0.25 DRIVE or 0.8 EMPH. At DRIVE 0.65 or EMPH 1
-the response matches STD (0), the default for new and existing patches.
+the response matches STD (0), the fallback for patches without `cr-ladder`.
 Check output peaks as you switch, especially with several oscillators.
 
 On Ju-Know, raise `color` for more contrast between the attack and tail
