@@ -1674,7 +1674,7 @@ Presets:
 | `p5-lvl-a` | MIXER | OSC A | 0 … 1 | 1 | pow |
 | `p5-lvl-b` | MIXER | OSC B | 0 … 1 | 0.8 | pow |
 | `p5-lvl-n` | MIXER | NOISE | 0 … 1 | 0 | pow |
-| `p5-ftype` | FILTER | TYPE | 0 P5 / 1 OB / 2 OB BP | 0 | switch |
+| `p5-ftype` | FILTER | TYPE | 0 P5 / 1 OB / 2 OB BP / 3 REV 3 | 3 | switch |
 | `p5-cutoff` | FILTER | CUTOFF | 20 … 18000 | 1600 | exp |
 | `p5-res` | FILTER | RES | 0 … 1.1 | 0.15 | linear |
 | `p5-env` | FILTER | ENV | 0 … 1 | 0.35 | linear |
