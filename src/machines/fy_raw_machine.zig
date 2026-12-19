@@ -7666,6 +7666,23 @@ fn fm86ResidualDb(x: []const f32, hz: f64, t0: f64, t1: f64) f64 {
     return 10.0 * std.math.log10(r / e + 1e-30);
 }
 
+test "FM-86 chip engines start a fresh quiet carrier without a full-scale attack" {
+    // At low output level even the first 64-sample ramp must stay quiet.
+    // Zeroed attenuation used to start the first block at maximum gain.
+    for ([_]f64{ 1, 2 }) |engine| {
+        const inst = try fm86Patch(&.{ .{ "op1-ol", 45 }, .{ "engine", engine } });
+        defer inst.machineInterface().deinit.?(inst, testing.allocator);
+        var buf: [4096]f32 = undefined;
+        fm86Note(inst, 69, 0.8, 1.0, &buf);
+        var attack: f32 = 0;
+        var body: f32 = 0;
+        for (buf[0..64]) |v| attack = @max(attack, @abs(v));
+        for (buf[512..]) |v| body = @max(body, @abs(v));
+        try testing.expect(body > 0);
+        try testing.expect(attack < 1.5 * body);
+    }
+}
+
 test "FM-86's DX7 engines keep MODERN's level and add the chips' noise" {
     // A lone sine carrier, loud and quiet: the DX7 engines must sound at
     // MODERN's level, and add noise that grows as the note gets quieter,
