@@ -1213,6 +1213,26 @@ Presets:
 Presets:
 
 - `afterimage/prism-answer` — Sparse FM glass accents with restrained feedback; Afterimage Express. Dry, before chorus, EQ and makeup gain.
+- `nightshift/belfry` — Tubular bell. Play isolated notes around C4 for a long bronze tail.
+- `nightshift/blue-steel` — Vibraphone. A soft mallet gives way to slow motor tremolo. Let the chords overlap.
+- `nightshift/boardwalk` — Bright electric grand. Octave hammer, woody mids and a quick release for house stabs.
+- `nightshift/body-double` — Hard dance bass. A clean low octave under a hollow, growling fifth.
+- `nightshift/chromatic` — Harmonica. Lean into a high note and wait for the vibrato.
+- `nightshift/cirrus` — Air choir. Hold open voicings for a slow shift from oo to ah.
+- `nightshift/concierge` — Ballad piano. Soft ninths give a rounded reed. Lean into the top voice for a silver tine.
+- `nightshift/hot-section` — Brass section. Hit short chords hard for a double tongue.
+- `nightshift/icicle` — Glass pluck. A brittle strike resolves to a pure octave. Try a dotted eighth echo.
+- `nightshift/jetty` — Drawbar organ. A high percussion tab over a hollow lower manual.
+- `nightshift/low-light` — Mellow tremolo piano. Warm low mids for sparse voicings behind a singer.
+- `nightshift/night-busker` — Finger bass. Rounded fundamental, small fret buzz and a long sustain.
+- `nightshift/pearl-diver` — Wide beating tines. A pair of upper partials drifts above the body of a long chord.
+- `nightshift/rip-current` — Vocal bass. Hold A2 for a beat, then strike the octave hard.
+- `nightshift/rosewood` — Marimba. Hard notes expose the short, hollow fourth harmonic above a wooden knock.
+- `nightshift/silver-screen` — String ensemble. Bow noise recedes as the octave swells.
+- `nightshift/snapback` — Popped string and a tight palm mute. Leave a gap between sixteenths.
+- `nightshift/strike-zone` — Hard fusion tines. Dig in above velocity 95 for a short metallic crack over a sustained bark.
+- `nightshift/thumbprint` — Slap bass. Play ghost notes below 60 and pop the octave above 110.
+- `nightshift/water-clock` — Bell flute. A breathy reed takes over from the struck glass while the key stays down.
 - `slab/bass` — Slab: rubber bass. A pick click and a thump on the attack, then a round, slightly hollow sustain that holds while the key is down; velocity opens the thump.
 - `slab/bell-pad` — Slab: bell pad. A soft bell strike that fades into a slow, detuned swell; hold chords.
 - `slab/bells` — Slab: struck bells. A clangorous, inharmonic strike that fades to a nearly pure ring over several seconds; the third carrier adds a high shimmer.
