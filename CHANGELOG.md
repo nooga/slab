@@ -6,6 +6,9 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- FM-7.11 no longer clicks on the first note of each voice in DX7 and
+  DX7 II mode. Modern is unchanged.
+
 - Verb opens on a dense Hall. Room and Hall gain smoothly wandering delays,
   Bloom shapes the onset in all three spaces, and Afterglow adds 12 presets.
   Existing projects retain their original reverb.
