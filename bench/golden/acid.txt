@@ -1,5 +1,5 @@
 # bench goldens for acid: case sha256(f32 L ++ f32 R) [nonharm_db thd_db]
-notes 8bc59d45b766ad9007c4db1dbfcdd24b75f1c631ccc33814cc4ea2cc68ca9f61
-velocity b52ab388bda9c4e65b9ebf3b22a557d2771ad44628677afb3fd1ac0e190fccfd
-held 35a9aa5abc0a2babbc8df5521f5f2bd9614e162a47bd05b034765f7a33802a9c -76.1 5.5
-high 0cd64ed21d5ec2f2fb40eb5b4fbcf3d60c2435d8efaf6f3f7a79a694ac46c5b1 -48.3 1.5
+notes e0136bdd7c75466a3554c94e790481417fb42ff131ad1223479fa60dbaab9e16
+velocity ce0d2a852efa04f5a3006fb13cbe43b7d3ddc54b9dfaba430e5d222128d1e5a2
+held 3b82756537a9cceb6881438f5911dedd03c4a2ac778e3e98c4e9e3a221d6258d -78.1 0.9
+high 2f5e4e8cb2bd833eae6c80d37f0d9c73a0af2b7f62fd0bd9b638b3b94e6e48f4 -45.5 -26.3

@@ -1,0 +1,1 @@
+{"slab": "preset", "schema": 1, "machine": "acid", "note": "Short low saw. Play below C3 with occasional hard octave pops.", "params": {"wave": 0, "cutoff": 129, "resonance": 0.28, "env-mod": 0.34, "decay": 0.31, "accent": 0.52, "slide": 0.056, "drive": 0.93, "level": 0.6, "tune": 0, "mode": 2}}

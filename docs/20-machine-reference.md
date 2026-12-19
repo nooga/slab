@@ -75,8 +75,8 @@ project or preset stores (docs/19): real units for knobs, the option
 | `accent` | PLAY | ACC | 0 … 1 | 0.7 | linear |
 | `slide` | PLAY | SLIDE | 0.02 … 0.3 | 0.06 | exp |
 | `drive` | DRIVE | DRV | 0.25 … 4 | 1 | exp |
-| `mode` | DRIVE | MODE | 0 HOT / 1 WET | 0 | switch |
-| `level` | OUT | LVL | 0 … 1 | 0.68 | pow |
+| `mode` | DRIVE | MODE | 0 HOT / 1 WET / 2 DIODE | 2 | switch |
+| `level` | OUT | LVL | 0 … 1 | 0.355 | pow |
 
 Presets:
 
@@ -84,6 +84,14 @@ Presets:
 - `round-line` — Low RES and little sweep: a round bassline under a mix
 - `square-bounce` — Square, short decay, moderate RES: a hollow rubbery line
 - `wet-scream` — WET mode driven, RES near the top: screaming accents
+- `warehouse/dawn-patrol` — Bright open saw for slow portamento leads.
+- `warehouse/lockstep` — Saw. Alternate ordinary and accented sixteenths, then tie up an octave.
+- `warehouse/night-market` — Soft woody square. Finger the short notes lightly.
+- `warehouse/pressure` — Driven square with a short biting accent.
+- `warehouse/rubber-sole` — Hollow square with a low bend. Leave gaps between slides.
+- `warehouse/siphon` — Long falling saw. Leave a bar open after the first hit.
+- `warehouse/subway` — Short low saw. Play below C3 with occasional hard octave pops.
+- `warehouse/switchblade` — Narrow screaming sweep. Chain accents into a slide.
 
 ## ambika
 

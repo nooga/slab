@@ -6,6 +6,9 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Squelch 33 starts on a diode ladder with eight Warehouse presets.
+  HOT and WET keep their saved mode numbers and original sound.
+
 - FM-7.11 gains Nightshift, 20 velocity-sensitive factory voices covering
   slap bass, tine pianos, bells, mallets, brass, harmonica, organ and pads.
 
