@@ -1,0 +1,1 @@
+{"slab": "preset", "schema": 1, "machine": "acid", "note": "Saw. Alternate ordinary and accented sixteenths, then tie up an octave.", "params": {"wave": 0, "cutoff": 255, "resonance": 0.82, "env-mod": 0.71, "decay": 0.46, "accent": 0.88, "slide": 0.064, "drive": 0.95, "level": 0.303, "tune": 0, "mode": 2}}

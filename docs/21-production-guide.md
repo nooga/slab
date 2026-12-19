@@ -719,3 +719,15 @@ project name before regenerating, then transfer the edits you want back
 to the script. `Song.save()` writes a package but is not the app's asset
 collection workflow: for sample-based projects use collect-on-save and
 verify the copied project opens, as described in [25-storage.md](25-storage.md).
+
+### Squelch 33
+
+Start with `warehouse/lockstep` for saw or `warehouse/rubber-sole` for
+square. Try velocities 90 and 122 on alternate sixteenths. Overlap the
+accent into an octave jump to carry its sweep through the slide. Leave
+a gap for a fresh attack. The DIODE model uses a coupled four-stage
+ladder with input saturation and partial resonance gain compensation.
+It is a reduced model based on [Stinchcombe, §3.3](https://www.timstinchcombe.co.uk/synth/Moog_ladder_tf.pdf).
+Mode 0 (HOT) and 1 (WET) recall the original filters. New instruments and
+partial parameter maps omitting mode use 2 (DIODE). Specify mode 0 and
+level 0.68 to reproduce the previous initial settings.

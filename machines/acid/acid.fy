@@ -1,5 +1,5 @@
-( acid.fy - Squelch 33: a TB-303-style bassline synth on the HOT/WET
-  lowpass that used to be the SM-24 Mono's.
+( acid.fy - Squelch 33: a TB-303-style bassline synth with a diode ladder
+  and the original HOT/WET filters.
 
   The DSP is kernels/06-voices/acid_voice.fy; this file declares the
   machine.  It is mono: an overlapping note slides, a loud one
@@ -24,6 +24,9 @@ dsp: acid-block-prepare | ctx:Ctx state params:AcidParams -- |
   params.env-mod 5.0 f* -> params.env-oct
   ( the accent RC: 15 ms, 60 ms at full RES, where accents stack )
   1.0  -1.0  0.015 params.resonance 0.045 f* f+  ctx.sr f* f/  exp  f- -> params.acc-c
+  ( With little feedback the loaded ladder rolls off well below its
+    resonant frequency. Lift that end of the cutoff travel. )
+  1.0 params.resonance f- dup f* 1.85 f* 0.69 f+ -> params.warp
   params.lpf-pr&  params.drive  params.resonance 1.6 f*  params.mode osr ms20-lpf-set
   params.lpf-pr&  0.15 ms20-lpf-set-offs
 ;
@@ -53,10 +56,10 @@ dsp: acid-block-prepare | ctx:Ctx state params:AcidParams -- |
   "PLAY" "SLIDE" "slide"  AcidParams.slide  0.02 0.3 0.06 curve-exp knob
 
   "DRIVE" "DRV"  "drive" AcidParams.drive 0.25 4.0 1.0 curve-exp knob
-  "DRIVE" "MODE" "mode"  AcidParams.mode  0 switch
-    "HOT" 0.0 opt  "WET" 1.0 opt
+  "DRIVE" "MODE" "mode"  AcidParams.mode  2 switch
+    "HOT" 0.0 opt  "WET" 1.0 opt  "DIODE" 2.0 opt as-list
 
-  "OUT" "LVL" "level" AcidParams.level 0.0 1.0 0.68 curve-pow knob
+  "OUT" "LVL" "level" AcidParams.level 0.0 1.0 0.355 curve-pow knob
 
   "VCO" 2 strip
   "VCF" 4 strip
