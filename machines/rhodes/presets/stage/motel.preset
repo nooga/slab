@@ -1,0 +1,1 @@
+{"slab": "preset", "schema": 1, "machine": "rhodes", "note": "Dark felted comping with the pickup set back.", "params": {"rd-touch": 1, "rd-tine-q": 0.26, "rd-bark": 0.04, "rd-bark-decay": 0.3, "rd-bar-q": 0.49, "rd-bar-detune": 0, "rd-pickup-drive": 0.25, "rd-voicing": 0.68, "rd-warmth": 0.26, "rd-damper": 0.8, "rd-level": 0.616}}

@@ -1,0 +1,1 @@
+{"slab": "preset", "schema": 1, "machine": "rhodes", "note": "Bright bell and a slow shimmer on long notes.", "params": {"rd-touch": 1, "rd-tine-q": 0.94, "rd-bark": 0.04, "rd-bark-decay": 0.28, "rd-bar-q": 0.8, "rd-bar-detune": 0.28, "rd-pickup-drive": 0.27, "rd-voicing": 0.39, "rd-warmth": 0.87, "rd-damper": 0.58, "rd-level": 0.592}}
