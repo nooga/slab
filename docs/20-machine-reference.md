@@ -2878,11 +2878,11 @@ Presets:
 
 | param | section | label | range | default | notes |
 |---|---|---|---|---|---|
-| `verb-algo` | SPACE | ALGO | 0 PLATE / 1 ROOM / 2 HALL | 0 | switch |
+| `verb-algo` | SPACE | ALGO | 0 PLATE / 1 ROOM / 2 HALL | 2 | switch |
 | `verb-size` | SPACE | SIZE | 0.5 … 1.5 | 1 | linear |
 | `verb-decay` | SPACE | DECAY | 0.2 … 40 | 3 | exp |
 | `verb-diff` | SPACE | DIFF | 0 … 1 | 1 | linear |
-| `verb-dens` | SPACE | DENSITY | 0 CLASSIC / 1 VELVET | 0 | switch |
+| `verb-dens` | RECALL | DENSITY | 0 CLASSIC / 1 VELVET / 2 WANDER | 2 | switch |
 | `verb-predelay` | INPUT | PREDLY | 0.001 … 0.25 | 0.02 | exp |
 | `verb-pre-sync` | INPUT | SYNC | 0 FREE / 1 1/64 / 2 1/32 / 3 1/16 / 4 1/8 | 0 | switch |
 | `verb-lowcut` | INPUT | LO CUT | 20 … 1000 | 20 | exp |
@@ -2899,6 +2899,7 @@ Presets:
 | `verb-gate-thr` | GATE | THRESH | -60 … 0 | -30 | linear |
 | `verb-gate-hold` | GATE | HOLD | 0.05 … 1 | 0.35 | exp |
 | `verb-gate-shape` | GATE | SHAPE | -1 … 1 | 0 | linear |
+| `verb-bloom` | SPACE | BLOOM | 0 … 1 | 0 | linear |
 
 Presets:
 
@@ -2924,6 +2925,18 @@ Presets:
 - `velvet-room` — Dense, flutter-free room for drums and guitars: velvet scattering, no input smear
 - `vocal-hall` — Smooth hall for a lead vocal: a sixteenth of predelay, the bottom cut
 - `vocal-plate` — Aperitivo: vocal / lead plate
+- `afterglow/afterimage` — Slowly moving high wash for a pluck that should outlive the bar.
+- `afterglow/backdraft` — A rising gated room for a snare pickup or a reversed chord.
+- `afterglow/glasshouse` — Clear upper mids and little pitch movement for piano or glassy keys.
+- `afterglow/loading-bay` — Uneven concrete reflections around low toms and industrial percussion.
+- `afterglow/night-terminal` — A dark swell behind brass. Hold the chord, then listen to the low strings fall away.
+- `afterglow/red-curtain` — Warm concert hall for strings. Let a slow bow carry into the next chord.
+- `afterglow/relay` — Short tiled room for rim shots. The first reflections do most of the work.
+- `afterglow/satin` — A vocal plate with a clear gap for consonants and a silky tail.
+- `afterglow/shutter` — A fast gated burst that leaves space for the next sixteenth.
+- `afterglow/silver-leaf` — A bright plate for snare and claps with a quick soft edge.
+- `afterglow/vapor-trail` — Wide, dark return for a mono lead. The dry attack stays in front.
+- `afterglow/velour` — Close and warm for a dry electric piano or soft vocal.
 
 ## wob2
 

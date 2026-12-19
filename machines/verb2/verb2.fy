@@ -3,7 +3,7 @@
 
   The DSP lives in the kernels rig [kernels/07-effects/reverb.fy]; this
   file declares the machine.  One true-stereo pass on one packed buffer:
-  ALGO picks the tank, DENSITY VELVET scatters the FDN's echoes, DECAY
+  ALGO picks the tank, BLOOM diffuses the onset, DECAY
   is in seconds, BASS/XOVER set the low decay,
   EARLY adds reflections, GATE is the 80s non-linear program. )
 
@@ -22,16 +22,17 @@ include "../lib/manifest.fy"
   sidechain
 
   ( one packed buffer, region table in reverb.fy )
-  "tank" VerbState.buf VerbState.buf-len 2.74 buffer
+  "tank" VerbState.buf VerbState.buf-len 2.94 buffer
 
-  "SPACE" "ALGO" "verb-algo" VerbParams.algo 0.0 switch
+  "SPACE" "ALGO" "verb-algo" VerbParams.algo 2.0 switch
     "PLATE" 0.0 opt  "ROOM" 1.0 opt  "HALL" 2.0 opt  as-vradio span-rows
   "SPACE" "SIZE"  "verb-size"  VerbParams.space  0.5  1.5  1.0  curve-lin knob
   "SPACE" "DECAY" "verb-decay" VerbParams.decay  0.2  40.0 3.0  curve-exp knob
   "SPACE" "DIFF"  "verb-diff"  VerbParams.diff   0.0  1.0  1.0  curve-lin knob
-  ( the FDN's feedback matrix: VELVET scatters every echo, reverb.fy )
-  "SPACE" "DENSITY" "verb-dens" VerbParams.dens 0.0 switch
-    "CLASSIC" 0.0 opt  "VELVET" 1.0 opt  as-button
+  ( Keep the old control slot for saved patches and automation only.
+    RECALL has no panel strip. New rooms and halls always scatter. )
+  "RECALL" "DENSITY" "verb-dens" VerbParams.dens 2.0 switch
+    "CLASSIC" 0.0 opt  "VELVET" 1.0 opt  "WANDER" 2.0 opt  as-display
   "SPACE" 3 strip
 
   "INPUT" "PREDLY" "verb-predelay" VerbParams.predelay-s 0.001 0.25 0.02 curve-exp knob
@@ -64,6 +65,8 @@ include "../lib/manifest.fy"
   "GATE" "HOLD"   "verb-gate-hold"  VerbParams.gate-hold-s 0.05 1.0 0.35 curve-exp knob
   "GATE" "SHAPE"  "verb-gate-shape" VerbParams.gate-shape  -1.0 1.0 0.0 curve-lin knob
   "GATE" 2 strip
+
+  "SPACE" "BLOOM" "verb-bloom" VerbParams.bloom 0.0 1.0 0.0 curve-lin knob
 
   "DECAY" "verb" decay-display
 

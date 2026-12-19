@@ -1,0 +1,25 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "verb2",
+  "note": "Short tiled room for rim shots. The first reflections do most of the work.",
+  "params": {
+    "verb-algo": 1,
+    "verb-dens": 2,
+    "verb-size": 0.74,
+    "verb-decay": 0.46,
+    "verb-predelay": 0.004,
+    "verb-lowcut": 230,
+    "verb-tone": 14900,
+    "verb-damp": 9200,
+    "verb-bass": 0.72,
+    "verb-xover": 610,
+    "verb-diff": 0.51,
+    "verb-bloom": 0.02,
+    "verb-early": 0.69,
+    "verb-mod": 0,
+    "verb-mod-rate": 0.4,
+    "verb-width": 1.03,
+    "verb-mix": 0.17
+  }
+}

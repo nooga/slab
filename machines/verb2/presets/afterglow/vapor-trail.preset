@@ -1,0 +1,25 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "verb2",
+  "note": "Wide, dark return for a mono lead. The dry attack stays in front.",
+  "params": {
+    "verb-algo": 2,
+    "verb-dens": 2,
+    "verb-size": 1.02,
+    "verb-decay": 5.1,
+    "verb-predelay": 0.112,
+    "verb-lowcut": 268,
+    "verb-tone": 9200,
+    "verb-damp": 3950,
+    "verb-bass": 0.83,
+    "verb-xover": 495,
+    "verb-diff": 0.79,
+    "verb-bloom": 0.64,
+    "verb-early": 0.06,
+    "verb-mod": 17,
+    "verb-mod-rate": 0.72,
+    "verb-width": 1.3,
+    "verb-mix": 0.24
+  }
+}

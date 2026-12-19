@@ -560,6 +560,20 @@ Leave pads alone; they're already even.
   hall are useful distinct roles; use only what the arrangement needs.
   An insert reverb with a lower `mix` is still useful for a sound's own
   space. See [23-routing.md](23-routing.md) for groups, returns and keys.
+- **Verb** opens on Hall. New Hall and Room instances scatter echoes
+  through a velvet feedback matrix. Depth and Rate move four delay taps
+  with a mixture of periodic motion and smooth random drift. Try low Depth
+  on piano and slow Rate on sustained brass. Plate keeps its figure-eight
+  tank. **Bloom** spreads the sound entering any tank through two short
+  allpasses per side. Size spaces out their arrivals. At zero the tank
+  receives the direct predelayed input. Early reflections stay separate.
+  Try **Afterglow / Night Terminal** on a brass send, **Glasshouse** on
+  piano or **Relay** for a short room.
+- Old projects and presets keep their algorithm and density. Missing
+  `verb-algo` and `verb-dens` recall Plate and Classic. The density ID
+  remains available for recall and automation (0 Classic, 1 Velvet,
+  2 Wander) with no panel switch. Choose an Afterglow preset or set
+  `dens=2` in slabkit to use the new motion on an older Hall or Room.
 - **Pre-delay** (10–40 ms) keeps a sound dry and upfront with a tail
   behind it. **Damp** darkens tails so they sit behind the dry sound.
 - **Delays** synced (`sync="SYNC"`, `div="1/8."`) are the lead's
