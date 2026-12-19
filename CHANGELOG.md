@@ -6,6 +6,10 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Verb opens on a dense Hall. Room and Hall gain smoothly wandering delays,
+  Bloom shapes the onset in all three spaces, and Afterglow adds 12 presets.
+  Existing projects retain their original reverb.
+
 - Mog Passenger gains 16 factory presets in Wildwood. Try Walnut for stereo bass.
 
 - SM-24 gains 16 factory presets in Basalt. Try Deep Fault for K35 sweeps.

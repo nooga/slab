@@ -8510,6 +8510,20 @@ fn energyIn(out: [2][]f32, from: usize, to: usize) f64 {
     return e;
 }
 
+test "verb BLOOM spreads the attack without starving the hall tail" {
+    var onset: [2]f64 = undefined;
+    var total: [2]f64 = undefined;
+    for (0..2) |i| {
+        const sets = [_]ParamSet{ .{ "verb-bloom", @floatFromInt(i) }, .{ "verb-mix", 1 }, .{ "verb-mod", 0 } };
+        const out = try renderEffectImpulse("machines/verb2/verb2.fy", &sets, 1, 1, 96_000);
+        defer for (out) |o| testing.allocator.free(o);
+        onset[i] = energyIn(out, 0, 3_600);
+        total[i] = energyIn(out, 0, 96_000);
+    }
+    try testing.expect(onset[1] < onset[0] * 0.7);
+    try testing.expect(total[1] > total[0] * 0.7 and total[1] < total[0] * 1.3);
+}
+
 test "verb DECAY is in seconds for every algorithm" {
     // 60 dB per DECAY seconds is 20 dB (x100 in energy) per third of it:
     // compare two windows a third of DECAY apart, well into the tail.
@@ -8622,7 +8636,8 @@ test "verb: sweeping SIZE and DECAY while it rings stays finite and bounded" {
         mach.set_param.?(mach.state, "verb-size", 1.0 + 0.5 * @sin(t * 0.05));
         mach.set_param.?(mach.state, "verb-decay", 20 + 19 * @sin(t * 0.031));
         mach.set_param.?(mach.state, "verb-predelay", 0.12 + 0.12 * @sin(t * 0.07));
-        mach.set_param.?(mach.state, "verb-dens", @floor(@mod(t / 37, 2)));
+        mach.set_param.?(mach.state, "verb-dens", @floor(@mod(t / 37, 3)));
+        mach.set_param.?(mach.state, "verb-bloom", 0.5 + 0.5 * @sin(t * 0.02));
         testRender(mach, &ctx, &l, &r);
         for (l, r) |sl, sr| {
             try testing.expect(std.math.isFinite(sl) and std.math.isFinite(sr));
@@ -8663,9 +8678,9 @@ fn schroederT60(xs: []const f32, sr: f64) f64 {
 
 test "verb: VELVET scatters the hall's echoes and keeps its decay" {
     const n = 48_000 * 3;
-    var densities: [2]f64 = undefined;
-    var t60s: [2]f64 = undefined;
-    for (0..2) |d| {
+    var densities: [3]f64 = undefined;
+    var t60s: [3]f64 = undefined;
+    for (0..3) |d| {
         // No input diffusion: the tank's own density is what shows.
         const sets = [_]ParamSet{
             .{ "verb-algo", 2 },   .{ "verb-diff", 0 },     .{ "verb-mix", 1 },
@@ -8685,6 +8700,8 @@ test "verb: VELVET scatters the hall's echoes and keeps its decay" {
     // Measured: CLASSIC 0.24 there (separate echoes), VELVET 0.92.
     try testing.expect(densities[0] < 0.5);
     try testing.expect(densities[1] > 0.8);
+    try testing.expect(densities[2] > 0.8);
+    try testing.expect(@abs(t60s[2] / t60s[1] - 1) < 0.05);
     // The scattering delays are counted in the loop gains: the decay
     // moves 3.5% [the paper's modal spread], under the 5% JND.
     try testing.expect(@abs(t60s[1] / t60s[0] - 1) < 0.1);
@@ -8844,8 +8861,10 @@ test "limiter2: a transient over the ceiling is ramped down in the lookahead, no
     try testing.expect(max_step < 0.01);
 }
 
-test "C-Beam, Juniper, Profit-5, Juno, chorus and Passenger restore missing switches with legacy sound and honor explicit settings" {
+test "Verb, C-Beam, Juniper, Profit-5, Juno, chorus and Passenger restore missing switches with legacy sound and honor explicit settings" {
     for ([_]struct { []const u8, []const u8, []const u8, f64 }{
+        .{ "machines/verb2/verb2.fy", "verb-dens", "VerbParams.dens", 2 },
+        .{ "machines/verb2/verb2.fy", "verb-algo", "VerbParams.algo", 2 },
         .{ "machines/cs80/cs80.fy", "cb-board", "CbParams.board", 1 },
         .{ "machines/jp8/jp8.fy", "jp-model", "JpParams.model", 1 },
         .{ "machines/profit5/profit5.fy", "p5-ftype", "P5Params.ftype", 3 },
@@ -8861,7 +8880,7 @@ test "C-Beam, Juniper, Profit-5, Juno, chorus and Passenger restore missing swit
         inst.syncRawParams(48_000, 120);
         try testing.expectEqual(case[3], inst.readParamF64(offset));
         try testing.expectEqual(@as(f64, 0), machine.Machine.savedDefault(case[1], case[3]));
-        const saved = try std.json.parseFromSlice(std.json.Value, testing.allocator, "{\"params\":{\"jn-model\":2,\"chorus-lpf\":1,\"cr-vco\":1,\"cr-ladder\":1,\"p5-ftype\":3,\"jp-model\":1,\"cb-board\":1}}", .{});
+        const saved = try std.json.parseFromSlice(std.json.Value, testing.allocator, "{\"params\":{\"jn-model\":2,\"chorus-lpf\":1,\"cr-vco\":1,\"cr-ladder\":1,\"p5-ftype\":3,\"jp-model\":1,\"cb-board\":1,\"verb-dens\":2,\"verb-algo\":2}}", .{});
         defer saved.deinit();
         mach.restoreLegacySwitches(saved.value.object);
         adoptImpl(inst);

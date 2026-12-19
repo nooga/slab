@@ -17,10 +17,10 @@
     HALL   the FDN with long lines [30-80 ms].
   The FDN: L into the even lines, R into the odd, each through four
   diffusion allpasses; 8 delay lines, a Hadamard mix, per-line decay gain
-  and damping; lines 1 and 6 modulated.  L out from the even lines, R
+  and damping; lines 1 and 6 modulated, plus 2 and 5 in WANDER.  L out from the even lines, R
   from the odd.
 
-  DENSITY VELVET makes the feedback matrix a velvet feedback matrix
+  VELVET and WANDER make the feedback matrix a velvet feedback matrix
   [Schlecht and Habets 2020, Scattering in Feedback Delay Networks]:
   Hadamard, 8 short delays, Hadamard, 8 longer delays, Hadamard.  It is
   lossless, so it only spreads each echo into 64 pulses per trip around
@@ -74,7 +74,8 @@
                                    fap-r3   225571   1441
                                    vs1 i    227012 + 512 i   512
                                    vs2 i    231108 + 3904 i  3904
-                                   total    262340  -> 2.74 s at 96 kHz )
+                                   bloom    262340 + 4800 i  4800
+                                   total    281540  -> 2.94 s at 96 kHz )
 
 include "../00-primitives/ctx.fy"  ( kernel ABI: Ctx, Io )
 include "../00-primitives/math.fy"
@@ -85,6 +86,8 @@ include "../00-primitives/math.fy"
 ustruct: VerbState
   f64 buf        ( host-injected ring base pointer )
   f64 buf-len    ( host-injected element count )
+  f64 bloom-l0  f64 bloom-l1  f64 bloom-r0  f64 bloom-r1
+  f64 drift-phase  f64 drift-a  f64 drift-b
   f64 seeded     ( 0 fresh state, 1 after first prepare )
   f64 lfo-s      ( tank modulation, magic-circle quadrature pair )
   f64 lfo-c
@@ -130,7 +133,9 @@ ustruct: VerbParams
   f64 diff       ( input diffusion 0..1 )
   f64 early      ( early reflections level )
   f64 width
-  f64 dens       ( 0 CLASSIC, 1 VELVET: the FDN's feedback matrix )
+  f64 dens       ( 0 CLASSIC, 1 VELVET, 2 WANDER )
+  f64 bloom      ( input allpass buildup, zero is direct )
+  f64 bl0  f64 bl1  f64 br0  f64 br1  f64 bloom-wet  f64 bloom-dry
   ( derived - filled by verb-block-prepare )
   f64 sr
   f64 scale      ( plate: sr / 29761 * size )
@@ -374,6 +379,21 @@ dsp: verb-block-prepare
   ( early taps in ms, spread by the algorithm and SIZE )
   params.algo 0.5 f<  0.6  room 0.7 1.25 select  select
   size f* sr f* 0.001 f* | es |
+  ( Two unequal allpasses per side before the tank. SIZE spreads the
+    arrivals, BLOOM moves energy away from the first wavefront.
+    No extra feedback around the tank, no change to the early taps. )
+  8.9 es f* 2.0 4799.0 fclamp floor -> params.bl0
+  22.7 es f* 2.0 4799.0 fclamp floor -> params.bl1
+  11.3 es f* 2.0 4799.0 fclamp floor -> params.br0
+  25.9 es f* 2.0 4799.0 fclamp floor -> params.br1
+  ( Keep allpass feedback fixed. Near-unity feedback for small BLOOM
+    would leave a faint resonant tail long after a short room died.
+    Normalize for the direct coefficient of the cascade, 0.55 squared. )
+  params.bloom | wet |
+  1.0 wet f- | dry |
+  1.0 1.395 wet f* dry f* f- fsqrt | norm |
+  wet norm f/ -> params.bloom-wet
+  dry norm f/ -> params.bloom-dry
   4.3 es f* params.er-tl& 0.0 f!i   6.1 es f* params.er-tr& 0.0 f!i
   11.7 es f* params.er-tl& 1.0 f!i  13.3 es f* params.er-tr& 1.0 f!i
   17.9 es f* params.er-tl& 2.0 f!i  19.7 es f* params.er-tr& 2.0 f!i
@@ -394,6 +414,8 @@ dsp: verb-block-prepare
 dsp: verb-prepare
   | ctx state:VerbState params:VerbParams |
   state.seeded 0.5 f< | fresh |
+  fresh 0.39 state.drift-a select -> state.drift-a
+  fresh 0.71 state.drift-b select -> state.drift-b
   fresh 1.0 state.lfo-c select -> state.lfo-c
   ( a fresh gate starts shut, not as if hit at sample 0 )
   fresh 1.0e9 state.gate-t select -> state.gate-t
@@ -500,6 +522,39 @@ dsp: fdn-rdm | state:VerbState params:VerbParams buf off i m -- v |
   s0  s1 s0 f-  r ffrac f*  f+
 ;
 
+( Fractional read with the second sample wrapping across the seam.
+  The legacy read clamps to len-2, repeating a sample once per trip. )
+dsp: fdn-wrap | state:VerbState params:VerbParams buf off i m -- v |
+  params.flen& i f@i | len |
+  state.fpos& i f@i 1.0 f+ m f+ | r0 |
+  r0 len r0 r0 len f- fsel-lt 0.0 len 0.000001 f- fclamp | r |
+  r floor | p |
+  buf off p f+ f@i | a |
+  buf off p len vb-next f+ f@i | b |
+  a b a f- r p f- f* f+
+;
+
+( Smooth deterministic wandering between pseudo-random targets. The
+  complementary pair on each side avoids dragging the whole chord sharp. )
+dsp: fdn-wander | state:VerbState params:VerbParams buf ma mb -- a b c d |
+  state.drift-phase params.mod-k 0.118 f* f+ | q |
+  q ffrac | ph |
+  ph -> state.drift-phase
+  state.drift-a | x |
+  state.drift-b | y |
+  q 1.0 f< x y select | u |
+  q 1.0 f< y y 173.71 f* 0.317 f+ ffrac select | v |
+  u -> state.drift-a
+  v -> state.drift-b
+  ph ph f* 3.0 ph 2.0 f* f- f* | fade |
+  u v u f- fade f* f+ params.mod-spl f* | w |
+  params.mod-spl w f- | inv |
+  state params buf 161559.0 1.0 ma 0.62 f* w 0.38 f* f+ fdn-wrap
+  state params buf 167066.0 2.0 inv 0.72 f* mb 0.21 f* f+ fdn-wrap
+  state params buf 188729.0 5.0 w 0.68 f* params.mod-spl ma f- 0.25 f* f+ fdn-wrap
+  state params buf 197982.0 6.0 mb 0.59 f* inv 0.41 f* f+ fdn-wrap
+;
+
 ( state params i v -- d : line i's decay [BASS split when it isn't 1] and
   damping. )
 dsp: fdn-dec | state:VerbState params:VerbParams i v -- d |
@@ -602,12 +657,19 @@ dsp: verb-fdn | state:VerbState params:VerbParams buf xl xr ma mb -- wl wr |
   buf 225571.0 state.fap-r3-pos& params.fap-len& 7.0 f@i ar2 params.fap-g vb-ap | ir |
   ( read, decay, damp )
   state params 0.0  state params buf 157214.0 0.0 fdn-rd  fdn-dec | d0 |
-  state params 1.0  state params buf 161559.0 1.0 ma fdn-rdm  fdn-dec | d1 |
-  state params 2.0  state params buf 167066.0 2.0 fdn-rd  fdn-dec | d2 |
+  params.dens 1.5 f>
+  [ state params buf ma mb fdn-wander ]
+  [ state params buf 161559.0 1.0 ma fdn-rdm
+    state params buf 167066.0 2.0 fdn-rd
+    state params buf 188729.0 5.0 fdn-rd
+    state params buf 197982.0 6.0 mb fdn-rdm ]
+  ifte | r1 r2 r5 r6 |
+  state params 1.0 r1 fdn-dec | d1 |
+  state params 2.0 r2 fdn-dec | d2 |
   state params 3.0  state params buf 173277.0 3.0 fdn-rd  fdn-dec | d3 |
   state params 4.0  state params buf 180478.0 4.0 fdn-rd  fdn-dec | d4 |
-  state params 5.0  state params buf 188729.0 5.0 fdn-rd  fdn-dec | d5 |
-  state params 6.0  state params buf 197982.0 6.0 mb fdn-rdm  fdn-dec | d6 |
+  state params 5.0  r5 fdn-dec | d5 |
+  state params 6.0  r6 fdn-dec | d6 |
   state params 7.0  state params buf 208529.0 7.0 fdn-rd  fdn-dec | d7 |
   ( outputs from the damped lines, before the mix )
   d0 d2 f+ d4 f- d6 f- 0.5 f* params.fout f*
@@ -708,10 +770,18 @@ dsp: k-verb-tick | io:Io ctx state:VerbState params:VerbParams -- |
   lc -> state.lfo-c
   ls 1.0 f+ 0.5 f* params.mod-spl f* | ma |
   lc 1.0 f+ 0.5 f* params.mod-spl f* | mb |
+  ( Keep the network fed even at zero so riding BLOOM cannot recall
+    old audio from stopped rings. At zero its output gain is zero. )
+  buf 262340.0 state.bloom-l0& params.bl0 dl 0.55 vb-ap | l |
+  buf 271940.0 state.bloom-r0& params.br0 dr 0.55 vb-ap | r |
+  buf 267140.0 state.bloom-l1& params.bl1 l 0.55 vb-ap
+    params.bloom-wet f* dl params.bloom-dry f* f+ | il |
+  buf 276740.0 state.bloom-r1& params.br1 r 0.55 vb-ap
+    params.bloom-wet f* dr params.bloom-dry f* f+ | ir |
   ( the late tank )
   params.algo 0.5 f<
-  [ state params buf dl dr ma mb verb-plate ]
-  [ state params buf dl dr ma mb verb-fdn ]
+  [ state params buf il ir ma mb verb-plate ]
+  [ state params buf il ir ma mb verb-fdn ]
   ifte | tl tr |
   ( early reflections )
   params.early 0.0 f>
