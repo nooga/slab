@@ -6,6 +6,9 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Rhodes E-Piano adds STAGE touch and eight Stage presets. Hard strikes
+  settle faster into the sustained tone. ORIG keeps the existing response.
+
 - Squelch 33 starts on a diode ladder with eight Warehouse presets.
   HOT and WET keep their saved mode numbers and original sound.
 

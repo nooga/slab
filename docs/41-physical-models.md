@@ -413,6 +413,19 @@ swing that rises layer by layer, so the law stays and the numbers change:
   the fundamental, for effect.
 - CHORUS (two fundamentals beating) is 0 in the presets: a tine has one.
 
+**TOUCH** is latched at note-on. ORIG (0, the default for existing
+projects) retains the velocity and decay laws above. STAGE (1) uses
+velocity^1.18 and multiplies displacement by
+`1 - (0.07 + 0.41 × velocity) × (1 - exp(-t / 0.8 s))`.
+This lets a hard strike shed more of its initial bark while DECAY still
+controls the long tail. The curve approximates the first eight harmonics
+of five [jRhodes3d](https://sfzinstruments.github.io/pianos/jrhodes3d/)
+D3 layers. Estimated swing fell from 2.26 to 1.73 pickup widths between
+the 60 and 460 ms analysis windows on the hardest layer, and from 0.50
+to 0.43 on the softest. The sample set is EQ'd and the velocity mapping
+is approximate. Start with `stage/harp-73` for the direct sound.
+
+
 Not modeled: a low thud in the first 40 ms of the recording (a 60 to
 100 Hz mode, heard as sidebands 30 dB down), the hammer tip's change of
 hardness across the keyboard, the damper's felt, and the author's EQ

@@ -66,6 +66,8 @@ ustruct: RhodesState
   f64 emf-norm    ( sr / [2 pi f0]: derivative gain that keeps level pitch-flat )
   f64 fund-dec-v  ( this note's decay multiplier - lower notes ring longer )
   f64 off         ( this tine's offset from its pickup's axis: VOICING and the key's own )
+  f64 settle      ( transient fraction of the swing still present )
+  f64 loss        ( velocity-dependent transient fraction )
   f64 pf          ( this key's swing, x the swing at D3: long bass tines move further )
 ;
 
@@ -81,6 +83,8 @@ ustruct: RhodesParams
   f64 damper        ( RELEASE damping 0..1 )
   f64 level         ( output level 0..1 )
   f64 voicing       ( VOICING: tine offset from the pickup axis 0..1 )
+  f64 stage       ( 0 original response, 1 two-rate swing )
+  f64 settle-coef
   ( derived — filled by rhodes-block-prepare )
   f64 inv-sr
   f64 sr
@@ -107,6 +111,8 @@ dsp: rhodes-block-prepare
   ctx.sr | sr |
   1.0 sr f/ -> params.inv-sr
   sr -> params.sr
+  ( Initial loss has a 0.8 s time constant, independent of the ring. )
+  sr 0.1989436788648692 svf-dc-coeff 1.0 swap f- -> params.settle-coef
   ( attack one-pole rise: tau ~ 2 ms -> corner 79.577 Hz, coef direct )
   sr 79.57747154594767 svf-dc-coeff -> params.amp-atk-coef
   ( fundamental decay: tau = 0.6 + bar-q*6.0 s )
@@ -172,7 +178,13 @@ dsp: rhodes-note-on | ctx:Ctx state:RhodesState params:RhodesParams -- |
     twice D3's; the output is divided by the same so the keys stay level )
   RH-REF-HZ hz f/ log2 RH-SWING-TRACK f* exp2 RH-SWING-MAX fmin | pf |
   pf -> state.pf
-  ctx.vel 0.0001 1.0 fclamp log2 1.4 f* exp2 params.drive-amt f* pf f*
+  ( Stage: the D3 layer fits in docs/41 imply more swing at medium
+    touch, and faster initial energy loss on harder strikes. Latch it at
+    note-on so switching response cannot step an already ringing key. )
+  params.stage 0.5 f> | stage |
+  1.0 -> state.settle
+  stage ctx.vel 0.41 f* 0.07 f+ 0.0 select -> state.loss
+  ctx.vel 0.0001 1.0 fclamp log2 stage 1.18 1.4 select f* exp2 params.drive-amt f* pf f*
     -> state.vel-amp
   params.sr 6.283185307179586 hz f* f/  pf f/ RH-OUT f*  -> state.emf-norm
   ( decay: as [C3/f]^0.5, and the short top tines faster still )
@@ -215,6 +227,7 @@ dsp: rhodes-env
   state.age state.gate-time
     params.tine-dec-coef params.fund-rel-coef fsel-lt
   f* -> state.tine-env
+  state.settle params.settle-coef f* -> state.settle
   ( bark transient always decays fast )
   state.bark-env params.bark-dec-coef f* -> state.bark-env
 ;
@@ -254,7 +267,7 @@ dsp: rhodes-tine | state:RhodesState params:RhodesParams -- y |
 dsp: rhodes-pickup | state:RhodesState params:RhodesParams fund tine -- y |
   fund tine f+
     state.vel-amp  params.bark-drive-amt state.bark-env f* 1.0 f+  f*
-  f* | x |
+  f* 1.0 state.loss 1.0 state.settle f- f* f- f* | x |
   x state.off f- | d |
   1.0  1.0 d d f* f+  f/ | phi |
   phi state.phi-prev f- state.emf-norm f*

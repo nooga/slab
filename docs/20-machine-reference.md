@@ -1902,6 +1902,7 @@ Presets:
 | `rd-bark-decay` | TINE | SNAP | 0 … 1 | 0.2 | linear |
 | `rd-bar-q` | BODY | DECAY | 0 … 1 | 0.4 | linear |
 | `rd-bar-detune` | BODY | CHORUS | 0 … 1 | 0.3 | linear |
+| `rd-touch` | BODY | TOUCH | 0 ORIG / 1 STAGE | 0 | switch |
 | `rd-pickup-drive` | PICKUP | DRIVE | 0 … 1 | 0.3 | linear |
 | `rd-voicing` | PICKUP | VOICE | 0 … 1 | 0.4 | linear |
 | `rd-warmth` | AMP | TONE | 0 … 1 | 0.5 | linear |
@@ -1914,6 +1915,14 @@ Presets:
 - `default` — A 1977 Mark I, direct: fitted to a sampled piano. Soft is round, hard barks
 - `mellow` — Tines backed off, dark amp: round at any touch
 - `tine-bell` — The tine's ping pushed far past the real thing, over a clean note
+- `stage/blue-hour` — Wide dynamic range with a mellow upper register.
+- `stage/harp-73` — Direct Stage piano. From a soft round tine to a hard double pulse.
+- `stage/ice-bucket` — Chiming upper register. Leave space between the chords.
+- `stage/matchbook` — Close pickup, fast hammer. Lean hard into the low middle keys.
+- `stage/motel` — Dark felted comping with the pickup set back.
+- `stage/porcelain` — Bright bell and a slow shimmer on long notes.
+- `stage/smoke-ring` — Softly beating long chords for the back of a mix.
+- `stage/turnpike` — Clipped funk comping. Play offbeats around C4.
 
 ## sampler
 

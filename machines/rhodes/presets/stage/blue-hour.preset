@@ -1,0 +1,1 @@
+{"slab": "preset", "schema": 1, "machine": "rhodes", "note": "Wide dynamic range with a mellow upper register.", "params": {"rd-touch": 1, "rd-tine-q": 0.47, "rd-bark": 0.08, "rd-bark-decay": 0.23, "rd-bar-q": 0.55, "rd-bar-detune": 0.033, "rd-pickup-drive": 0.46, "rd-voicing": 0.54, "rd-warmth": 0.56, "rd-damper": 0.71, "rd-level": 0.431}}

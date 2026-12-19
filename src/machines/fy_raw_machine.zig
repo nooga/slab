@@ -11942,3 +11942,23 @@ test "C-Beam M Board stays bounded with both filters at full resonance" {
         try testing.expect(peak > 0.001 and peak < 2);
     }
 }
+
+test "Rhodes Stage touch sheds more of the strike before the long ring" {
+    var ratios: [2]f64 = undefined;
+    for (&ratios, 0..) |*ratio, mode| {
+        const inst = try FyRawMachine.create(testing.allocator, "machines/rhodes/rhodes.fy");
+        const mach = inst.machineInterface();
+        defer mach.deinit.?(mach.state, testing.allocator);
+        try testing.expectEqual(@as(f32, 0), inst.controlNorm(mach.controlIndex("rd-touch").?));
+        applyControlValue(inst, "rd-touch", @floatFromInt(mode));
+        applyControlValue(inst, "rd-bar-detune", 0);
+        adoptImpl(inst);
+        var on = [_]machine.NoteEvent{.{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = 1, .pitch = 50, .velocity = 0.96 }};
+        const strike = try testEnergy(mach, &on, 20);
+        _ = try testEnergy(mach, &.{}, 80);
+        const ring = try testEnergy(mach, &.{}, 20);
+        try testing.expect(strike > 0.1 and ring > 0.1);
+        ratio.* = ring / strike;
+    }
+    try testing.expect(ratios[1] < ratios[0]);
+}
