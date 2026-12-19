@@ -6,6 +6,9 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- FM-7.11 gains Nightshift, 20 velocity-sensitive factory voices covering
+  slap bass, tine pianos, bells, mallets, brass, harmonica, organ and pads.
+
 - FM-7.11 no longer clicks on the first note of each voice in DX7 and
   DX7 II mode. Modern is unchanged.
 
