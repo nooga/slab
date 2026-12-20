@@ -45,7 +45,7 @@ physics of one.
   - **Rhodes E-Piano**, tines and a pickup fitted to a sampled Mark I
   - **Tonewheel Organ**, 91 wheels, nine drawbars, percussion, scanner
     vibrato and key click
-  - **Fretwire** bass and **Fretwire Guitar**: waveguide strings with
+  - **Knuckle Bass** and **Fretwire Guitar**: waveguide strings with
     pickups and bodies, played with fingers, a pick, slap or pop, with
     bends, slides, hammer-ons and finger vibrato
   - **Magnet Zither**, ten strings plucked from the keys or set

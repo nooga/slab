@@ -228,7 +228,7 @@ hold `state` beside `params`, which the rack already relies on.
   ROOM.
 - **Fretwire Crunch Rig.** As Clean with the crunch amp. DRIVE couples
   amp gain and output level (`x` and `1 - 0.5*x`) so the level holds.
-- **Bass DI + Amp.** Fretwire Bass, then an effect rack: lane 1 is DI
+- **Bass DI + Amp.** Knuckle Bass, then an effect rack: lane 1 is DI
   through comp2, lane 2 is amp2 (vintage 15). Macros: BLEND (the lane
   levels, opposite ways), GROWL, PUNCH.
 - **Parallel Squash** (effect rack). Lane 1 is dry, lane 2 is a heavy

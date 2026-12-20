@@ -474,16 +474,17 @@ Three pieces, as built:
      tracking follows, it reads note-hz every sample).
    - **MS-20, Cream** (mono): set the pitch directly, past the
      portamento, since the bend is already the glide.
-   - **Fretwire bass and guitar**: the curve retunes the string's loop,
-     gliding over ~10 ms. MOTION decides what it is: BEND follows it,
-     SLIDE rounds the offset from the note's start to whole frets and
-     makes winding noise and fret ticks, AUTO bends until the curve goes
-     more than 3.5 semitones up or below the start, then slides.
+   - **Knuckle Bass and Fretwire Guitar**: the curve retunes the string's loop,
+     gliding over ~10 ms. BEND follows the pitch curve continuously.
+     On fretted instruments, SLIDE rounds the offset to whole frets
+     and adds winding noise and ticks. AUTO switches from bend to slide
+     above +3.5 or below −0.25 semitones. In fretless mode, AUTO and
+     SLIDE keep the winding noise and follow pitch continuously.
      The **slide** dimension is finger vibrato depth (0–1 of VIB DEPTH
      semitones at VIB RATE): like a guitarist's, it only pushes the string
      sharp and lets it back, never below the note, so a held bend can
      sing for bars where 8 pitch points couldn't.
-   - No machine reads pressure yet; slide only Fretwire (vibrato); gain only the two samplers.
+   - No machine reads pressure yet; slide only Knuckle Bass and Fretwire Guitar (vibrato); gain only the two samplers.
 
 Mono machines apply expression to the sounding note. A 32-sample step
 on a slow bend is inaudible. If fast bends step audibly, the expression

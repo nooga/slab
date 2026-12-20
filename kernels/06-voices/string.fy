@@ -110,10 +110,21 @@ ustruct: StringState
   f64 yb        ( the wave arriving at the bridge this sample )
   f64 fade      ( the old note's read, fading out )
   ( the frets [BUZZ] )
+  f64 travel 4  ( independent displacement at four frets for pops )
   f64 yc        ( string displacement over the last fret, velocity-samples )
   f64 cd        ( that fret's comb delay, samples )
   f64 ch        ( the gap to it )
   f64 cl        ( displacement leak: the string's rest position is found again )
+  f64 contact  f64 decay-hit  ( envelope of the last fret collision )
+  f64 gesture  f64 board  ( note random stream and latched fretless mode )
+  f64 trem-rate  f64 trem-phase  f64 trem-depth  ( held finger motion )
+  f64 trem-target  f64 bend  ( cents, smoothed at audio rate )
+  f64 rub  f64 lift  ( winding noise on contact and lift-off )
+  f64 scrape                  ( independent random stream for the hand and frets )
+  f64 knock  f64 k1  f64 k2   ( low string resonance and its integrators )
+  f64 scoop     ( accent notch coefficient, tracked to the note )
+  f64 split     ( velocity articulation enabled at note-on )
+  f64 accent    ( thumb or pop selected for this note )
   f64 tg        ( thumb: the pulse's drive, x a finger's )
   f64 el        ( thumb: how far it carries the string before the fret stops it )
   f64 e1 f64 e2 ( thumb: how far the pulse and its echo have carried it )
@@ -155,6 +166,8 @@ ustruct: StringParams
   f64 air        ( the body's radiated sound, mixed in )
   f64 piezo      ( an under-saddle piezo: the bridge force, mixed in )
   f64 symp       ( the open strings ringing in sympathy, 0..1 )
+  f64 humanize  f64 fretless  ( bass only, both off by default )
+  f64 slap-at    ( bass only: MIDI velocity threshold, zero keeps manual SLAP )
   f64 slap       ( 0..1 a thumb's weight behind the pulse: it drives the string onto the frets )
   ( the instrument, set by the machine [const-f64] )
   f64 ref-hz     ( the pitch HF DEC, SOFT and THUMP are stated at: the low string )
@@ -357,7 +370,10 @@ dsp: string-tune | state:StringState params:StringParams -- |
   ( per-period gains: low partials, upper partials, released )
   params.decay | t0 |
   -6.907755278982137 t0 hz f* f/ exp | glo |
-  params.hf-decay  params.ref-hz hz f/ log2 params.hf-track f* exp2  f*  t0 fmin | t1 |
+  state.accent 0.5 f> state.shp 0.5 f> and | popping |
+  ( The popped wave loses energy at multiple contacts. Keep its upper
+    partials alive longer in the loop between collisions. )
+  params.hf-decay popping 3.3 1.0 select f* params.ref-hz hz f/ log2 params.hf-track f* exp2  f*  t0 fmin | t1 |
   -6.907755278982137 t1 hz f* f/ exp | ghi |
   -6.907755278982137 params.release hz f* f/ exp | grel |
   -6.283185307179586 params.knee f* hz f* sr f/ exp 0.0 0.9999 fclamp | a |
@@ -392,6 +408,8 @@ dsp: string-tune | state:StringState params:StringParams -- |
     split coil's half nearer the neck under the low strings )
   params hz params.hand st-string | si |
   si -> state.si
+  hz 3.0 f* 165.0 fmax 800.0 fmin sr svf-g -> state.knock
+  hz 11.0 f* 2200.0 fmin sr svf-g -> state.scoop
   hz ratio f/ | fo |
   params.ref-hz fo f/ -> state.z
   si params.n-str 0.5 f* f< 1.0 -1.0 select | side |
@@ -425,14 +443,55 @@ dsp: string-note-on | ctx:Ctx state:StringState params:StringParams -- |
   ctx.pitch state.p0 f> | up |
   ctx.hz -> state.hz
   ctx.pitch -> state.p0
-  params.motion 1.5 f> mask>f -> state.slid
+  params.fretless -> state.board
+  params.motion 1.5 f> leg state.board 0.5 f> and or mask>f -> state.slid
+  state.board 0.5 f> [ 0.0 -> state.sl-env ] [ ] ifte
+  ( One gesture per touch. Keep this stream independent of the duration
+    of the preceding note and of slide and collision noise. )
+  state.gesture& ctx.chan 29.0 f+ rand-seed-once
+  params.humanize | amount |
+  state.gesture& rand-b amount f* | reach |
+  state.gesture& rand-b amount f* | force |
+  state.gesture& rand-b | aim |
+  state.gesture& rand-b | pressure |
+  ( Open strings have no stopping finger. Give each held note its own
+    speed, phase and depth, independent of the expression vibrato. )
+  4.65 aim 0.65 f* f+ -> state.trem-rate
+  state.gesture& rand-u 6.28318530718 f* -> state.trem-phase
+  params ctx.hz params.hand st-fret 1.01 f>
+    1.35 pressure 0.35 f* f+ 0.0 select -> state.trem-depth
+  0.0 -> state.trem-target
+  leg state.bend 0.0 select -> state.bend
+  state.gesture& rand-u dup f* amount f* | friction |
+  friction leg 1.25 0.6 select f* -> state.rub
+  friction 0.85 f* -> state.lift
   0.0 -> state.q
   ctx.vel -> state.vel
   leg state.age 0.0 select -> state.age
   0.0 -> state.et
   1.0 -> state.gate
+  ( SLAP plays the instrument's upper strings popped, a finger under the
+    string, and the lower ones with the thumb: HAND decides which string
+    a note is on, so it decides this too )
+  ( SLAP AT zero preserves the manual SLAP + BUZZ response. Latch
+    automatic articulation per attack. Legato uses the fretting hand. )
+  params.slap-at 0.5 f+ floor | threshold |
+  threshold 0.0 f> state.board 0.5 f< and | split |
+  split ctx.vel 127.0 f* 0.5 f+ floor threshold f>= and leg not and | accent |
+  split not params.buzz 0.0 f> and state.board 0.5 f< and | manual-frets |
+  manual-frets params.slap 0.0 f> and accent or | slapping |
+  split mask>f -> state.split
+  accent mask>f -> state.accent
+  0.0 -> state.s1  0.0 -> state.s2
+  0.0 -> state.k1  0.0 -> state.k2
+  0.0 -> state.contact
+  state.scrape& ctx.chan 19.0 f+ rand-seed-once
+  state.scrape& rand-b | drift |
+  -375.0 params.inv-sr f* exp -> state.decay-hit
+  slapping  params ctx.hz 20.0 4000.0 fclamp params.hand st-string params.n-str 0.5 f* f>=  and | pop |
+  pop 1.0 accent 0.285 params.shape select select -> state.shp
   state params string-tune
-  state.dl-tgt -> state.dl
+  leg state.board 0.5 f> and state.dl state.dl-tgt select -> state.dl
   leg state.clear-n state.dl-tgt 2.0 f+ select -> state.clear-n
   leg state.lp1 0.0 select -> state.lp1
   state.apx& | xs |  state.apy& | ys |
@@ -440,32 +499,31 @@ dsp: string-note-on | ctx:Ctx state:StringState params:StringParams -- |
   leg state.tens 0.0 select -> state.tens
   leg state.xn 0.0 select -> state.xn
   leg state.xb 0.0 select -> state.xb
+  0.0 4 [ | i | 0.0 state.travel& i f!i i 1.0 f+ ] times drop
   leg state.yc 0.0 select -> state.yc
-  ( SLAP plays the instrument's upper strings popped, a finger under the
-    string, and the lower ones with the thumb: HAND decides which string
-    a note is on, so it decides this too )
-  params.buzz 0.0 f>  params.slap 0.0 f>  and | slapping |
-  slapping  state.si params.n-str 0.5 f* f>=  and | pop |
-  pop 1.0 params.shape select -> state.shp
   ( a thumb is heavy: a soft slap is slower, but not by as much as a soft pluck )
   slapping pop not and | thumb |
-  thumb  params.slap THUMB-K f* 1.0 f+  ctx.vel 0.05 1.0 fclamp log2 -0.7 f* exp2 f*  1.0 select -> state.tg
+  accent params.slap 0.15 fmax params.slap select | weight |
+  thumb  weight THUMB-K f* 1.0 f+  ctx.vel 0.05 1.0 fclamp log2 -0.7 f* exp2 f*  1.0 select -> state.tg
   ctx.vel THUMB-REACH-V f* THUMB-REACH f+ state.ch f* -> state.el
   0.0 -> state.e1  0.0 -> state.e2
   leg state.vib-t 0.0 select -> state.vib-t
   leg state.vib 0.0 select -> state.vib
   ctx.vel 0.0001 1.0 fclamp log2 1.3 f* exp2 | a |
-  leg  a  up HAMMER-AMP PULL-AMP select f*  a  select -> state.amp
+  leg  a  up HAMMER-AMP PULL-AMP select f*  a  select  1.0 force 0.085 f* f+ f* -> state.amp
   ( width: soft at low velocity, sharp at high; a fingertip twice as soft )
-  pop POP-SOFT params.soft select 0.001 f* params.sr f*  params.ref-hz ctx.hz 20.0 4000.0 fclamp f/ fsqrt f*
+  ( A broad thumb stroke and a short popped release. Vary contact
+    width and position together once per stroke. )
+  pop accent 0.16 POP-SOFT select accent 4.6 drift 0.38 f* f+ params.soft select select | ms |
+  ms 1.0 force 0.19 f* f- f* 0.001 f* params.sr f*  params.ref-hz ctx.hz 20.0 4000.0 fclamp f/ fsqrt f*
     1.4 ctx.vel 0.8 f* f-  f*  leg 2.0 1.0 select f*  1.0 fmax | wid |
   1.0 wid f/ -> state.inv-w
   2.0 params.soft f/ fsqrt 0.5 4.0 fclamp -> state.pu-g
   ctx.hz 20.0 4000.0 fclamp | hz |
-  params.pos params hz params.hand st-fret f* 0.5 fmin  params.sr hz f/ f* -> state.pd
+  accent pop 0.095 0.218 select drift 0.023 f* f+ params.pos select reach 0.018 f* f+ params hz params.hand st-fret f* 0.5 fmin  params.sr hz f/ f* -> state.pd
   ( a pluck with frets in reach [a pop] is as far as a finger can pull,
     counted in gaps, never more than the free pluck )
-  params.buzz 0.0 f>
+  accent manual-frets or
     ctx.vel dup f* POP-REACH-V f* POP-REACH f+ state.ch f*  state.pd state.amp f* 0.000001 fmax f/  1.0 fmin
     1.0
   select -> state.pg
@@ -476,6 +534,7 @@ dsp: string-note-on | ctx:Ctx state:StringState params:StringParams -- |
 ;
 
 dsp: string-note-off | ctx state:StringState params -- |
+  state.lift state.rub fmax -> state.rub
   0.0 -> state.gate
 ;
 
@@ -491,11 +550,11 @@ dsp: string-note-expr | ctx:Ctx state:StringState params:StringParams -- |
   ctx.pitch state.p0 f- | d |
   d BEND-MAX f>  d -0.25 f<  or mask>f  state.slid fmax | auto |
   params.motion 0.5 f<  auto  params.motion 1.5 f> mask>f  select | sl |
-  sl -> state.slid
+  state.board 0.5 f> params.motion 0.5 f< and 1.0 sl select -> state.slid
   d 0.5 f+ floor | q |
-  sl 0.5 f>  q d select | e |
+  sl 0.5 f> state.board 0.5 f< and  q d select | e |
   ( fret ticks: a step in q while sliding )
-  q state.q f- fabs 1.0 fmin  sl f* 0.6 f*  state.sl-env f+ 1.5 fmin -> state.sl-env
+  q state.q f- fabs 1.0 fmin  sl f* 1.0 state.board f- f* 0.6 f*  state.sl-env f+ 1.5 fmin -> state.sl-env
   q -> state.q
   state.p0 e f+ 69.0 f- 0.08333333333333333 f* exp2 440.0 f* -> state.hz
   ctx.slide 0.0 1.0 fclamp -> state.vib-t
@@ -504,6 +563,15 @@ dsp: string-note-expr | ctx:Ctx state:StringState params:StringParams -- |
 
 dsp: string-control | ctx state:StringState params:StringParams -- |
   state params string-tune
+  ( Start after 90 ms and ease in over a quarter second. A slow sway
+    varies both rate and depth. The maximum excursion is 1.7 cents. )
+  params.humanize 0.0 f> state.trem-depth 0.0 f> and state.gate 0.5 f> and [
+    state.et params.inv-sr f* | t |
+    t 0.09 f- 4.0 f* 0.0 1.0 fclamp | ramp |
+    t 5.13 f* state.trem-phase f+ sin | sway |
+    t state.trem-rate f* 6.28318530718 f* state.trem-phase f+ sway 0.53 f* f+ sin
+      0.8 sway 0.2 f* f+ f* ramp f* state.trem-depth f* params.humanize f*
+  ] [ 0.0 ] ifte -> state.trem-target
 ;
 
 ( buf len pos -- y : 4-tap Lagrange read at fractional ring index pos. )
@@ -523,11 +591,12 @@ dsp: st-read | buf len pos -- y |
 
 ( state params -- n : the slide's noise, into the string: the finger
   rasping over the windings while the pitch moves, and a tick at each
-  fret crossed.  0 unless the note is sliding. )
+  fret crossed. HUMANIZE adds brief touches even without a slide. )
 dsp: st-slide-noise | state:StringState params:StringParams -- n |
   state.dl-tgt state.dl f- fabs state.dl f/ 3000.0 f* 1.0 fmin | speed |
   state.sl-env params.sl-dec f* -> state.sl-env
-  state.sl-env speed f+  state.slid f*  params.slide f*  state.amp f* | a |
+  state.sl-env speed f+  state.slid f*  params.slide f* state.rub f+  state.amp f* | a |
+  state.rub params.sl-dec f* -> state.rub
   state.sl-rng& rand-b | w |
   state.sl-hp  w state.sl-hp f- params.sl-hpa f* f+ | hl |
   hl -> state.sl-hp
@@ -553,8 +622,27 @@ dsp: string-excite | state:StringState params:StringParams -- e |
   state.e1 ta f+ -> state.e1  state.e2 tb f+ -> state.e2
   state.tg 1.0 f>  ta tb f-  t iw st-pulse td iw st-pulse f- state.pu-g f*  select | pu |
   pl state.pg f* pu f- state.shp f* pu f+  state.amp f*
-  state.rng& rand-b state.nz-env f* params.noise f* state.amp f*  f+
+  state.rng& rand-b state.nz-env f* params.noise state.accent 0.055 f* f+ f* state.amp f*  f+
   state.nz-env state.nz-k f* -> state.nz-env
+;
+
+( The popped string approaches the frets from the far side. Each
+  contact exchanges velocity between the outgoing and returning wave.
+  Cap the exchange at the closing speed to keep it passive. )
+dsp: st-fret-hit | state:StringState buf len limit wave peak i scale gap -- out hit |
+  state.cd scale f* floor | lag |
+  state.w lag f- dup 0.0 f< len 0.0 select f+ | at |
+  ( Ignore the old contents while the ring refills. Only exchange
+    waves at distinct taps inside the current delay. )
+  lag limit f< state.age lag f>= and | valid |
+  valid buf at f@i 0.0 select | incoming |
+  incoming wave f- | closing |
+  state.travel& i f@i state.cl f* closing f+ | travel |
+  travel state.ch 0.94 f* gap f* f- 0.0 fmax | over |
+  valid over 0.49 f* closing 0.69 f* 0.0 fmax fmin 0.0 select | hit |
+  valid [ incoming hit f- buf at f!i ] [ ] ifte
+  travel hit f- state.travel& i f!i
+  wave hit f+ peak hit fmax
 ;
 
 dsp: st-loop | io ctx:Ctx state:StringState params:StringParams -- |
@@ -573,7 +661,9 @@ dsp: st-loop | io ctx:Ctx state:StringState params:StringParams -- |
   1.0  vph 2.0 f* 1.0 f- fabs f- | tri |
   tri tri f*  3.0 2.0 tri f* f-  f* | vw |
   1.0  vd params.vib-depth f* vw f* 0.057762265046662105 f*  f- | vm |
-  dl vm f*  1.0 state.tens state.tens f* state.th-k f* 0.1 fmin f-  f* | d |
+  ( Smooth control steps before moving the fractional delay. )
+  state.bend state.trem-target state.bend f- params.tens-a f* f+ -> state.bend
+  dl vm f* 1.0 state.bend 0.00057762265 f* f- f*  1.0 state.tens state.tens f* state.th-k f* 0.1 fmin f-  f* | d |
   state.w | w |
   buf len  w d f- len f+  st-read | r |
   live r 0.0 select | rr |
@@ -600,25 +690,38 @@ dsp: st-loop | io ctx:Ctx state:StringState params:StringParams -- |
   body.vb | vb |
   body.f  y 2.0 f* vb f+ state.z f* f-  -> body.f
   y e f+ vb f+ | nw0 |
-  ( the frets [BUZZ]: the string's displacement over the last fret is the
-    sum of its velocity there, this sample's write less the wave that
-    passed cd samples back.  It cannot pass the fret: what would carry it
-    past is taken out of the wave leaving the fret one way and given to
-    the wave leaving the other, a reflection, the string rattling.  The
-    two waves trade the same amount, so the knock can only lose energy,
-    and FRET-HARD sets how much.  A
-    thumb or a finger pushes the string toward the frets; a pluck [SHAPE
-    past half] lets it go from the far side, so it meets them half a
-    period on. )
-  state.cd floor  d 4.0 f- floor  fmin 1.0 fmax | cdi |
-  w cdi f-  dup 0.0 f< len 0.0 select f+ | ci |
-  buf ci f@i | rc |
-  state.shp 0.5 f> -1.0 1.0 select | side |
-  state.yc state.cl f*  nw0 rc f- side f*  f+ | yf |
-  params.buzz 0.0 f>  state.ch yf f- 0.0 fmin FRET-HARD f*  0.0 select  side f* | x |
-  nw0 x f+ | nw |
-  rc x f-  buf ci f!i
-  yf  x side f* f+ -> state.yc
+  state.accent 0.5 f> | accent |
+  accent state.shp 0.5 f> and [
+    ( Every second fret toward the nut, distance scaled by 2^[2/12].
+      Below nine samples the rounded delays can coincide. )
+    state.cd 9.0 f>= d 4.0 f- len fmin 0.0 select | limit |
+    state buf len limit nw0 0.0 0.0 1.0 1.0 st-fret-hit | w1 h1 |
+    state buf len limit w1 h1 1.0 1.122462 0.93 st-fret-hit | w2 h2 |
+    state buf len limit w2 h2 2.0 1.259921 0.95 st-fret-hit | w3 h3 |
+    state buf len limit w3 h3 3.0 1.414214 0.9 st-fret-hit
+  ] [
+    ( Manual frets and thumb strokes: the string's displacement over the last fret is the
+      sum of its velocity there, this sample's write less the wave that
+      passed cd samples back.  It cannot pass the fret: what would carry it
+      past is taken out of the wave leaving the fret one way and given to
+      the wave leaving the other, a reflection, the string rattling.  The
+      two waves trade the same amount, so the knock can only lose energy,
+      and FRET-HARD sets how much.  A
+      thumb or a finger pushes the string toward the frets; a pluck [SHAPE
+      past half] lets it go from the far side, so it meets them half a
+      period on. )
+    state.cd floor  d 4.0 f- floor  fmin 1.0 fmax | cdi |
+    w cdi f-  dup 0.0 f< len 0.0 select f+ | ci |
+    buf ci f@i | rc |
+    state.shp 0.5 f> -1.0 1.0 select | side |
+    state.yc state.cl f*  nw0 rc f- side f*  f+ | yf |
+    accent state.split 0.5 f< params.buzz 0.0 f> and or state.board 0.5 f< and | frets |
+    frets  state.ch yf f- 0.0 fmin accent 0.64 FRET-HARD select f*  0.0 select  side f* | x |
+    rc x f- buf ci f!i
+    yf x side f* f+ -> state.yc
+    nw0 x f+ x fabs
+  ] ifte | nw peak |
+  accent [ state.contact state.decay-hit f* peak fmax -> state.contact ] [ ] ifte
   nw buf w f!i
   nw -> state.nw
   w -> state.wc
@@ -650,6 +753,38 @@ dsp: st-magnet | x y k -- o |
   y g g f* f/
 ;
 
+( Band output of the TPT filter in 04-filters/tpt_svf.fy. )
+dsp: st-band | s1p s2p x g damp2 -- bp |
+  s1p f@64 | a |  s2p f@64 | b |
+  x damp2 g f+ a f* f- b f- 1.0 damp2 g f* f+ g g f* f+ f/ | high |
+  g high f* a f+ | mid |
+  g mid f* b f+ | low |
+  g high f* mid f+ s1p f!64
+  g mid f* low f+ s2p f!64
+  mid
+;
+
+( Accented pickup only. Reduce the upper-mid ring of the single fret
+  and emphasize the third partial, nearer the fourth on the low E.
+  The short push and rebound are separate from the pitched sustain. )
+dsp: st-accent | state:StringState params:StringParams pickup -- heard |
+  state.shp 0.5 f> | pop |
+  state.s1& state.s2& pickup state.scoop 1.18 st-band | bp |
+  state.k1& state.k2& pickup state.knock 0.26 st-band | mid |
+  pickup pop 0.15 1.08 select bp f* f- pop 0.85 0.58 select f*
+    mid pop -0.035 0.57 select f* f+ | tone |
+  1.0 state.contact 0.45 f* 0.22 fmin f- | damping |
+  state.et 1.0 f- params.inv-sr f* | seconds |
+  seconds 68.0 st-pulse | push |
+  seconds 0.009574468085 f- 47.0 st-pulse | pull |
+  state.scrape& rand-b push 0.19 f* state.contact 1.12 f* f+ f* | noise |
+  push pull 0.43 f* f- state.amp f* | impact |
+  ( The finger releases the string over the first four milliseconds. )
+  pop [ seconds 250.0 st-step ] [ 1.0 ] ifte | touch |
+  tone damping f* touch f* noise pop 0.49 0.46 select f* f+
+    impact pop 0.285 0.5 select f* f+
+;
+
 ( io ctx state params -- : the pickups.  Each coil sees the string at its
   taps; the selector mixes them as the wiring would; the result joins the
   other strings' on the body's pickup line, ahead of the shared wiring. )
@@ -665,7 +800,9 @@ dsp: st-pickup | io ctx:Ctx state:StringState params:StringParams -- |
       xn yn params.ht-k st-magnet  xb yb params.ht-k st-magnet ]
     [ yn yb ]
   ifte | yn yb |
-  body.pu  yn params.wn f*  yb params.wb f* f+  state.fade f+  f+ -> body.pu
+  yn params.wn f* yb params.wb f* f+ | pickup |
+  state.accent 0.5 f> [ state params pickup st-accent ] [ pickup ] ifte | heard |
+  body.pu heard state.fade f+ f+ -> body.pu
   1.0 body.mute& state.si f!i
 ;
 

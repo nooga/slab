@@ -186,7 +186,7 @@ An analog-style octave divider, mono in, stereo out.
   after it, which makes the Octavia. At FUZZ 0 it is a clean rectifier.
 - **Mix.** DIRECT, OCT1, OCT2 and UP levels. Each sub has CUT and RES (a
   resonant low-pass, as in GR's Oktaver), plus THRESH for the gate.
-- **Targets.** On a Fretwire bass single note the steady sub sits at
+- **Targets.** On a Knuckle Bass single note the steady sub sits at
   f0/2 within 1 cent; it releases cleanly below THRESH. With GLITCH at 0
   the sub has no octave jumps across a two-octave scale; at 1 a two-note
   chord chatters audibly.
@@ -308,7 +308,7 @@ where the rig says so). Section 42's rig format; banked under
 | **OTT Sandwich** | OTT → Grinder → OTT | DEPTH, DIRT |
 | **Four Slot** (Distructor's layout) | four lanes in series as Grinder, Wobble, Chorus, Ampstack, each lane's MIX on a macro | the four MIXes, plus OUT |
 | **Bit Guitar** | EQ HP → Era 8-bit 11 kHz → Ampstack CLEAN | BITS, RATE |
-| **Royal Split** (rack) | Fretwire Bass → Octaver UP+OCT1 → lane AMP (Ampstack HIGAIN 4x12) and lane BASS (Ampstack BASS 8x10) | BLEND, GAIN |
+| **Royal Split** (rack) | Knuckle Bass → Octaver UP+OCT1 → lane AMP (Ampstack HIGAIN 4x12) and lane BASS (Ampstack BASS 8x10) | BLEND, GAIN |
 | **Supercharge** | a Char preset: VARI, DRIVE high, auto makeup | — |
 
 Instrument rigs pair them with the Fretwire models voiced as cheap
@@ -335,7 +335,7 @@ single-coil guitars and P-basses (new Fretwire presets).
   from −33 to −11 dB, FUZZ's H2 at −18 dB, RECT dropping the
   fundamental), and nonharmonics stay near −70 dB.
 - **Rigs are level-matched** to bypass within 1.5 dB on a picked
-  Fretwire bass riff. The OTT rigs keep OTT's onset spikes (peaks near
+  Knuckle Bass riff. The OTT rigs keep OTT's onset spikes (peaks near
   0 dBFS).
 - **slabkit** turns a preset rig's macros with `fx("fxrack",
   "harsh/kodiak", rk_m2=0.6)` or `rack(preset=…).macro(n, value=…)`.
