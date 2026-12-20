@@ -101,7 +101,7 @@ dsp: skin-open | h:KitHead pr:KitParams key vel cnt ratio skip level -- |
 ;
 
 dsp: skin-clear | h:KitHead -- |
-  0.0 -> h.gain  0.0 -> h.pos  0.0 -> h.end
+  0.0 -> h.gain  SMP-SILENCE -> h.pos  0.0 -> h.end  0.0 -> h.inc
 ;
 
 dsp: kit-note-on | ctx:Ctx st:KitState pr:KitParams -- |
@@ -152,9 +152,13 @@ dsp: kit-note-on | ctx:Ctx st:KitState pr:KitParams -- |
 ;
 
 dsp: skin-read | h:KitHead buf rate -- y |
-  h.pos h.end f< h.gain 0.0 f> and [
+  ( Paired voices can evaluate both arms of ifte. Keep every inactive
+    sinc window inside the pool, including short or exhausted samples. )
+  h.pos h.end f< h.gain 0.0 f> and | active |
+  active h.pos SMP-SILENCE select | pos |
+  active [
     h.inc rate f* | inc |
-    buf h.pos inc smp-sinc h.gain f*
+    buf pos inc smp-sinc h.gain f*
     h.pos inc f+ -> h.pos
   ] [ 0.0 ] ifte
 ;

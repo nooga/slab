@@ -15,7 +15,8 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 - Session Kit (formerly Skinwork Kit) uses recorded hits with velocity layers,
   alternating takes and a wires-on/off snare blend. Existing projects
-  keep their note maps and controls but will sound different.
+  keep their note maps and controls but will sound different. Simultaneous
+  strikes now keep inactive sample readers inside the sample pool.
 
 - Rhodes E-Piano adds STAGE touch and eight Stage presets. Hard strikes
   settle faster into the sustained tone. ORIG keeps the existing response.
