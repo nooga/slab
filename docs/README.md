@@ -129,7 +129,7 @@ status and the source before assuming a feature is absent or complete.
     as PIANO, GRID (Push-style fourths) or CHORD plus melody, recording
     into clips, octave echoes, ghost notes and scale marks in the piano roll
 42. [41-physical-models.md](41-physical-models.md) — Hammerwork Grand and
-    Skinwork Kit, covering modal piano strings, hammer contact, acoustic
+    Session Kit, covering modal piano strings, hammer contact, acoustic
     drum recordings and the `kernels/10-physical` building blocks
 43. [42-racks.md](42-racks.md) — racks (built): chains in parallel
     lanes, macro knobs with ranges and formulas, rig presets, grouping,

@@ -1947,7 +1947,7 @@ fn writeAssetsJsonImpl(state: *anyopaque, out: *std.ArrayList(u8), alloc: std.me
 
 fn noteLabelsImpl(state: *anyopaque) []const machine.NoteLabel {
     const self: *FyRawMachine = @ptrCast(@alignCast(state));
-    // Skinwork maps the internal wires-off zone to the snare blend.
+    // Session Kit maps the internal wires-off zone to the snare blend.
     if (self.kit_piece != null) return self.desc.noteLabels();
     if (self.km_label_count > 0) return self.km_labels[0..self.km_label_count];
     return self.desc.noteLabels();
@@ -7992,7 +7992,7 @@ test "Hammerwork Grand: a struck note rings and the damper stops it" {
     try testing.expect(after < 0.001 * struck);
 }
 
-test "Skinwork display follows simultaneous mapped hits and expires" {
+test "Session Kit display follows simultaneous mapped hits and expires" {
     const inst = try FyRawMachine.create(testing.allocator, "machines/kit/kit.fy");
     const mach = inst.machineInterface();
     defer mach.deinit.?(mach.state, testing.allocator);
@@ -8011,7 +8011,7 @@ test "Skinwork display follows simultaneous mapped hits and expires" {
     try testing.expectEqual(@as(u16, 0), inst.display().kit_hits);
 }
 
-test "Skinwork maps the complete factory kit and alternates snare strikes" {
+test "Session Kit maps the complete factory kit and alternates snare strikes" {
     const inst = try FyRawMachine.create(testing.allocator, "machines/kit/kit.fy");
     const mach = inst.machineInterface();
     defer mach.deinit.?(mach.state, testing.allocator);
@@ -8050,7 +8050,7 @@ test "Skinwork maps the complete factory kit and alternates snare strikes" {
     }
 }
 
-test "Skinwork pedal chokes a ringing open hat" {
+test "Session Kit pedal chokes a ringing open hat" {
     const inst = try FyRawMachine.create(testing.allocator, "machines/kit/kit.fy");
     const mach = inst.machineInterface();
     defer mach.deinit.?(mach.state, testing.allocator);
@@ -8065,7 +8065,7 @@ test "Skinwork pedal chokes a ringing open hat" {
     try testing.expect(try testEnergy(mach, &.{}, 10) < ring * 0.1);
 }
 
-test "Skinwork Kit: every piece of the GM map sounds and stays finite" {
+test "Session Kit: every piece of the GM map sounds and stays finite" {
     const inst = try FyRawMachine.create(testing.allocator, "machines/kit/kit.fy");
     const mach = inst.machineInterface();
     defer mach.deinit.?(mach.state, testing.allocator);

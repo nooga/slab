@@ -1,4 +1,4 @@
-// Skinwork / VCSL (CC0). Reuses Slab factory recordings.
+// Session Kit / VCSL (CC0). Reuses Slab factory recordings.
 // Each velocity region is trimmed to comparable strike energy before velocity gain.
 <region> lokey=36 hikey=36 pitch_keycenter=36 lovel=0 hivel=31 seq_length=2 seq_position=1 volume=17.39 loop_mode=one_shot region_label=kick sample=../../sampler/assets/vcsl/acoustic-kit/001-BDrumNew_hit_v2_rr1_Sum.flac
 <region> lokey=36 hikey=36 pitch_keycenter=36 lovel=0 hivel=31 seq_length=2 seq_position=2 volume=19.32 loop_mode=one_shot region_label=kick sample=../../sampler/assets/vcsl/acoustic-kit/002-BDrumNew_hit_v2_rr2_Sum.flac

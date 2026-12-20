@@ -1,10 +1,10 @@
-( Skinwork Kit: velocity-layered acoustic kit. See docs/41. )
+( Session Kit: velocity-layered acoustic kit. See docs/41. )
 
 include "../../kernels/06-voices/kit.fy"
 include "../lib/manifest.fy"
 
 : manifest
-  "Skinwork Kit" voice-sample machine*
+  "Session Kit" voice-sample machine*
   "k-kit-voice"       render!
   "kit-note-on"       note-on!
   "kit-block-prepare" block-prepare!

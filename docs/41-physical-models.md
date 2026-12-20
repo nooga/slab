@@ -1,7 +1,7 @@
-# 41 — Physical models and Skinwork Kit
+# 41 — Physical models and Session Kit
 
 Hammerwork Grand simulates felt hammers striking stiff strings coupled
-to a soundboard through a moving bridge. Skinwork Kit now uses recorded
+to a soundboard through a moving bridge. Session Kit now uses recorded
 strikes and has its own playback section below.
 
 Fretwire's bass and guitar (`bass`, `guitar`) build the instrument around
@@ -95,9 +95,9 @@ pending-store limit.
 own board), the duplex scale, longitudinal "phantom" partials, the
 second polarization, and key and pedal noise.
 
-## Skinwork Kit
+## Session Kit
 
-Skinwork plays 12 simultaneous one-shots. The machine ID, existing
+Session Kit plays 12 simultaneous one-shots. The machine ID, existing
 controls and MIDI mapping are unchanged. Existing projects and presets
 play through the new engine and will sound different. Bounce older
 projects on a previous Slab version to preserve the original sound.

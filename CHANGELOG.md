@@ -6,7 +6,7 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
-- Skinwork Kit now uses recorded acoustic hits with velocity layers,
+- Session Kit (formerly Skinwork Kit) uses recorded hits with velocity layers,
   alternating takes and a wires-on/off snare blend. Existing projects
   keep their note maps and controls but will sound different.
 

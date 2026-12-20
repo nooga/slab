@@ -20,7 +20,7 @@ project or preset stores (docs/19): real units for knobs, the option
 | [`guitar`](#guitar) | Fretwire Guitar | instrument | 6 | `gt-` |
 | [`jp8`](#jp8) | Juniper-8 | instrument | 8 | `jp-` |
 | [`juno2`](#juno2) | Ju-Know | instrument | 8 | `jn-` |
-| [`kit`](#kit) | Skinwork Kit | instrument | 12 | `sk-` |
+| [`kit`](#kit) | Session Kit | instrument | 12 | `sk-` |
 | [`ms20`](#ms20) | SM-24 Mono | instrument | mono | `—` |
 | [`organ`](#organ) | Tonewheel Organ | instrument | 16 | `or-` |
 | [`profit5`](#profit5) | Profit-5 | instrument | 8 | `p5-` |
@@ -1568,7 +1568,7 @@ Presets:
 
 ## kit
 
-**Skinwork Kit**, instrument, 12 voices.
+**Session Kit**, instrument, 12 voices.
 Drum notes: kick = 36, snare = 38, side = 37, lt = 41, mt = 45, ht = 48, ch = 42, ph = 44, oh = 46, crash = 49, ride = 51, bell = 53.
 
 | param | section | label | range | default | notes |
