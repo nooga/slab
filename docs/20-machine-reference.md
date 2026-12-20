@@ -10,7 +10,7 @@ project or preset stores (docs/19): real units for knobs, the option
 |---|---|---|---|---|
 | [`acid`](#acid) | Squelch 33 | instrument | mono | `—` |
 | [`ambika`](#ambika) | Ambika | instrument | 6 | `am-` |
-| [`bass`](#bass) | Fretwire | instrument | 4 | `bs-` |
+| [`bass`](#bass) | Knuckle Bass | instrument | 4 | `bs-` |
 | [`concoction`](#concoction) | Concoction | instrument | 8 | `cn-` |
 | [`cream`](#cream) | Mog Passenger | instrument | mono | `cr-` |
 | [`cs80`](#cs80) | C-Beam 80 | instrument | 8 | `—` |
@@ -582,7 +582,7 @@ Presets:
 
 ## bass
 
-**Fretwire**, instrument, 4 voices.
+**Knuckle Bass**, instrument, 4 voices.
 
 | param | section | label | range | default | notes |
 |---|---|---|---|---|---|
@@ -617,8 +617,11 @@ Presets:
 | `bs-motion` | FEEL | MOTION | 0 AUTO / 1 BEND / 2 SLIDE | 0 | switch |
 | `bs-slide` | FEEL | SLIDE | 0 … 1 | 0.4 | linear |
 | `bs-level` | FEEL | LEVEL | 0 … 1 | 0.55 | pow |
-| `bs-vibrate` | VIBRATO | RATE | 2 … 9 | 5 | linear |
-| `bs-vibdepth` | VIBRATO | DEPTH | 0 … 2 | 0.5 | linear |
+| `bs-slap-at` | FEEL | SLAP AT | 0 … 127 | 0 | linear |
+| `bs-vibrate` | TOUCH | VIB RATE | 2 … 9 | 5 | linear |
+| `bs-vibdepth` | TOUCH | VIB DEP | 0 … 2 | 0.5 | linear |
+| `bs-humanize` | TOUCH | HUMANIZE | 0 … 1 | 0 | linear |
+| `bs-fretless` | TOUCH | BOARD | 0 FRETTED / 1 FRETLESS | 0 | switch |
 
 Presets:
 
@@ -631,9 +634,11 @@ Presets:
 - `p-bass` — A split-coil P-type pickup, roundwounds, tone a little back: the punchy middle of a mix
 - `palm-mute` — Muted with the palm: a short pick thud
 - `pick` — Played with a pick near the bridge: bright attack, click, rounder sustain
+- `pocket-switch` — Fingerstyle below velocity 105. Hit harder for thumb on E and A or pop on D and G. Overlap nearby notes for hammer-ons and pull-offs.
 - `pop` — Every note popped: pulled from under and let go against the frets, both single coils
 - `slap` — Slap, both single coils: the thumb on the low strings, the upper two popped (E2 and up at this HAND). Velocity is how hard the string meets the fret
 - `thumb` — Every note thumbed, both single coils: SLAP with the hand high so nothing is popped
+- `velvet-line` — Fretless fingerstyle with continuous slides. Overlap nearby notes to glide and use the slide expression lane for vibrato.
 
 ## concoction
 
@@ -1892,7 +1897,7 @@ Presets:
 
 Presets:
 
-- `bass-di-amp` — Fretwire Bass split into a compressed DI and a 15-inch amp. BLEND crossfades them, GROWL drives the amp, PUNCH squeezes the DI.
+- `bass-di-amp` — Knuckle Bass split into a compressed DI and a 15-inch amp. BLEND crossfades them, GROWL drives the amp, PUNCH squeezes the DI.
 - `bass-pad-split` — Juno bass under the split point, string pad over it
 - `bloom` — One centered bass and two slowly opening detuned voices. Overlap notes for glide. Try E1 through B2.
 - `epiano-pad-layer` — FM e-piano layered over a quiet Juno pad

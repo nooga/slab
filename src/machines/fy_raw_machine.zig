@@ -8249,6 +8249,100 @@ test "Session Kit: every piece of the GM map sounds and stays finite" {
     }
 }
 
+test "Fretwire held finger vibrato stays small, delayed and off open strings" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/bass/bass.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const bend = try fyFieldOffset(inst, "StringState.bend");
+    applyControlValue(inst, "bs-humanize", 1);
+    applyControlValue(inst, "bs-fretless", 1);
+    applyControlValue(inst, "bs-slap-at", 105);
+    applyControlValue(inst, "bs-buzz", 1);
+    for ([_]u8{ 28, 43 }) |key| {
+        mach.reset(mach.state);
+        var on = [_]machine.NoteEvent{keymap_test.on(key, 1)};
+        try testing.expect(try testEnergy(mach, &on, 14) > 0);
+        const voice = for (0..inst.regionCount()) |i| {
+            if (inst.voice_gate[i]) break i;
+        } else return error.NoActiveVoice;
+        try testing.expectEqual(@as(f64, 0), inst.readStateF64(voice, bend));
+        try testing.expectEqual(@as(f64, 1), inst.readStateF64(voice, try fyFieldOffset(inst, "StringState.board")));
+        try testing.expectEqual(@as(f64, 0), inst.readStateF64(voice, try fyFieldOffset(inst, "StringState.accent")));
+        var low: f64 = 0;
+        var high: f64 = 0;
+        for (0..120) |_| {
+            _ = try testEnergy(mach, &.{}, 1);
+            const cents = inst.readStateF64(voice, bend);
+            try testing.expect(@abs(cents) <= 1.7);
+            low = @min(low, cents);
+            high = @max(high, cents);
+        }
+        if (key == 28) {
+            try testing.expect(low == 0 and high == 0);
+        } else {
+            try testing.expect(low < -0.3 and high > 0.3);
+        }
+    }
+}
+
+test "Fretwire bass switches articulation on fresh attacks at the velocity threshold" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/bass/bass.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const active = struct {
+        fn voice(m: *FyRawMachine) !usize {
+            for (0..m.regionCount()) |i| if (m.voice_gate[i]) return i;
+            return error.NoActiveVoice;
+        }
+    }.voice;
+    const accent = try fyFieldOffset(inst, "StringState.accent");
+    const drive = try fyFieldOffset(inst, "StringState.tg");
+    const shape = try fyFieldOffset(inst, "StringState.shp");
+    applyControlValue(inst, "bs-slap-at", 105);
+    applyControlValue(inst, "bs-hand", 1.5);
+    var soft = [_]machine.NoteEvent{keymap_test.on(28, 104.0 / 127.0)};
+    try testing.expect(try testEnergy(mach, &soft, 10) > 0);
+    try testing.expectEqual(@as(f64, 0), inst.readStateF64(try active(inst), accent));
+    var hammer = [_]machine.NoteEvent{keymap_test.on(30, 1)};
+    _ = try testEnergy(mach, &hammer, 1);
+    try testing.expectEqual(@as(f32, 30), inst.voice_pitch[try active(inst)]);
+    try testing.expectEqual(@as(f64, 0), inst.readStateF64(try active(inst), accent));
+
+    mach.reset(mach.state);
+    var thumb = [_]machine.NoteEvent{keymap_test.on(28, 105.0 / 127.0)};
+    try testing.expect(try testEnergy(mach, &thumb, 8) > 0);
+    try testing.expectEqual(@as(f64, 1), inst.readStateF64(try active(inst), accent));
+    try testing.expect(inst.readStateF64(try active(inst), drive) > 1);
+    applyControlValue(inst, "bs-slap-at", 127);
+    _ = try testEnergy(mach, &.{}, 2);
+    try testing.expectEqual(@as(f64, 1), inst.readStateF64(try active(inst), accent));
+
+    mach.reset(mach.state);
+    var pop = [_]machine.NoteEvent{keymap_test.on(40, 1)};
+    try testing.expect(try testEnergy(mach, &pop, 8) > 0);
+    try testing.expectEqual(@as(f64, 1), inst.readStateF64(try active(inst), accent));
+    try testing.expectEqual(@as(f64, 1), inst.readStateF64(try active(inst), shape));
+    try testing.expectEqual(@as(f64, 1), inst.readStateF64(try active(inst), drive));
+
+    // The four frets see different returning waves. All should move,
+    // with finite output through the attack, decay and release.
+    const travel = try fyFieldOffset(inst, "StringState.travel");
+    const voice = try active(inst);
+    var previous: f64 = 0;
+    for (0..4) |i| {
+        const displacement = inst.readStateF64(voice, travel + i * @sizeOf(f64));
+        try testing.expect(std.math.isFinite(displacement));
+        try testing.expect(displacement != 0 and displacement != previous);
+        previous = displacement;
+    }
+    try testing.expect(inst.readStateF64(voice, try fyFieldOffset(inst, "StringState.contact")) > 0);
+    _ = try testEnergy(mach, &.{}, 64);
+    var off = [_]machine.NoteEvent{keymap_test.off(40)};
+    // Give the shared body 0.75 seconds to finish ringing.
+    _ = try testEnergy(mach, &off, 141);
+    try testing.expectEqual(@as(f64, 0), try testEnergy(mach, &.{}, 8));
+}
+
 test "raw DSP2 voice machine with a buffer: one ring per voice" {
     const inst = try FyRawMachine.create(testing.allocator, "machines/bass/bass.fy");
     const mach = inst.machineInterface();

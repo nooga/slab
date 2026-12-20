@@ -215,7 +215,7 @@ Passenger, `ms20` SM-24 Mono, `juno2` Ju-Know, `profit5` Profit-5 (a Prophet-5 w
 parameters are the DX7's own, 0..99, and .syx voices import byte for byte
 into your library, never the repository; factory presets are Slab's own,
 e.g. `slab/glass-lead`),
-`rhodes` Rhodes E-Piano, `bass` Fretwire and `guitar` Fretwire Guitar
+`rhodes` Rhodes E-Piano, `bass` Knuckle Bass and `guitar` Fretwire Guitar
 (waveguide strings: the string, pluck and pickup are modeled, HAND picks
 the string a note is played on, and a note's pitch curve bends the
 string or slides it fret by fret, MOTION; a note that overlaps the one
@@ -548,19 +548,19 @@ Leave pads alone; they're already even.
   TUBE for keys. XFMR for bass weight. DIODE and FUZZ are effects. Keep
   `out` compensating so the stem level doesn't jump.
 - `amp2` (Ampstack) is the amp and speaker for a bass or a guitar: put it
-  first on the track. Fretwire is a direct signal, so a bass usually
+  first on the track. Both instruments produce a direct signal, so a bass usually
   wants `bass-blend` (tube head, 8x10, the DI under it), `bass-vintage-15`
   or `bass-grind`. Guitars: `guitar-clean`, `guitar-crunch`,
   `guitar-lead`, `guitar-heavy`. Leave CAB on unless another cabinet
   follows, and use BLEND, not a parallel track, to keep the DI's low end.
-- **Pick the instrument before the amp.** Fretwire's GUITAR or BASS page
+- **Pick the instrument before the amp.** The GUITAR or BASS page
   is the instrument: pickups (SELECT, TYPE, HEIGHT), wiring (TONE and VOL
   pots) and BODY (docs/41). Start from a preset: `twin-humbucker` or
   `p90-crunch` for a driven amp, `funk` for chops, `jazz` or
   `semi-hollow` for warm clean parts; on bass, `jazz-both`, `p-bass` or
   `hollow`. Roll VOL back to clean up an amp's drive. The `acoustic`
   presets are miked bodies with a little piezo: skip Ampstack for them.
-- **Slap bass is one track.** Fretwire's `slap` preset thumbs the low
+- **Slap bass is one track.** Use `pocket-switch` for fingerstyle below velocity 105 and slap or pop from 105 up. The `slap` preset thumbs the low
   strings and pops E2 and up, so write the line as plain notes: octaves
   come out thumb and pop. Velocity is how hard the string meets the fret
   (under about 50 it only thuds); ghost notes are short notes near 60.

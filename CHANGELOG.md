@@ -6,6 +6,12 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Fretwire Bass is now Knuckle Bass. Existing songs still load.
+  Velocity can switch fingerstyle to thumb slap or pop. Pops now rattle against four modeled frets.
+  HUMANIZE adds small variations in touch, finger noise and a hint of
+  vibrato on held notes. Choose FRETLESS for continuous slides without
+  fret clicks. Try Pocket Switch and Velvet Line.
+
 - Fixed playback interruptions when one busy track made Slab restart
   the audio device despite plenty of time left in the audio buffer.
 

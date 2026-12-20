@@ -5,7 +5,7 @@ to a soundboard through a moving bridge. Its default voice blends a
 recorded attack with those strings. Session Kit now uses recorded
 strikes and has its own playback section below.
 
-Fretwire's bass and guitar (`bass`, `guitar`) build the instrument around
+Knuckle Bass and Fretwire Guitar (`bass`, `guitar`) build the instrument around
 their waveguide strings the same way: pickups, wiring and a body every
 string shares (§Fretwire: pickups, wiring and bodies).
 
@@ -28,7 +28,7 @@ Code:
 - `kernels/06-voices/kit.fy` and `machines/kit/`: the kit.
 - `kernels/06-voices/string.fy` (the strings and pickups),
   `kernels/06-voices/string_body.fy` (bridge, body, wiring, open strings)
-  and `machines/bass/`, `machines/guitar/`: Fretwire.
+  and `machines/bass/`, `machines/guitar/`: Knuckle Bass and Fretwire Guitar.
 
 ## The building blocks (`kernels/10-physical`)
 
@@ -278,7 +278,7 @@ measurements in shape, not any one instrument (our own estimates).
 
 ### Frets: buzz, slap and pop
 
-BUZZ puts the frets in reach. The string's displacement over the last
+In manual mode, BUZZ puts the frets in reach. The string's displacement over the last
 fret (0.3 of the open string from the bridge) is the running sum of its
 velocity there: this sample's loop write less the wave that passed that
 point one comb delay earlier. It cannot pass the gap. What would carry it
@@ -306,9 +306,60 @@ periods, and 3 to 8 kHz falls about 18 dB in the first 150 ms. The limiter
 this replaces had its highs 15 dB lower and gone in 200 ms. The model now
 has the bursts and the fall (thumbed E1, 3 to 8 kHz: −26, −30, −39 dB re
 peak at 6 to 20, 20 to 60 and 60 to 200 ms; the recording −25, −34, −43).
-Not matched: the recordings' scooped mids (theirs is 10 dB lower at 150
-to 800 Hz, likely EQ), and nothing here has been fitted to a clean DI
-slap note, because none was to hand.
+The manual model has more energy between 150 and 800 Hz than those
+recordings.
+
+### Playing fingerstyle and slap on one bass track
+
+Load `pocket-switch` and play below MIDI velocity 105 for fingers. At
+105 and above, a fresh attack thumbs the E and A strings or pops the D
+and G strings. HAND picks the string, so the first popped pitch in this
+preset is E2. Overlap nearby notes for hammer-ons and pull-offs without
+triggering another slap.
+
+On the PLAY page, TOUCH → HUMANIZE varies strike position, width and
+force, with brief winding noise as the finger lands and lifts. It leaves
+MIDI timing and velocity thresholds intact. Each stopped note gets a
+slightly different vibrato, starting after 90 ms and fading in over
+250 ms. Its speed and depth drift gently around 4–5.3 Hz and at most
+±1.7 cents at full strength. Open strings skip this motion. VIB RATE and
+VIB DEP still control the separate expression vibrato.
+
+BOARD → FRETLESS selects fingerstyle at note-on. It bypasses slap, buzz
+and fret ticks. Pitch curves stay continuous and nearby overlapping notes
+glide. AUTO and SLIDE retain winding noise during pitch movement. Try
+Velvet Line. Existing projects default to FRETTED with HUMANIZE at zero.
+
+On the fretted board, FEEL → SLAP AT rounds to the nearest MIDI velocity. Zero retains the
+manual behavior used by existing projects and presets. At 1–127 the
+choice is latched at note-on. Only accents engage the fret collision,
+even with BUZZ at zero. BUZZ still adjusts the gap and SLAP sets the
+thumb drive with a minimum of 0.15.
+
+The thumb and pop use different contact widths and strike positions.
+A separate seeded random stream varies the position slightly per attack
+and the contact width on thumb hits. The reflected wave drives a short
+rattle envelope. The hand impact and rebound add a low thump at the
+pickup, outside the string feedback loop. Two tracking filters emphasize
+the lower partials (third harmonic, clamped to 165–800 Hz) and reduce the
+upper-mid ring near the eleventh harmonic (up to 2.2 kHz).
+These changes apply only to velocity-triggered accents.
+
+On a velocity-triggered pop, four contacts replace the single fret.
+Each sits two frets farther toward the nut than the preceding one, so
+the delay scales by 2^(2/12). Each integrates its own displacement and
+exchanges velocity with a distinct return tap. The exchange is limited
+to a fraction of the closing velocity. Taps outside the active delay
+or still holding the previous note cannot exchange energy. The strongest
+collision drives the rattle envelope. The high-frequency decay time is
+lengthened before the contacts dissipate energy. Thumb strokes and
+manual SLAP keep the single contact.
+
+Auditioned against Yamaha BB604 isolated notes from Jakob Abeßer's
+[IDMT-SMT-Bass](https://zenodo.org/records/7188892) dataset using
+neck pickup for fingers and both pickups for slap and pop. The preset
+uses both pickups throughout. All audio comes from the waveguide model.
+The reference recordings are excluded from Slab.
 
 ### Fitted against recordings
 
@@ -408,8 +459,8 @@ hardness across the keyboard, the damper's felt, and the author's EQ
 
 ## Next
 
-- **Fretwire and Rhodes.** Fretwire's frets are one point; a slap could
-  use the whole fingerboard, and the fingered decay is still a first-order
+- **Fretwire and Rhodes.** Extend the pop contacts to thumb strokes.
+  The fingered decay is still a first-order
   shelf where the measured bass's low partials ring 2 to 3 times longer.
   Rhodes has no hammer or tonebar yet: a struck tine-and-tonebar pair
   would give the attack thud the recording has.
