@@ -359,6 +359,7 @@ const DisplaySnapshot = struct {
     scope: [SCOPE_LEN]f32 = @splat(0),
     scope_head: usize = 0,
     kit_hits: u16 = 0,
+    heads: [MAX_REGIONS]f64 = @splat(-1),
     graphics: [machine_desc.MAX_DISPLAYS]?[2][]const f64 = @splat(null),
 };
 const GraphicProbe = struct { display: usize, buffer: usize, wpos: usize };
@@ -497,6 +498,9 @@ pub const FyRawMachine = struct {
     has_scope: bool = false,
     stereo_scope: bool = false,
     kit_piece: ?usize = null,
+    head_offsets: ?[2]usize = null,
+    wave_view: WaveView = .{},
+    wave_snap: bool = false,
     tail_trace: ?TailTrace = null,
     show_decay: bool = false, // UI only
     scope_buf: [SCOPE_LEN]f32 = @splat(0),
@@ -727,6 +731,8 @@ pub const FyRawMachine = struct {
             .pool = @max(desc.voices, 1),
         };
         for (desc.displays[0..desc.display_count]) |*d| {
+            if ((d.kind == .waveform or d.kind == .segments) and d.offsets[1] > 0)
+                self.head_offsets = d.offsets[0..2].*;
             if (d.kind == .kit) self.kit_piece = d.offsets[0];
             if (d.kind == .scope or d.kind == .stereo_scope) self.has_scope = true;
             if (d.kind == .stereo_scope) self.stereo_scope = true;
@@ -1029,6 +1035,7 @@ pub const FyRawMachine = struct {
         self.zone_sel = 0;
         self.zone_scroll = 0;
         self.wave_zone = std.math.maxInt(usize);
+        self.wave_view = .{};
         self.zone_last_seen = self.zone_edits.last;
         self.zone_hit_seen = self.zone_edits.hit;
         @memset(&self.zone_flash, 0);
@@ -1460,6 +1467,14 @@ pub const FyRawMachine = struct {
                 if (self.voice_pitch[i] < 0 or self.clock -| self.voice_on_clock[i] >= duration) continue;
                 const piece = self.readStateF64(i, off);
                 if (piece >= 0 and piece < 16) v.kit_hits |= @as(u16, 1) << @as(u4, @intFromFloat(piece));
+            }
+        }
+        if (self.head_offsets) |off| {
+            @memset(&v.heads, -1);
+            for (0..self.regionCount()) |i| {
+                if (self.voice_idle[i]) continue;
+                const ph = self.readStateF64(i, off[0]);
+                if (ph < self.readStateF64(i, off[1])) v.heads[i] = ph;
             }
         }
         v.pitch = if (v.voice) |vi| self.voice_pitch[vi] else 48;
@@ -2940,7 +2955,7 @@ fn renderShared(self: *FyRawMachine, caller: *RawCaller, peak: *f64, start: usiz
     self.kctx.clock = @floatFromInt(self.clock + start);
     defer self.kctx.clock = block_clock;
     const args = [_]Fy.Dsp2RawArg{
-        .{ .ptr = @intFromPtr(&io[0]) },          .{ .ptr = @intFromPtr(&self.kctx) },
+        .{ .ptr = @intFromPtr(&io[0]) },              .{ .ptr = @intFromPtr(&self.kctx) },
         .{ .ptr = @intFromPtr(self.shared_mem.ptr) }, .{ .ptr = self.paramsPtr() },
     };
     _ = try caller.callRealtime(@intCast(io.len), &args);
@@ -4679,7 +4694,7 @@ fn drawWavetableDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Disp
         .name = name,
         .pos = if (live_pos) |p| @floatCast(p) else knob_pos,
         .base_pos = knob_pos,
-        .warp = @enumFromInt(@min(warp, 4)),
+        .warp = @fromBackingInt(@intCast(@min(warp, 4))),
         .amt = if (liveF64(self, disp.wtOffset(.warp))) |w| @floatCast(w) else amt,
         .dim = !on,
     });
@@ -6296,7 +6311,7 @@ fn drawGraphicDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Displa
         const n1 = i + 1;
         const b = &band_ctl[i];
         b.on = prefixedValue(self, prefix, std.fmt.bufPrint(&nb, "-on{d}", .{n1}) catch "", 1) >= 0.5;
-        b.t = @enumFromInt(@as(u8, @intFromFloat(std.math.clamp(@round(prefixedValue(self, prefix, std.fmt.bufPrint(&nb, "-t{d}", .{n1}) catch "", 3)), 0, 7))));
+        b.t = @fromBackingInt(@intCast(@as(u8, @intFromFloat(std.math.clamp(@round(prefixedValue(self, prefix, std.fmt.bufPrint(&nb, "-t{d}", .{n1}) catch "", 3)), 0, 7)))));
         b.hz = std.math.clamp(prefixedValue(self, prefix, std.fmt.bufPrint(&nb, "-f{d}", .{n1}) catch "", 1000), 10, 22000);
         b.gain = prefixedValue(self, prefix, std.fmt.bufPrint(&nb, "-b{d}", .{n1}) catch "", 0);
         const q = std.math.clamp(prefixedValue(self, prefix, std.fmt.bufPrint(&nb, "-q{d}", .{n1}) catch "", 0.71), 0.1, 18);
@@ -6582,37 +6597,143 @@ fn waveHeader(self: *FyRawMachine, ui: *Ui, r: Rect, ai: usize) Rect {
     return area;
 }
 
-// Oscillogram of a loaded asset: the title row, then the peak waveform
-// with draggable start / loop markers bound to the matching controls.
+const WaveView = struct {
+    left: f64 = 0,
+    span: f64 = 1,
+
+    fn x(self: WaveView, r: Rect, f: f64) i32 {
+        return rulerX(r, f - self.left, self.span);
+    }
+    fn window(self: *WaveView, anchor: f64, zoom: f64, pan: f64, len: f64) void {
+        const span = std.math.clamp(self.span * zoom, @min(1, 64 / len), 1);
+        self.left = std.math.clamp(self.left + (self.span - span) * anchor + pan * span, 0, 1 - span);
+        self.span = span;
+    }
+};
+
+fn nearestCrossing(samples: []const f64, f: f64) f64 {
+    if (samples.len < 2 or f <= 0 or f >= 1) return f;
+    const len: f64 = @floatFromInt(samples.len);
+    const i: usize = @intFromFloat(@round(f * len));
+    for (0..257) |d| {
+        for ([_]usize{ i -| d, i + d }) |k| {
+            if (k == 0 or k >= samples.len) continue;
+            const a = samples[k - 1];
+            const b = samples[k];
+            if (b == 0 or (a < 0) != (b < 0)) return @as(f64, @floatFromInt(k)) / len;
+        }
+    }
+    return f;
+}
+
+fn drawSampleHeads(self: *FyRawMachine, ui: *Ui, area: Rect, start: f64, len: f64, view: WaveView) void {
+    if (len <= 0) return;
+    for (self.display().heads) |ph| {
+        const f = (ph - start) / len;
+        if (f >= view.left and f < view.left + view.span)
+            ui.rect(Rect.xywh(view.x(area, f), area.y, 1, area.h), ui_style.text);
+    }
+}
+
 fn drawWaveformDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []const u8) void {
     const ai = self.assetIndexByName(asset_name) orelse return;
     const area = waveHeader(self, ui, r, ai);
-    const is_km = self.desc.assets[ai].keymap;
-    const inner = ui.well(area, ui_style.well);
-    if (inner.w < 2 or inner.h < 2) return;
+    var inner = ui.well(area, ui_style.well);
+    const cache = &self.asset_cache[ai];
+    if (inner.w < 2 or inner.h < 2 or cache.sample_count == 0) return;
+    const km = &self.asset_keymap[ai];
+    const edit = self.desc.assets[ai].keymap and km.count > 0;
+    const z = if (edit) km.zones[@min(self.zone_sel, km.count - 1)] else keymap.Zone{};
+    const samples: []const f64 = if (edit) km.samples(z) else &.{};
+    const view = &self.wave_view;
+    const stop = controlValueById(self, "smp-stop") orelse 1;
+    const begin = @min(stop, controlValueById(self, "smp-start") orelse 0);
+    const mode = controlValueById(self, "smp-loop") orelse 1;
+    const count = if (km.count == 1) controlValueById(self, "smp-slices") orelse 1 else 1;
+    const shot = z.loop_mode == keymap.LOOP_ONESHOT;
+    const loop = !shot and count == 1 and (mode == 2 or (mode == 0 and z.loop_mode == keymap.LOOP_ON));
+    const file = mode == 0 and z.loop_end > z.loop_start;
+    const len = @max(1, z.len);
+    const ls = @min(@max(0, stop - 1 / len), if (file) z.loop_start / len else controlValueById(self, "smp-loop-start") orelse 0);
+    const le = @max(ls + 1 / len, @min(stop, if (file) z.loop_end / len else controlValueById(self, "smp-loop-end") orelse 1));
+    const fade = @min((le - ls) / 2, (controlValueById(self, "smp-xfade") orelse 0) * (if (z.sr > 0) z.sr else 24000) / len);
+    if (edit and inner.h > 32) {
+        var bar = inner.cutBottom(18);
+        if (ui_ctl.button(ui, bar.cutRight(40), .{ "fit", ai }, null, .{ .label = "FIT", .flush = true })) view.* = .{};
+        _ = ui_ctl.button(ui, bar.cutRight(48), .{ "snap", ai }, &self.wave_snap, .{ .label = "ZERO", .kind = .latch, .flush = true });
+        const label = if (count > 1) "SLICE C4" else if (shot) "ONE SHOT" else if (!loop) "LOOP OFF" else if (file) "FILE LOOP" else "LOOP";
+        var buf: [100]u8 = undefined;
+        const info = std.fmt.bufPrint(&buf, " {s}   {d:.1} - {d:.1}%   VEL {d:.0}-{d:.0}   {d:.1}x", .{ label, 100 * (if (loop) ls else begin), 100 * (if (loop) le else stop), z.lo_vel, z.hi_vel, 1 / view.span }) catch "";
+        ui.textIn(&ui.fonts.legend, bar, info, ui_style.text_dim, .left, true);
+    }
+    if (edit and inner.contains(ui.in.ix(), ui.in.iy())) {
+        const anchor = (ui.in.mx - @as(f32, @floatFromInt(inner.x))) / @as(f32, @floatFromInt(inner.w));
+        view.window(anchor, if (ui.in.shift) 1 else @exp2(-0.25 * ui.in.wheel_y), -0.1 * (if (ui.in.shift) ui.in.wheel_y else ui.in.wheel_x), len);
+    }
     ui.clip(inner);
     defer ui.unclip();
-    const cache = &self.asset_cache[ai];
     const mid = inner.y + @divFloor(inner.h, 2);
-    ui.rect(Rect.xywh(inner.x, mid, inner.w, 1), ui_style.vfd.alpha(40));
-    if (cache.sample_count > 0) {
-        const span: f64 = @floatFromInt(@max(cache.sample_count, 1));
-        const spp = span / @as(f64, @floatFromInt(inner.w));
-        const norm: f32 = if (is_km and self.wave_peak > 1e-6) @floatCast(1 / self.wave_peak) else 1;
-        const half: f32 = @as(f32, @floatFromInt(inner.h)) / 2 * norm * 0.95;
-        const hh: f32 = @as(f32, @floatFromInt(inner.h)) / 2;
-        var px: i32 = 0;
-        while (px < inner.w) : (px += 1) {
-            const s0 = @as(f64, @floatFromInt(px)) * spp;
-            const p = cache.rangePeak(s0, s0 + spp, spp);
-            const y0: i32 = @intFromFloat(@round(hh - std.math.clamp(@as(f32, @floatCast(p.max)) * half, -hh, hh)));
-            const y1: i32 = @intFromFloat(@round(hh - std.math.clamp(@as(f32, @floatCast(p.min)) * half, -hh, hh)));
-            ui.rect(Rect.xywh(inner.x + px, inner.y + @min(y0, y1), 1, @as(i32, @intCast(@abs(y1 - y0))) + 1), ui_style.vfd);
+    ui.rect(Rect.xywh(inner.x, mid, inner.w, 1), ui_style.vfd.alpha(50));
+    if (loop) {
+        const x0 = view.x(inner, ls);
+        const x1 = view.x(inner, le);
+        ui.rect(Rect.xywh(x0, inner.y, x1 - x0, inner.h), ui_style.mod.alpha(32));
+        if (fade > 0) {
+            const x2 = view.x(inner, le - fade);
+            ui.rect(Rect.xywh(x2, inner.y, x1 - x2, inner.h), ui_style.mod.alpha(65));
+            ui.rect(Rect.xywh(x0, inner.y, view.x(inner, ls + fade) - x0, inner.h), ui_style.mod.alpha(65));
         }
     }
-    drawMarker(self, ui, inner, "smp-start", ui_style.play);
-    drawMarker(self, ui, inner, "smp-loop-start", ui_style.mod);
-    drawMarker(self, ui, inner, "smp-loop-end", ui_style.mod);
+    const total: f64 = @floatFromInt(cache.sample_count);
+    const spp = total * view.span / @as(f64, @floatFromInt(inner.w));
+    const norm: f32 = if (edit and self.wave_peak > 1e-6) @floatCast(1 / self.wave_peak) else 1;
+    const hh: f32 = @as(f32, @floatFromInt(inner.h)) / 2;
+    const half = hh * norm * 0.95;
+    var px: i32 = 0;
+    while (px < inner.w) : (px += 1) {
+        const s0 = view.left * total + @as(f64, @floatFromInt(px)) * spp;
+        const p = if (edit and spp < 64 and samples.len > 0) blk: {
+            const lo = @min(samples.len - 1, @as(usize, @intFromFloat(s0)));
+            const hi = @min(samples.len, @as(usize, @intFromFloat(@ceil(s0 + spp))) + 1);
+            var mn = samples[lo];
+            var mx = mn;
+            for (samples[lo..hi]) |a| {
+                mn = @min(mn, a);
+                mx = @max(mx, a);
+            }
+            break :blk waveform.Peak{ .min = @floatCast(mn), .max = @floatCast(mx) };
+        } else cache.rangePeak(s0, s0 + spp, spp);
+        const y0: i32 = @intFromFloat(@round(hh - std.math.clamp(p.max * half, -hh, hh)));
+        const y1: i32 = @intFromFloat(@round(hh - std.math.clamp(p.min * half, -hh, hh)));
+        const col = if (s0 < begin * total or s0 >= stop * total) ui_style.vfd.alpha(65) else ui_style.vfd;
+        ui.rect(Rect.xywh(inner.x + px, inner.y + @min(y0, y1), 1, @as(i32, @intCast(@abs(y1 - y0))) + 1), col);
+    }
+    if (!edit) return;
+    var k: f64 = 1;
+    while (k < count) : (k += 1) {
+        const f = begin + (stop - begin) * k / count;
+        if (f > view.left and f < view.left + view.span) ui.rect(Rect.xywh(view.x(inner, f), inner.y, 1, inner.h), ui_style.mod);
+    }
+    drawSampleHeads(self, ui, inner, z.start, len, view.*);
+    drawMarker(self, ui, inner, samples, "smp-start", begin, 0, stop, false, false);
+    drawMarker(self, ui, inner, samples, "smp-stop", stop, begin, 1, false, false);
+    if (loop) {
+        drawMarker(self, ui, inner, samples, "smp-loop-start", ls, 0, @max(0, le - 1 / len), true, file);
+        drawMarker(self, ui, inner, samples, "smp-loop-end", le, @min(stop, ls + 1 / len), stop, true, file);
+    }
+}
+
+// Mirror cmi-address in kernels/06-voices/cmi.fy for the RAM preview.
+fn segmentAddress(edit: usize, j: i32, first: i32, limit: i32) i32 {
+    if (j < first or j >= limit) return j;
+    const offset = @mod(j - first, 128);
+    return switch (edit) {
+        1 => first + limit - 1 - j,
+        2 => @min(j - offset + 128, limit) - 1 - offset,
+        3 => if (j - @mod(j - first, 256) + 256 <= limit) first + ((j - first) ^ 128) else j,
+        4 => first + offset,
+        else => j,
+    };
 }
 
 /// A CMI voice's RAM as the machine holds it (docs/17): the selected zone
@@ -6623,11 +6744,15 @@ fn drawWaveformDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []cons
 fn drawSegmentDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []const u8) void {
     const ai = self.assetIndexByName(asset_name) orelse return;
     const area = waveHeader(self, ui, r, ai);
-    const inner = ui.well(area, ui_style.well);
+    var inner = ui.well(area, ui_style.well);
     if (inner.w < 2 or inner.h < 2) return;
     ui.clip(inner);
     defer ui.unclip();
+    const footer = inner.cutBottom(if (inner.h > 32) 16 else 0);
     const km = &self.asset_keymap[ai];
+    if (km.count == 0) return;
+    const z = km.zones[@min(self.zone_sel, km.count - 1)];
+    const edit: usize = @intFromFloat(controlValueById(self, "cmi-edit") orelse 0);
     const rate = controlValueById(self, "cmi-rate") orelse 24000;
     const ls: i32 = @intFromFloat(controlValueById(self, "cmi-loop-start") orelse 0);
     const le: i32 = @intFromFloat(controlValueById(self, "cmi-loop-end") orelse 127);
@@ -6635,14 +6760,13 @@ fn drawSegmentDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []const
     const loop_on = (controlValueById(self, "cmi-loop") orelse 0) > 0.5;
 
     // The RAM: source samples per stored one, and how many segments hold sound.
-    var kr: f64 = 1;
-    var used: i32 = 0;
-    if (km.count > 0) {
-        const z = km.zones[@min(self.zone_sel, km.count - 1)];
-        const zsr = if (z.sr > 0.5) z.sr else rate;
-        kr = std.math.clamp(@min(rate, zsr) / zsr, 0.001, 1);
-        used = @intFromFloat(@ceil(@min(z.len * kr, 16384) / 128));
-    }
+    const zsr = if (z.sr > 0.5) z.sr else rate;
+    const kr = std.math.clamp(@min(rate, zsr) / zsr, 0.001, 1);
+    const bytes: i32 = @intFromFloat(@floor(@min(z.len * kr, 16384)));
+    const used = @divFloor(bytes + 127, 128);
+    const first = ls * 128;
+    const limit = @min(bytes, (le + 1) * 128);
+    const valid = limit > first;
     const segX = struct {
         fn at(in: Rect, seg: i32) i32 {
             return in.x + @divFloor(in.w * seg, 128);
@@ -6650,7 +6774,7 @@ fn drawSegmentDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []const
     }.at;
 
     // loop span, grid
-    ui.rect(Rect.xywh(segX(inner, ls), inner.y, @max(1, segX(inner, le + 1) - segX(inner, ls)), inner.h), ui_style.mod.alpha(if (loop_on) 46 else 14));
+    ui.rect(Rect.xywh(segX(inner, ls), inner.y, @max(1, segX(inner, le + 1) - segX(inner, ls)), inner.h), ui_style.mod.alpha(if (valid and (loop_on or edit != 0)) 46 else 14));
     if (used < 128) ui.rect(Rect.xywh(segX(inner, used), inner.y, inner.right() - segX(inner, used), inner.h), ui_style.chassis.alpha(90));
     var g: i32 = 0;
     while (g <= 128) : (g += 1) {
@@ -6660,24 +6784,30 @@ fn drawSegmentDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []const
     const mid = inner.y + @divFloor(inner.h, 2);
     ui.rect(Rect.xywh(inner.x, mid, inner.w, 1), ui_style.vfd.alpha(40));
 
-    // the stored waveform: pixel px covers RAM samples px/w * 16384 on
-    const cache = &self.asset_cache[ai];
-    if (cache.sample_count > 0) {
-        const ram_src: f64 = 16384 / kr;
-        const spp = ram_src / @as(f64, @floatFromInt(inner.w));
-        const norm: f32 = if (self.wave_peak > 1e-6) @floatCast(1 / self.wave_peak) else 1;
-        const hh: f32 = @as(f32, @floatFromInt(inner.h)) / 2;
-        const half = hh * norm * 0.95;
-        const end: f64 = @floatFromInt(cache.sample_count);
+    // Draw the byte stream in playback order, bounded to one 16 KiB card.
+    // The sample pool stays untouched when EDIT changes.
+    const samples = km.samples(z);
+    if (bytes > 0 and samples.len > 0) {
+        const gain = if (self.wave_peak > 1e-6) 0.46 * @as(f64, @floatFromInt(inner.h)) / self.wave_peak else 1;
         var px: i32 = 0;
         while (px < inner.w) : (px += 1) {
-            const s0 = @as(f64, @floatFromInt(px)) * spp;
-            if (s0 >= end) break;
-            const p = cache.rangePeak(s0, @min(s0 + spp, end), spp);
-            const y0: i32 = @intFromFloat(@round(hh - std.math.clamp(@as(f32, @floatCast(p.max)) * half, -hh, hh)));
-            const y1: i32 = @intFromFloat(@round(hh - std.math.clamp(@as(f32, @floatCast(p.min)) * half, -hh, hh)));
-            ui.rect(Rect.xywh(inner.x + px, inner.y + @min(y0, y1), 1, @as(i32, @intCast(@abs(y1 - y0))) + 1), ui_style.vfd);
+            var j = @divFloor(px * 16384, inner.w);
+            if (j >= bytes) break;
+            const end = @min(bytes, @divFloor((px + 1) * 16384, inner.w));
+            var mn: f64 = 1e30;
+            var mx: f64 = -1e30;
+            while (j < end) : (j += 1) {
+                const address = segmentAddress(edit, j, first, limit);
+                const idx: usize = @intFromFloat(@as(f64, @floatFromInt(address)) / kr);
+                const sample = samples[@min(idx, samples.len - 1)];
+                mn = @min(mn, sample);
+                mx = @max(mx, sample);
+            }
+            const top = mid - @as(i32, @intFromFloat(@round(mx * gain)));
+            const bottom = mid - @as(i32, @intFromFloat(@round(mn * gain)));
+            ui.rect(Rect.xywh(inner.x + px, top, 1, bottom - top + 1), ui_style.vfd);
         }
+        drawSampleHeads(self, ui, inner, z.start, 16384 / kr, .{});
     }
 
     // markers: drag in whole segments
@@ -6688,9 +6818,10 @@ fn drawSegmentDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []const
         .{ .id = "cmi-start", .seg = st, .edge = 0, .col = ui_style.play },
     };
     for (marks, 0..) |m, mi| {
-        const x = segX(inner, m.seg + m.edge);
+        const x = @min(inner.right() - 1, segX(inner, m.seg + m.edge));
         const wid = ui.id(.{ "segmark", mi });
-        const b = ui.behaviorEx(wid, Rect.xywh(x - 4, inner.y, 9, inner.h), .{ .prio = @intCast(1 + mi) });
+        const half = @divFloor(inner.h, 2);
+        const b = ui.behaviorEx(wid, Rect.xywh(x - 4, if (mi == 2) inner.y + half else inner.y, 9, half), .{ .prio = @intCast(1 + mi) });
         if (b.held) {
             const f = (ui.in.mx - @as(f32, @floatFromInt(inner.x))) / @as(f32, @floatFromInt(inner.w));
             const seg: i32 = @intFromFloat(std.math.clamp(@round(f * 128), 0, 128));
@@ -6706,9 +6837,10 @@ fn drawSegmentDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []const
         ui.rect(Rect.xywh(x, inner.y, if (hot) 2 else 1, inner.h), m.col);
         if (mi == 2) ui.rect(Rect.xywh(x - 3, inner.bottom() - 4, 7, 4), m.col) else ui.rect(Rect.xywh(x - 3, inner.y, 7, 4), m.col);
     }
-    var buf: [64]u8 = undefined;
-    const info = std.fmt.bufPrint(&buf, "LOOP {s} {d}-{d}  START {d}  {d}/128 SEGS", .{ if (loop_on) "ON" else "OFF", ls, le, st, used }) catch "";
-    ui.textIn(&ui.fonts.legend, Rect.xywh(inner.x + 6, inner.y + 5, inner.w - 12, 10), info, ui_style.text_dim, .left, false);
+    const modes = [_][]const u8{ "PLAY", "REVERSE", "FLIP EACH", "SWAP PAIRS", "HOLD FIRST" };
+    var buf: [100]u8 = undefined;
+    const info = std.fmt.bufPrint(&buf, " {s}   {d}-{d}   {s}   START {d}   RAM {d}/128   {d:.0} MS{s}", .{ modes[@min(edit, 4)], ls, le, if (!valid) "EMPTY" else if (loop_on) "LOOP" else "ONCE", st, used, @as(f64, @floatFromInt(bytes)) * 1000 / @min(rate, zsr), if (z.len * kr >= 16385) "  TRUNC" else "" }) catch "";
+    if (footer.h > 0) ui.textIn(&ui.fonts.legend, footer, info, ui_style.text_dim, .left, true);
 }
 
 /// Zone list of a keymap: one row per zone (a light that flashes when it
@@ -6989,23 +7121,25 @@ fn keyName(buf: []u8, key: f64) []const u8 {
 /// Draggable marker bound to control `id`: dragging writes its normalized
 /// target on UI and publishes a control version; audio adopts and smooths it.
 /// The panel knob follows the same UI target.
-fn drawMarker(self: *FyRawMachine, ui: *Ui, area: Rect, id: []const u8, col: ui_style.Color) void {
-    const idx = for (self.desc.controls[0..self.desc.control_count], 0..) |*ctl, i| {
-        if (std.mem.eql(u8, ctl.idSlice(), id)) break i;
-    } else return;
-    const frac = std.math.clamp(@as(f32, self.controlNorm(idx)), 0, 1);
-    const x = area.x + @as(i32, @intFromFloat(@round(frac * @as(f32, @floatFromInt(area.w - 1)))));
-    const wid = ui.id(.{ "marker", idx });
-    const b = ui.behaviorEx(wid, Rect.xywh(x - 4, area.y, 9, area.h), .{ .prio = 1 });
-    if (b.held) {
-        const nf = std.math.clamp((ui.in.mx - @as(f32, @floatFromInt(area.x))) / @as(f32, @floatFromInt(area.w)), 0, 1);
-        self.setControlNorm(idx, nf);
+fn drawMarker(self: *FyRawMachine, ui: *Ui, area: Rect, samples: []const f64, id: []const u8, f: f64, lo: f64, hi: f64, loop: bool, locked: bool) void {
+    const view = self.wave_view;
+    if (f < view.left or f > view.left + view.span) return;
+    const x = view.x(area, f);
+    const col = if (loop) ui_style.mod else ui_style.play;
+    const half = @divFloor(area.h, 2);
+    var hot = false;
+    if (!locked) {
+        const wid = ui.id(.{ "wave-marker", id });
+        const b = ui.behaviorEx(wid, Rect.xywh(x - 4, if (loop) area.y else area.y + half, 9, half), .{ .prio = 1 });
+        if (b.held) {
+            const pos = view.left + view.span * (ui.in.mx - @as(f32, @floatFromInt(area.x))) / @as(f32, @floatFromInt(area.w - 1));
+            applyControlValue(self, id, std.math.clamp(if (self.wave_snap) nearestCrossing(samples, pos) else pos, lo, hi));
+        }
+        hot = ui.isHot(wid) or b.held;
+        if (hot) ui.requestCursor(c.rl.MOUSE_CURSOR_RESIZE_EW, 2);
     }
-    const hot = ui.isHot(wid);
-    if (hot) ui.requestCursor(c.rl.MOUSE_CURSOR_RESIZE_EW, 2);
     ui.rect(Rect.xywh(x, area.y, if (hot) 2 else 1, area.h), col);
-    // Grab tab at the top so the handle reads as draggable.
-    ui.rect(Rect.xywh(x - 3, area.y, 7, 4), col);
+    if (!locked) ui.rect(Rect.xywh(x - 3, if (loop) area.y else area.bottom() - 4, 7, 4), col);
 }
 
 // A/D/S/R shape (segment widths from the knob norms, a fixed sustain
@@ -8756,8 +8890,8 @@ test "verb: VELVET scatters the hall's echoes and keeps its decay" {
     for (0..3) |d| {
         // No input diffusion: the tank's own density is what shows.
         const sets = [_]ParamSet{
-            .{ "verb-algo", 2 },   .{ "verb-diff", 0 },     .{ "verb-mix", 1 },
-            .{ "verb-decay", 2 },  .{ "verb-predelay", 0.001 }, .{ "verb-mod", 0 },
+            .{ "verb-algo", 2 },                .{ "verb-diff", 0 },         .{ "verb-mix", 1 },
+            .{ "verb-decay", 2 },               .{ "verb-predelay", 0.001 }, .{ "verb-mod", 0 },
             .{ "verb-dens", @floatFromInt(d) },
         };
         const out = try renderEffectImpulse("machines/verb2/verb2.fy", &sets, 1, 1, n);
@@ -9533,6 +9667,51 @@ test "sampler keymap: a folder of note-named samples maps by key, pitch follows 
     try testing.expectApproxEqRel(@as(f64, 440.0), T.freq(out[2048..]), 0.01);
 }
 
+test "sampler viewport, snap and key slices publish the playing pool position" {
+    var view = WaveView{};
+    view.window(0.75, 0.25, 0, 48000);
+    try testing.expectEqual(@as(f64, 0.5625), view.left);
+    view.window(0, 1, 100, 48000);
+    try testing.expectEqual(@as(f64, 0.75), view.left);
+    try testing.expectEqual(@as(f64, 0.5), nearestCrossing(&.{ -1, -1, 1, 1 }, 0.25));
+    const T = keymap_test;
+    const a = testing.allocator;
+    const inst = try FyRawMachine.create(a, "machines/sampler/sampler.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, a);
+    applyControlValue(inst, "smp-slices", 4);
+    applyControlValue(inst, "smp-stop", 0.5);
+    applyControlValue(inst, "smp-loop", 2);
+    const z = inst.asset_keymap[0].zones[0];
+    var ev = [_]machine.NoteEvent{T.on(61, 1)};
+    var out: [512 * 16]f32 = undefined;
+    inst.requestDisplay();
+    T.play(inst, &ev, 1, &out);
+    inst.requestDisplay();
+    try testing.expectApproxEqAbs(z.start + z.len / 8 + 512, inst.display().heads[0], 1.0);
+    T.play(inst, &.{}, 16, &out);
+    try testing.expect(T.rms(out[15 * 512 ..]) < 0.0001);
+}
+
+test "sampler crossfades survive repeated wraps on all clocks" {
+    const T = keymap_test;
+    const a = testing.allocator;
+    for (0..3) |clock| {
+        const inst = try FyRawMachine.create(a, "machines/sampler/sampler.fy");
+        const mach = inst.machineInterface();
+        defer mach.deinit.?(mach.state, a);
+        applyControlValue(inst, "smp-engine", @floatFromInt(clock));
+        applyControlValue(inst, "smp-loop", 2);
+        applyControlValue(inst, "smp-loop-end", 0.05);
+        applyControlValue(inst, "smp-xfade", 0.02);
+        var ev = [_]machine.NoteEvent{T.on(57, 1)};
+        var out: [512 * 24]f32 = undefined;
+        T.play(inst, &ev, 24, &out);
+        try testing.expect(T.rms(out[512 * 20 ..]) > 0.01);
+        for (out) |x| try testing.expect(std.math.isFinite(x) and @abs(x) < 2);
+    }
+}
+
 test "sampler keymap: smpl root and loop hold a note past the sample's end" {
     const T = keymap_test;
     const a = testing.allocator;
@@ -9806,6 +9985,33 @@ test "sampler keymap: swapping to a smaller keymap mid-note doesn't read the old
     // and the new map plays
     T.play(inst, &ev, 4, &after);
     try testing.expect(T.rms(&after) > 0.01);
+}
+
+test "unfairlight edits stay in RAM and only affect the selected segments" {
+    const T = keymap_test;
+    const a = testing.allocator;
+    var dry: [4096]f32 = undefined;
+    for (0..5) |edit| {
+        for (0..800) |idx| {
+            const j: i32 = @intCast(idx);
+            const addr = segmentAddress(edit, j, 128, 710);
+            if (j < 128 or j >= 710) try testing.expectEqual(j, addr) else try testing.expect(addr >= 128 and addr < 710);
+        }
+        const inst = try FyRawMachine.create(a, "machines/unfairlight/unfairlight.fy");
+        const mach = inst.machineInterface();
+        defer mach.deinit.?(mach.state, a);
+        applyControlValue(inst, "cmi-edit", @floatFromInt(edit));
+        applyControlValue(inst, "cmi-loop-start", 4);
+        applyControlValue(inst, "cmi-loop-end", 9);
+        var ev = [_]machine.NoteEvent{T.on(57, 1)};
+        var out: [4096]f32 = undefined;
+        T.play(inst, &ev, 8, &out);
+        if (edit == 0) dry = out else {
+            try testing.expectEqualSlices(f32, dry[0..960], out[0..960]);
+            try testing.expect(!std.mem.eql(f32, dry[1536..2560], out[1536..2560]));
+            for (out) |x| try testing.expect(std.math.isFinite(x));
+        }
+    }
 }
 
 test "unfairlight: 16 KB of voice RAM at RATE, segment loops, in tune on the card's clock" {

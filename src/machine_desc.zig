@@ -901,6 +901,7 @@ pub fn read(host: *FyHost) !Desc {
         const offset_count: usize = switch (out.kind) {
             .rotor, .rc_env => 4,
             .jp_env => 3,
+            .waveform, .segments => if (asInt(disp.off1) > 0) 2 else 0,
             .cb_env, .fm_env => 2,
             .heads, .kit, .pitch => 1,
             .drums => 7,

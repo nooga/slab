@@ -1,0 +1,26 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "unfairlight",
+  "note": "Thumb slap, then freeze a single 128-byte cycle for the sustain.",
+  "params": {
+    "cmi-rate": 10548,
+    "cmi-root": 40,
+    "cmi-tune": 0,
+    "cmi-start": 0,
+    "cmi-loop": 1,
+    "cmi-loop-start": 22,
+    "cmi-loop-end": 54,
+    "cmi-edit": 4,
+    "cmi-filter": 159,
+    "cmi-atk": 0.002,
+    "cmi-damp": 0.105,
+    "cmi-vib-depth": 0,
+    "cmi-vib-rate": 5.5,
+    "cmi-vel": 0.44,
+    "cmi-vol": 0.55
+  },
+  "assets": {
+    "voice": "factory:machines/unfairlight/assets/slap-thumb.wav"
+  }
+}

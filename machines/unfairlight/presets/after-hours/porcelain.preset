@@ -1,0 +1,26 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "unfairlight",
+  "note": "Glass chime with the noisy strike skipped. The tail runs backwards.",
+  "params": {
+    "cmi-rate": 16000,
+    "cmi-root": 90.32,
+    "cmi-tune": 0,
+    "cmi-start": 35,
+    "cmi-loop": 0,
+    "cmi-loop-start": 64,
+    "cmi-loop-end": 119,
+    "cmi-edit": 1,
+    "cmi-filter": 225,
+    "cmi-atk": 0.002,
+    "cmi-damp": 0.91,
+    "cmi-vib-depth": 0,
+    "cmi-vib-rate": 5.5,
+    "cmi-vel": 0.44,
+    "cmi-vol": 0.89
+  },
+  "assets": {
+    "voice": "factory:machines/unfairlight/assets/glass.wav"
+  }
+}

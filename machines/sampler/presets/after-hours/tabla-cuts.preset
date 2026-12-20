@@ -1,0 +1,34 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "sampler",
+  "note": "Eight equal chops at 120 BPM. Play MIDI 60 through 67 in any order.",
+  "params": {
+    "smp-tune": 0,
+    "smp-root": 60,
+    "smp-start": 0,
+    "smp-stop": 1,
+    "smp-slices": 8,
+    "smp-loop": 1,
+    "smp-loop-start": 0,
+    "smp-loop-end": 1,
+    "smp-xfade": 0,
+    "smp-model": 0,
+    "smp-engine": 0,
+    "smp-rate": 48000,
+    "smp-bits": 16,
+    "smp-quant": 0,
+    "smp-filter": 20000,
+    "smp-trk": 0,
+    "smp-res": 0,
+    "smp-atk": 0.002,
+    "smp-dec": 0.6,
+    "smp-sus": 1,
+    "smp-rel": 0.045,
+    "smp-vel": 0.56,
+    "smp-level": 0.77
+  },
+  "assets": {
+    "smp": "factory:machines/unfairlight/assets/tabla-loop-1.wav"
+  }
+}

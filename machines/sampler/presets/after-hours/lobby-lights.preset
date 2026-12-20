@@ -1,0 +1,34 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "sampler",
+  "note": "Velvety electric keys through a tracking compander. Try open ninths.",
+  "params": {
+    "smp-tune": 0,
+    "smp-root": 60,
+    "smp-start": 0,
+    "smp-stop": 1,
+    "smp-slices": 1,
+    "smp-loop": 1,
+    "smp-loop-start": 0,
+    "smp-loop-end": 1,
+    "smp-xfade": 0,
+    "smp-model": 3,
+    "smp-engine": 1,
+    "smp-rate": 27700,
+    "smp-bits": 8,
+    "smp-quant": 2,
+    "smp-filter": 2800,
+    "smp-trk": 0.5,
+    "smp-res": 0.09,
+    "smp-atk": 0.008,
+    "smp-dec": 1.5,
+    "smp-sus": 0.54,
+    "smp-rel": 0.49,
+    "smp-vel": 0.63,
+    "smp-level": 0.74
+  },
+  "assets": {
+    "smp": "factory:machines/sampler/assets/vcsl/fm-piano.sfz"
+  }
+}

@@ -420,6 +420,12 @@ struct: AssetDesc   ptr next  ptr name  ptr ptr-offset  ptr len-offset  ptr sr-o
 
 ( bind a waveform oscillogram to a host asset (by asset name); the panel
   draws the loaded sample plus a LOAD button. )
+( Optional pool cursor and exclusive end for the last sample display. )
+: sample-heads  ( ph-off end-off -- )
+  _mf-last-disp @64 DisplayDesc.off1! drop
+  _mf-last-disp @64 DisplayDesc.off0! drop
+;
+
 : waveform-display  ( name asset-name -- )
   DisplayDesc.alloc
   swap cstr-new swap DisplayDesc.sources!

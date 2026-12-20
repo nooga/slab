@@ -1950,6 +1950,9 @@ Presets:
 | `smp-rel` | ENV | REL | 0.01 … 5 | 0.3 | exp |
 | `smp-vel` | AMP | VEL | 0 … 1 | 1 | linear |
 | `smp-level` | AMP | LEVEL | 0 … 1 | 0.7 | pow |
+| `smp-stop` | PITCH | STOP | 0 … 1 | 1 | linear |
+| `smp-slices` | PITCH | SLICES | 1 … 32 | 1 | integer |
+| `smp-xfade` | LOOP | XFADE | 0 … 0.25 | 0 | pow |
 
 Presets:
 
@@ -1962,6 +1965,14 @@ Presets:
 - `octave-down` — Pitched an octave down, longer tail
 - `raw` — Clean one-shot, no loop
 - `sp1200-kit` — SP-1200 drums: 12-bit drop-sample, pitched-down grit, fixed filter
+- `after-hours/blue-hour` — Short, woody upright bass. Leave air between notes.
+- `after-hours/cut-glass` — Slow the ring down into a glass harp. Try C4 through C6.
+- `after-hours/halo` — Breathy vowel pad. A long crossfade keeps the sustain moving.
+- `after-hours/lobby-lights` — Velvety electric keys through a tracking compander. Try open ninths.
+- `after-hours/night-shift` — Finger bass through a fixed 12-bit clock. Dig in for a harder front.
+- `after-hours/silver-dust` — Thumb piano with a bright attack and a soft, crossfaded shimmer under held notes.
+- `after-hours/tabla-cuts` — Eight equal chops at 120 BPM. Play MIDI 60 through 67 in any order.
+- `after-hours/velour` — Bowed strings with a long overlap in the body of the note.
 - `karoryfer/emilyguitar` — Emily, Epiphone electric with flatwounds, direct, clean (Karoryfer, CC0)
 - `karoryfer/fashionbass` — Fashionbass, fingered electric bass direct, five velocity layers (Karoryfer, CC0)
 - `karoryfer/growlybass` — Growlybass, Squier Jazz Bass fingered, clean (Karoryfer, CC0)
@@ -2008,6 +2019,7 @@ Presets:
 | `cmi-vib-rate` | VIB | SPEED | 0 … 12 | 5.5 | linear |
 | `cmi-vel` | OUT | VEL | 0 … 1 | 0 | linear |
 | `cmi-vol` | OUT | VOL | 0 … 1 | 0.8 | pow |
+| `cmi-edit` | LOOP | EDIT | 0 PLAY / 1 REV / 2 FLIP / 3 SWAP / 4 HOLD | 0 | switch |
 
 Presets:
 
@@ -2020,6 +2032,14 @@ Presets:
 - `ocarina-loop` — VCSL ocarina with a segment loop in the sustain, the CMI way
 - `pluck` — The bundled pluck as CMI voice RAM: 24 kHz, 8-bit
 - `pluck-grit` — Pluck sampled at 10 kHz: the card's clock grain up front
+- `after-hours/clockwork` — Metal percussion with an eight-segment ratchet loop.
+- `after-hours/cold-front` — Fretless bass with a reversed sustain and a restrained vibrato.
+- `after-hours/ghost-wire` — A flute fragmented into mirrored grains. Hold close voicings.
+- `after-hours/moon-tide` — Choir with the attack intact and a long reversed vowel loop.
+- `after-hours/porcelain` — Glass chime with the noisy strike skipped. The tail runs backwards.
+- `after-hours/relay` — String pluck dissolving into swapped segment pairs.
+- `after-hours/rewind` — Orchestral swell with the transient at the end. Hold the chord.
+- `after-hours/rubber-room` — Thumb slap, then freeze a single 128-byte cycle for the sustain.
 - `slab/alto-sax` — Slab: an alto sax, looped. Source made with Stable Audio 3 Small Music (Stability AI), prompt "solo alto saxophone playing one long sustained note, breathy warm jazz tone, dry close microphone, no accompaniment", seed 308; stored as CMI voice RAM, 8-bit at 20 kHz. CC0.
 - `slab/anvil` — Slab: a hammer on steel. Source made with Stable Audio 3 Small SFX (Stability AI), prompt "a single hit on a heavy steel plate with a hammer, piercing metallic clang that rings out, close microphone", seed 402; stored as CMI voice RAM, 8-bit at 24 kHz. CC0.
 - `slab/bari-sax` — Slab: a short baritone sax honk. Source made with Stable Audio 3 Small Music (Stability AI), prompt "solo baritone saxophone playing one deep low staccato note, big gritty honk, dry, no accompaniment", seed 405; stored as CMI voice RAM, 8-bit at 16 kHz. CC0.
