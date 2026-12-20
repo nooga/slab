@@ -228,6 +228,8 @@ pub const AssetReq = struct {
     aa_control_len: usize = 0,
     aa_ratio: f64 = 0,
     aa_cap: usize = 0,
+    /// Native frames per keymap file, zero for full-length playback with mips.
+    window: usize = 0,
 
     pub fn aaControl(self: *const AssetReq) []const u8 {
         return self.aa_control[0..self.aa_control_len];
@@ -639,7 +641,7 @@ const ItemRaw = extern struct { next: Fy.Value, name: Fy.Value, weight: Fy.Value
 const ConstRaw = extern struct { next: Fy.Value, offset: Fy.Value, value: Fy.Value };
 const NoteLabelRaw = extern struct { next: Fy.Value, pitch: Fy.Value, label: Fy.Value };
 const BufferRaw = extern struct { next: Fy.Value, name: Fy.Value, ptr_offset: Fy.Value, len_offset: Fy.Value, seconds: Fy.Value };
-const AssetRaw = extern struct { next: Fy.Value, name: Fy.Value, ptr_offset: Fy.Value, len_offset: Fy.Value, sr_offset: Fy.Value, file: Fy.Value, kind: Fy.Value, edits_offset: Fy.Value, aa_control: Fy.Value, aa_ratio: Fy.Value, aa_cap: Fy.Value };
+const AssetRaw = extern struct { next: Fy.Value, name: Fy.Value, ptr_offset: Fy.Value, len_offset: Fy.Value, sr_offset: Fy.Value, file: Fy.Value, kind: Fy.Value, edits_offset: Fy.Value, aa_control: Fy.Value, aa_ratio: Fy.Value, aa_cap: Fy.Value, window: Fy.Value };
 
 // ── tagged-value decode ───────────────────────────────────────────────
 
@@ -978,6 +980,7 @@ pub fn read(host: *FyHost) !Desc {
         out.wavetable = asInt(as.kind) == 2;
         out.convolver = asInt(as.kind) == 3;
         if (out.keymap) {
+            out.window = @intCast(@max(0, asInt(as.window)));
             out.edits_offset = @intCast(asInt(as.edits_offset));
             if (out.edits_offset + 8 > d.params_size) return error.InvalidMachineDesc;
             if (as.aa_control != 0 and asInt(as.aa_control) != 0) {

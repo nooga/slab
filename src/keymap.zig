@@ -517,7 +517,12 @@ pub const Error = error{
 
 /// Load a keymap from a sample file (WAV, AIFF, FLAC), a .sfz or a folder.
 pub fn load(alloc: std.mem.Allocator, path: []const u8) Error!Keymap {
+    return loadWindow(alloc, path, 0);
+}
+
+pub fn loadWindow(alloc: std.mem.Allocator, path: []const u8, window: usize) Error!Keymap {
     var b = Builder.init(alloc);
+    b.window = window;
     defer b.deinit();
     if (endsWithIgnoreCase(path, ".sfz")) {
         try loadSfz(&b, path);
@@ -609,6 +614,7 @@ fn exists(path: []const u8) bool {
 const File = struct { path: []u8, s: wav.Sample };
 
 const Builder = struct {
+    window: usize = 0,
     alloc: std.mem.Allocator,
     files: std.ArrayList(File) = .empty,
     zones: std.ArrayList(Zone) = .empty,
@@ -634,8 +640,11 @@ const Builder = struct {
     /// Index of the loaded sample at `path`, loading it the first time.
     fn sample(self: *Builder, path: []const u8) Error!usize {
         for (self.files.items, 0..) |f, i| if (std.mem.eql(u8, f.path, path)) return i;
-        var s = if (endsWithIgnoreCase(path, ".vc")) try loadVc(self.alloc, path) else try wav.load(self.alloc, path);
+        var s = if (endsWithIgnoreCase(path, ".vc")) try loadVc(self.alloc, path) else try wav.loadPrefix(self.alloc, path, self.window);
         errdefer s.deinit(self.alloc);
+        if (self.window > 0 and s.data.len > self.window) {
+            s.data = self.alloc.realloc(s.data, self.window) catch return Error.OutOfMemory;
+        }
         const owned = self.alloc.dupe(u8, path) catch return Error.OutOfMemory;
         errdefer self.alloc.free(owned);
         self.files.append(self.alloc, .{ .path = owned, .s = s }) catch return Error.OutOfMemory;

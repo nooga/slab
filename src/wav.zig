@@ -90,21 +90,33 @@ pub fn isAudioFile(name: []const u8) bool {
 /// Load `path` into a freshly allocated f64 mono buffer. Caller owns the
 /// returned `data` (free via Sample.deinit).
 pub fn load(alloc: std.mem.Allocator, path: []const u8) Error!Sample {
-    return loadAs(alloc, path, false);
+    return loadAs(alloc, path, false, 0);
 }
 
 /// Load `path` keeping its first two channels apart (`Sample.right`), as
 /// audio clips play them; a mono file loads as mono.
 pub fn loadStereo(alloc: std.mem.Allocator, path: []const u8) Error!Sample {
-    return loadAs(alloc, path, true);
+    return loadAs(alloc, path, true, 0);
 }
 
-fn loadAs(alloc: std.mem.Allocator, path: []const u8, stereo: bool) Error!Sample {
+/// Mono keymap source. Decode only the needed FLAC frames for attack layers.
+pub fn loadPrefix(alloc: std.mem.Allocator, path: []const u8, limit: usize) Error!Sample {
+    var sample = try loadAs(alloc, path, false, limit);
+    errdefer sample.deinit(alloc);
+    if (limit > 0 and sample.data.len > limit) {
+        sample.data = alloc.realloc(sample.data, limit) catch return Error.OutOfMemory;
+        sample.loop_end = @min(sample.loop_end, limit);
+        sample.loop_start = @min(sample.loop_start, sample.loop_end);
+    }
+    return sample;
+}
+
+fn loadAs(alloc: std.mem.Allocator, path: []const u8, stereo: bool, limit: usize) Error!Sample {
     var zbuf: [1024:0]u8 = undefined;
     if (path.len >= zbuf.len) return Error.OpenFailed;
     @memcpy(zbuf[0..path.len], path);
     zbuf[path.len] = 0;
-    if (std.ascii.endsWithIgnoreCase(path, ".flac")) return loadFlac(alloc, &zbuf, stereo);
+    if (std.ascii.endsWithIgnoreCase(path, ".flac")) return loadFlac(alloc, &zbuf, stereo, limit);
 
     const fd = open(@ptrCast(&zbuf[0]), O_RDONLY);
     if (fd < 0) return Error.OpenFailed;
@@ -132,7 +144,7 @@ fn loadAs(alloc: std.mem.Allocator, path: []const u8, stereo: bool) Error!Sample
 
 /// Decode a FLAC file into f64 at its own rate: mono (channels averaged,
 /// like a WAV), or its first two channels with `stereo`.
-fn loadFlac(alloc: std.mem.Allocator, zpath: [*:0]const u8, stereo: bool) Error!Sample {
+fn loadFlac(alloc: std.mem.Allocator, zpath: [*:0]const u8, stereo: bool, limit: usize) Error!Sample {
     var cfg = ma.ma_decoder_config_init(ma.ma_format_f32, 0, 0);
     cfg.encodingFormat = ma.ma_encoding_format_flac;
     var dec: ma.ma_decoder = undefined;
@@ -143,6 +155,7 @@ fn loadFlac(alloc: std.mem.Allocator, zpath: [*:0]const u8, stereo: bool) Error!
     var frames: ma.ma_uint64 = 0;
     if (ma.ma_decoder_get_length_in_pcm_frames(&dec, &frames) != ma.MA_SUCCESS) return Error.ReadFailed;
     if (frames == 0) return Error.Empty;
+    if (limit > 0) frames = @min(frames, limit);
     if (frames > MAX_SAMPLES) return Error.TooLarge;
     const n: usize = @intCast(frames);
     const tmp = alloc.alloc(f32, n * ch) catch return Error.OutOfMemory;
@@ -665,6 +678,9 @@ test "loads a FLAC: the factory kalimba's first sample" {
     defer s.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(f64, 44100), s.sample_rate);
     try std.testing.expect(s.data.len > 1000);
+    var prefix = try loadPrefix(std.testing.allocator, "machines/sampler/assets/vcsl/kalimba/001-Mbira6_Normal_MainSpirit_B2_k8_vl3_rr2.flac", 997);
+    defer prefix.deinit(std.testing.allocator);
+    try std.testing.expectEqualSlices(f64, s.data[0..997], prefix.data);
     var peak: f64 = 0;
     for (s.data) |x| peak = @max(peak, @abs(x));
     try std.testing.expect(peak > 0.01 and peak <= 1.0);

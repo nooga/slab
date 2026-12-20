@@ -1,7 +1,8 @@
 # 41 — Physical models and Session Kit
 
 Hammerwork Grand simulates felt hammers striking stiff strings coupled
-to a soundboard through a moving bridge. Session Kit now uses recorded
+to a soundboard through a moving bridge. Its default voice blends a
+recorded attack with those strings. Session Kit now uses recorded
 strikes and has its own playback section below.
 
 Fretwire's bass and guitar (`bass`, `guitar`) build the instrument around
@@ -56,6 +57,43 @@ Other techniques used by the piano
 
 ## Hammerwork Grand
 
+### Hybrid voice
+
+The default voice uses the opening of each note from the bundled CC0
+[VCSL Kawai grand](../machines/sampler/assets/vcsl/grand-piano.sfz).
+The strings, hammer and soundboard run from the first sample. BODY
+sets the recorded contribution at note-on. It fades smoothly over the
+last 70% of the window, leaving the model to sustain the note. With
+BODY engaged, the outer registers have extra string loss to keep the
+handoff from swelling. If the keymap is absent the strings play alone.
+
+The keymap contains 144 sustain and 84 release regions. Each file
+contributes at most 49,152 native frames (1.11 s at 44.1 kHz). The
+sample pool is below 90 MB per instance, shared across all 16 voices.
+The pool loads even on the pure model, so switching sounds needs no
+disk I/O on the audio thread.
+
+HARD and FELT influence the hammer and the selection of adjacent
+velocity layers. The transition spans 32 velocity steps. At note-on,
+96 points from the first 175 ms estimate the layers’ relative energy
+and correlation. The engine corrects the blend toward the interpolated
+level in dB, with limited correction for near cancellation. FELT also
+rolls off the recorded top end.
+
+ACTION mixes in the recorded damper sound. It waits for the pedal to
+let the damper touch the string, even when note-off came earlier. The
+undamped top keys skip this step. SYMP drives 36 shared resonators
+(C3–B5) from the dry piano as the pedal lifts. Closing the pedal
+shortens their decay. This is one-way coupling. The resonators feed
+the stereo output and cannot excite the hammer model.
+
+Saved projects and presets missing BODY or SYMP recall zero for each
+missing control. Select `pure-strings` for the original voice. Try
+`paper-moon` for close felt, `blue-note` for an ensemble or
+`after-rain` to hear a chord bloom under the pedal.
+
+### String and board model
+
 Per voice (one key), from `piano.fy`:
 
 | part | model |
@@ -70,7 +108,7 @@ Per voice (one key), from `piano.fy`:
 | output | Board acceleration seen from two microphone points. The dense-mode part pans by key (bass left, treble right). |
 | dampers | A released key adds decay to each mode by how far the damper point (strike + 3 %) moves in it. RELEASE sets the fundamental's T60. Keys above E7 (MIDI 88) have no damper. PEDAL lifts all dampers live, for held and released notes, re-blended every 32 samples. |
 
-**Measured against the CC0 VCSL Kawai grand** (`v3` layer against
+**Original model measured against the CC0 VCSL Kawai grand** (`v3` layer against
 velocity 0.7, partials relative to the fundamental over 0.05–0.35 s,
 analysis scripts kept in the session scratch):
 
@@ -85,15 +123,19 @@ Velocity runs from a 550 Hz centroid at velocity 0.1 to 2.2 kHz at 1.0,
 over 26 dB of level. Against the Kawai, the model's C4 is brighter in its
 2nd to 4th partials and decays about half as long.
 
-**Cost** (ReleaseFast): about 200 ns per ringing voice, 735 ns for the
-bench chord. The render word has more stores than lane mode can stash,
-so the 16 voices render scalar ("renders without NEON lanes"). Note-on is
-a `call:` composition of seven stages, each under the compiler's
-pending-store limit.
+### Hybrid measurements
 
-**Not modeled:** sympathetic resonance between keys (each voice has its
-own board), the duplex scale, longitudinal "phantom" partials, the
-second polarization, and key and pedal noise.
+On the 48 kHz ReleaseFast bench the chord case took about 5.7% of one
+core with the hybrid voice, versus 3.5% for the original build.
+For velocity 78 on C2, RMS from 1.875–2.5 s relative to the first
+250 ms measured −18.5 dB for the hybrid, −8.4 dB for the original
+model and −18.2 dB for the Kawai through Sampler with velocity gain
+disabled. The comparison shares the attack source. The sustained
+portion is modelled, and its beating and decay still vary from the
+recording, particularly in the treble.
+
+The duplex scale, longitudinal partials, second polarization and
+pedal mechanism noise remain outside the model.
 
 ## Session Kit
 
@@ -363,6 +405,5 @@ hardness across the keyboard, the damper's felt, and the author's EQ
   would give the attack thud the recording has.
 - **Lane mode.** Splitting the render into a lane-eligible word, or
   raising the stash limit, would roughly halve the cost.
-- **Sympathetic strings in the Grand.** Fretwire's open strings show the
-  way: a shared region holding the undamped strings, driven by the
-  bridge.
+- **Hammerwork coupling.** Extend the shared resonators to respond to
+  individually held keys when the pedal is up.

@@ -778,7 +778,7 @@ pub const FyRawMachine = struct {
             var pbuf: [768]u8 = undefined;
             const full = std.fmt.bufPrint(&pbuf, "{s}/{s}", .{ dir, req.fileSlice() }) catch continue;
             if (req.keymap) {
-                self.asset_keymap[ai] = if (keymap.load(alloc, full)) |km| keymap.withMips(alloc, km) else |_| keymap.Keymap{};
+                self.asset_keymap[ai] = if (keymap.loadWindow(alloc, full, req.window)) |km| (if (req.window > 0) km else keymap.withMips(alloc, km)) else |_| keymap.Keymap{};
                 self.aa_pool[ai] = self.buildAntialias(ai, &self.asset_keymap[ai]) orelse &.{};
                 self.keymapChanged(ai);
             } else {
@@ -943,9 +943,10 @@ pub const FyRawMachine = struct {
     fn loadKeymapRuntime(self: *FyRawMachine, ai: usize, path: []const u8) bool {
         var rb: [storage.MAX_PATH]u8 = undefined;
         const src = storage.resolve(&rb, path);
-        const raw = keymap.load(self.alloc, src) catch return false;
+        const window = self.desc.assets[ai].window;
+        const raw = keymap.loadWindow(self.alloc, src, window) catch return false;
         const derived = keymap.derive(self.alloc, raw, &self.zone_derive) catch return false;
-        var loaded = keymap.withMips(self.alloc, derived);
+        var loaded = if (window > 0) derived else keymap.withMips(self.alloc, derived);
         // Edits follow zones by name: a reloaded or swapped kit keeps the
         // clap you turned down.
         const edits = remapEdits(&self.zone_edits, &self.asset_keymap[ai], &loaded);
@@ -8106,6 +8107,39 @@ fn testEnergy(mach: machine.Machine, events: []machine.NoteEvent, blocks: usize)
         }
     }
     return e;
+}
+
+test "Hammerwork Grand layers, pedal contact, sympathetic strings and old projects" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/grand/grand.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const km = &inst.asset_keymap[0];
+    try testing.expectEqual(@as(usize, 228), km.count);
+    try testing.expect(km.pool.len * @sizeOf(f64) < 90_000_000);
+    for (km.zones[0..km.count]) |z| {
+        try testing.expect(z.len <= 49152);
+        try testing.expectEqual(@as(f64, 0), z.mips);
+    }
+    const contact = try fyFieldOffset(inst, "PianoState.lift-on");
+    const blend = try fyFieldOffset(inst, "PianoState.hi-mix");
+    applyControlValue(inst, "gp-pedal", 1);
+    var on = [_]machine.NoteEvent{keymap_test.on(60, 55.0 / 127.0)};
+    var off = [_]machine.NoteEvent{keymap_test.off(60)};
+    _ = try testEnergy(mach, &on, 12);
+    try testing.expect(inst.readStateF64(0, blend) > 0.4 and inst.readStateF64(0, blend) < 0.6);
+    try testing.expect(try testEnergy(mach, &off, 32) > 1);
+    try testing.expectEqual(@as(f64, 0), inst.readStateF64(0, contact));
+    const bank = std.mem.bytesAsSlice(f64, inst.shared_mem);
+    var energy: f64 = 0;
+    for (bank) |v| energy += v * v;
+    try testing.expect(energy > 1e-12);
+    applyControlValue(inst, "gp-pedal", 0);
+    _ = try testEnergy(mach, &.{}, 3);
+    try testing.expectEqual(@as(f64, 1), inst.readStateF64(0, contact));
+    mach.restoreLegacySwitches(.empty);
+    _ = try testEnergy(mach, &.{}, 1);
+    try testing.expectEqual(@as(f64, 0), inst.readParamF64(try fyFieldOffset(inst, "PianoParams.body")));
+    try testing.expectEqual(@as(f64, 0), inst.readParamF64(try fyFieldOffset(inst, "PianoParams.sympathy")));
 }
 
 test "Hammerwork Grand: a struck note rings and the damper stops it" {
