@@ -125,8 +125,18 @@ over 26 dB of level. Against the Kawai, the model's C4 is brighter in its
 
 ### Hybrid measurements
 
-On the 48 kHz ReleaseFast bench the chord case took about 5.7% of one
-core with the hybrid voice, versus 3.5% for the original build.
+The bridge force accumulates in the original order, with a store every
+eight modes to reduce register pressure in the unrolled fy kernel. Once
+the hammer rebounds, the voice skips the hammer terms and absent unison
+strings. When the 33rd main mode is already above the frequency limit,
+the remaining main modes have zero coupling and can also be skipped.
+These decisions use the key model, with no amplitude threshold on tails.
+
+In a seven-preset live showcase at 48 kHz with 256-frame buffers on an
+M1 Pro, average callback load fell from 17.5% to 12.4% after these changes.
+Both passes used the same worker watchdog settings. The five bench cases
+and the showcase bounce matched the previous hybrid engine exactly.
+
 For velocity 78 on C2, RMS from 1.875–2.5 s relative to the first
 250 ms measured −18.5 dB for the hybrid, −8.4 dB for the original
 model and −18.2 dB for the Kawai through Sampler with velocity gain

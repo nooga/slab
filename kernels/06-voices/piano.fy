@@ -108,6 +108,7 @@ ustruct: PianoState
   f64 blend  f64 balance  f64 window  f64 step
   f64 lift-on  f64 lift-gain  f64 clip-env  f64 clip-decay
   f64 colour  f64 lp  f64 pan  f64 trim
+  f64 bridge-sums 11        ( running force after each eight modes )
 ;
 
 ustruct: PianoParams
@@ -511,20 +512,63 @@ dsp: piano-hammer | state:PianoState params:PianoParams ba -- f |
   f
 ;
 
-( state params f ba -- fb : advance every string mode under the hammer
-  force f and the bridge acceleration ba; return the net force on the
-  bridge. )
-dsp: piano-strings | state:PianoState params f ba -- fb |
-  0.0 0.0 PN [ | i acc |
-    state.q& i f@i | q |  state.v& i f@i | v |
-    state.c& i f@i | c |  state.rho& i f@i | r |
-    c q f*  state.sw& i f@i v f* f+  r f*
-      state.gb1& i f@i f f* f+  state.cb1& i f@i ba f* f- | qn |
-    state.ws& i f@i q f* fneg  c v f* f+  r f*
-      state.gb2& i f@i f f* f+  state.cb2& i f@i ba f* f- | vn |
-    qn state.q& i f!i  vn state.v& i f!i
-    i 1.0 f+  acc state.kb& i f@i qn f* f+ ] times nip
-  state.tl state.bdisp f* f-
+( Free step of a single mode. The hammer and bridge act after decay. )
+dsp: pn-free | state:PianoState i -- q v |
+  state.q& i f@i | q |  state.v& i f@i | v |
+  state.c& i f@i | c |  state.rho& i f@i | r |
+  c q f*  state.sw& i f@i v f* f+  r f*
+  state.ws& i f@i q f* fneg  c v f* f+  r f*
+;
+
+dsp: pn-bridge | state:PianoState i acc ba q v -- next sum |
+  q state.cb1& i f@i ba f* f- | qn |
+  v state.cb2& i f@i ba f* f- | vn |
+  qn state.q& i f!i  vn state.v& i f!i
+  i 1.0 f+  acc state.kb& i f@i qn f* f+
+;
+
+( fy emits stores in order. Materialize the running sum every eight
+  modes so the JIT can consume qn while it is still in registers.
+  Carry the same sum forward to preserve the exact addition order. )
+dsp: pn-checkpoint | state:PianoState next total -- i sum |
+  total state.bridge-sums& next 0.125 f* 1.0 f- f!i
+  next total
+;
+
+dsp: piano-strike | state:PianoState f ba -- force |
+  0.0 0.0 11 [ | start sum |
+    state
+    start sum 8 [ | i acc |
+      state i pn-free | q v |
+      state i acc ba
+        q state.gb1& i f@i f f* f+
+        v state.gb2& i f@i f f* f+ pn-bridge
+    ] times pn-checkpoint
+  ] times nip
+;
+
+( After rebound the hammer can no longer drive any mode. )
+dsp: pn-ring-eight | state:PianoState ba start sum -- next total |
+  state
+  start sum 8 [ | i acc |
+    state i acc ba state i pn-free pn-bridge
+  ] times pn-checkpoint
+;
+
+dsp: piano-ring | state:PianoState ba -- force |
+  0.0 0.0 4 [ | i acc | state ba i acc pn-ring-eight ] times nip | low |
+  ( Frequencies increase within the main string. If mode 33 was
+    band-limited at note-on, all higher main modes are silent too. )
+  state.kb& 32.0 f@i 0.0 f= [ low ] [
+    32.0 low 3 [ | i acc | state ba i acc pn-ring-eight ] times nip
+  ] ifte | main |
+  ( The bass has only one or two strings. )
+  state.nstr 1.5 f> [
+    56.0 main 2 [ | i acc | state ba i acc pn-ring-eight ] times nip | pair |
+    state.nstr 2.5 f> [
+      72.0 pair 2 [ | i acc | state ba i acc pn-ring-eight ] times nip
+    ] [ pair ] ifte
+  ] [ main ] ifte
 ;
 
 dsp: gp-read | head:GrandHead buf advance -- sample |
@@ -590,8 +634,10 @@ dsp: piano-board | io:Io state:PianoState params:PianoParams fb -- |
 ( io ctx state params -- : one voice sample.  Output ACCUMULATES. )
 dsp: k-piano-voice | io:Io ctx state:PianoState params -- |
   state.bacc | ba |
-  state.ham-on 0.5 f> [ state params ba piano-hammer ] [ 0.0 ] ifte | f |
-  state params f ba piano-strings | fb |
+  state.ham-on 0.5 f>
+    [ state state params ba piano-hammer ba piano-strike ]
+    [ state ba piano-ring ] ifte
+  state.tl state.bdisp f* f- | fb |
   io state params fb piano-board
 ;
 

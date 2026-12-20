@@ -10,6 +10,7 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
   recordings with its physical strings and soundboard. The pedal now
   excites shared sympathetic strings. Six new hybrid presets join the
   updated default. Pure Strings and older projects keep the original model.
+  Sustained chords use less CPU without shortening the ringing strings.
 
 - Sampler adds waveform zoom, zero-crossing snap, end trim, loop crossfades
   and up to 32 keyboard slices. AUTO shows the file’s active loop.
