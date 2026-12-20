@@ -6,6 +6,13 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Sampler adds waveform zoom, zero-crossing snap, end trim, loop crossfades
+  and up to 32 keyboard slices. AUTO shows the file’s active loop.
+- Unfairlight can reverse, flip, swap or repeat segments of voice RAM.
+  Both samplers show playback cursors and include eight new After Hours
+  presets each. Existing patches default to full length, one slice,
+  zero crossfade and unmodified segment order.
+
 - Session Kit (formerly Skinwork Kit) uses recorded hits with velocity layers,
   alternating takes and a wires-on/off snare blend. Existing projects
   keep their note maps and controls but will sound different.

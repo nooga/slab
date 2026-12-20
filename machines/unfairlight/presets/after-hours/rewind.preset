@@ -1,0 +1,26 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "unfairlight",
+  "note": "Orchestral swell with the transient at the end. Hold the chord.",
+  "params": {
+    "cmi-rate": 20000,
+    "cmi-root": 60,
+    "cmi-tune": 0,
+    "cmi-start": 0,
+    "cmi-loop": 0,
+    "cmi-loop-start": 0,
+    "cmi-loop-end": 89,
+    "cmi-edit": 1,
+    "cmi-filter": 211,
+    "cmi-atk": 0.002,
+    "cmi-damp": 0.29,
+    "cmi-vib-depth": 0,
+    "cmi-vib-rate": 5.5,
+    "cmi-vel": 0.44,
+    "cmi-vol": 0.41
+  },
+  "assets": {
+    "voice": "factory:machines/unfairlight/assets/orch-hit.wav"
+  }
+}

@@ -384,6 +384,21 @@ and TONE sets the wet low-pass cutoff at −3 dB. OLD (0) recalls earlier
 projects, where high settings could bypass the filter. Try `juno-i-mild`
 for a darker, narrower layer behind dry keys.
 
+### Playing sampled instruments
+
+Try Sampler’s `after-hours/tabla-cuts`. Play MIDI 60 through 67 as eighth
+notes at 120 BPM to reconstruct the loop. Reorder those notes to write
+a new groove. SLICES divides the START–STOP range into 1–32 equal parts.
+Above one, the pattern repeats across the keyboard from MIDI 60 with
+constant pitch. TUNE transposes all slices together. Multisamples retain
+their key maps. Right-click a zone for Reverse or Duplicate.
+
+For sustained sounds, try `after-hours/velour` and shorten XFADE to hear
+where the bow changes direction. For a different use of loops, play
+Unfairlight’s `after-hours/rubber-room` and move BEG one segment at a
+time between notes. The attack leads into a repeating 128-byte waveform.
+Try `after-hours/rewind` for a reversed orchestral swell.
+
 ## 8. Mixing
 
 ### Gain structure in Slab

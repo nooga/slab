@@ -1,0 +1,34 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "sampler",
+  "note": "Breathy vowel pad. A long crossfade keeps the sustain moving.",
+  "params": {
+    "smp-tune": 0,
+    "smp-root": 55.08,
+    "smp-start": 0,
+    "smp-stop": 1,
+    "smp-slices": 1,
+    "smp-loop": 2,
+    "smp-loop-start": 0.25,
+    "smp-loop-end": 0.94,
+    "smp-xfade": 0.17,
+    "smp-model": 0,
+    "smp-engine": 0,
+    "smp-rate": 48000,
+    "smp-bits": 16,
+    "smp-quant": 0,
+    "smp-filter": 4800,
+    "smp-trk": 0.31,
+    "smp-res": 0,
+    "smp-atk": 0.21,
+    "smp-dec": 1.35,
+    "smp-sus": 0.84,
+    "smp-rel": 1.48,
+    "smp-vel": 0.32,
+    "smp-level": 0.19
+  },
+  "assets": {
+    "smp": "factory:machines/unfairlight/assets/choir-ooh.wav"
+  }
+}

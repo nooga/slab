@@ -1,0 +1,26 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "unfairlight",
+  "note": "String pluck dissolving into swapped segment pairs.",
+  "params": {
+    "cmi-rate": 20000,
+    "cmi-root": 51.46,
+    "cmi-tune": 0,
+    "cmi-start": 0,
+    "cmi-loop": 0,
+    "cmi-loop-start": 18,
+    "cmi-loop-end": 75,
+    "cmi-edit": 3,
+    "cmi-filter": 183,
+    "cmi-atk": 0.002,
+    "cmi-damp": 0.46,
+    "cmi-vib-depth": 0,
+    "cmi-vib-rate": 5.5,
+    "cmi-vel": 0.44,
+    "cmi-vol": 0.76
+  },
+  "assets": {
+    "voice": "factory:machines/unfairlight/assets/pizzicato.wav"
+  }
+}

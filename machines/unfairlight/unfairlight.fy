@@ -50,10 +50,14 @@ include "../lib/manifest.fy"
   "OUT" "VEL" "cmi-vel" CmiParams.vel-amt 0.0 1.0 0.0 curve-lin knob
   "OUT" "VOL" "cmi-vol" CmiParams.vol 0.0 1.0 0.8 curve-pow knob as-fader
 
+  "LOOP" "EDIT" "cmi-edit" CmiParams.edit 0.0 switch
+    "PLAY" 0.0 opt  "REV" 1.0 opt  "FLIP" 2.0 opt  "SWAP" 3.0 opt  "HOLD" 4.0 opt
+
   "WAVE" "voice" segment-display
+  CmiState.ph CmiState.end sample-heads
   "ZONES" "voice" zone-display
   "VOICE" 4 strip
-  "LOOP" 3 strip
+  "LOOP" 4 strip
   "FILTER" 1 strip
   "ENV" 2 strip
   "VIB" 2 strip
@@ -64,7 +68,7 @@ include "../lib/manifest.fy"
     1.0 cell  "ZONES" 1.0 item
   0.0 row
     4.0 cell  "VOICE" 1.0 item
-    3.0 cell  "LOOP" 1.0 item
+    4.0 cell  "LOOP" 1.0 item
     1.0 cell  "FILTER" 1.0 item
     2.0 cell  "ENV" 1.0 item
     2.0 cell  "VIB" 1.0 item

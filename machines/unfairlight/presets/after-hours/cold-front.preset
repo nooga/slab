@@ -1,0 +1,26 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "unfairlight",
+  "note": "Fretless bass with a reversed sustain and a restrained vibrato.",
+  "params": {
+    "cmi-rate": 16000,
+    "cmi-root": 31.15,
+    "cmi-tune": 0,
+    "cmi-start": 0,
+    "cmi-loop": 1,
+    "cmi-loop-start": 18,
+    "cmi-loop-end": 73,
+    "cmi-edit": 1,
+    "cmi-filter": 163,
+    "cmi-atk": 0.002,
+    "cmi-damp": 0.15,
+    "cmi-vib-depth": 0.045,
+    "cmi-vib-rate": 4.2,
+    "cmi-vel": 0.44,
+    "cmi-vol": 0.39
+  },
+  "assets": {
+    "voice": "factory:machines/unfairlight/assets/fretless.wav"
+  }
+}

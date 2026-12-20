@@ -1,0 +1,26 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "unfairlight",
+  "note": "Choir with the attack intact and a long reversed vowel loop.",
+  "params": {
+    "cmi-rate": 16000,
+    "cmi-root": 54.94,
+    "cmi-tune": 0,
+    "cmi-start": 0,
+    "cmi-loop": 1,
+    "cmi-loop-start": 29,
+    "cmi-loop-end": 110,
+    "cmi-edit": 1,
+    "cmi-filter": 165,
+    "cmi-atk": 0.26,
+    "cmi-damp": 1.6,
+    "cmi-vib-depth": 0.09,
+    "cmi-vib-rate": 3.1,
+    "cmi-vel": 0.44,
+    "cmi-vol": 0.25
+  },
+  "assets": {
+    "voice": "factory:machines/unfairlight/assets/choir-aah.wav"
+  }
+}

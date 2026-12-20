@@ -1,0 +1,26 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "unfairlight",
+  "note": "A flute fragmented into mirrored grains. Hold close voicings.",
+  "params": {
+    "cmi-rate": 15000,
+    "cmi-root": 70.05,
+    "cmi-tune": 0,
+    "cmi-start": 0,
+    "cmi-loop": 1,
+    "cmi-loop-start": 22,
+    "cmi-loop-end": 114,
+    "cmi-edit": 2,
+    "cmi-filter": 137,
+    "cmi-atk": 0.19,
+    "cmi-damp": 1.1,
+    "cmi-vib-depth": 0.083,
+    "cmi-vib-rate": 4.1,
+    "cmi-vel": 0.44,
+    "cmi-vol": 0.13
+  },
+  "assets": {
+    "voice": "factory:machines/unfairlight/assets/breath-flute.wav"
+  }
+}

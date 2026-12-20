@@ -202,12 +202,31 @@ cell|1.6|HPF*4/EG*1                    # short display under a taller HPF
   diagonals), feedback as a loop over the box. The routing stays the
   machine's data: FM-86's table lives in `fm86_algo.fy`.
 
+- Sampler’s `waveform-display` shows the selected zone and its velocity
+  range. Scroll over the waveform to zoom around the pointer. Shift-scroll
+  or scroll horizontally to pan. FIT restores the full sample. ZERO snaps
+  drags to the nearest zero crossing within 256 source frames. Drag the
+  lower green handles to trim START and STOP. The upper handles set the
+  loop. AUTO follows embedded points when present and shows them locked.
+  Choose ON for manual points. One-shots and sliced playback disable loops.
+  XFADE blends the two shaded ends of the loop, up to half its length.
+  The next pass skips the head already mixed into the tail.
+- `sample-heads ( ph-off end-off -- )` follows a waveform or segment
+  display. Both offsets address f64 pool positions in the voice state.
+  Visible panels request a snapshot of active cursors once per UI frame.
+
 - `segment-display ( name asset -- )` draws a CMI voice's RAM: the
   selected zone as the Unfairlight stores it (16,384 samples at
   `cmi-rate`) across 128 segments, a grid every 16, the unused tail
   dimmed, the loop span (`cmi-loop-start`..`cmi-loop-end`, lit while
   `cmi-loop` is on) and the START segment (`cmi-start`). The three
-  markers drag in whole segments; the title row is a waveform-display's.
+  markers drag in whole segments. The waveform previews the order of
+  playback. TRUNC indicates that the source exceeds RAM at this rate.
+  EDIT transforms BEG through END inclusive on the next note, even in
+  one-shot playback. PLAY uses the original order, REV reverses the span,
+  FLIP reverses each segment, SWAP exchanges adjacent complete pairs and
+  HOLD repeats the first segment. Short final segments remain bounded.
+  The source recording is unchanged.
 
 - `dyn-display ( name prefix gr lvl -- )` draws a compressor's transfer
   curve: the static curve of the `<prefix>-thresh` / `-ratio` / `-knee`

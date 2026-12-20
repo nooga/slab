@@ -1,0 +1,34 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "sampler",
+  "note": "Bowed strings with a long overlap in the body of the note.",
+  "params": {
+    "smp-tune": 0,
+    "smp-root": 60,
+    "smp-start": 0,
+    "smp-stop": 1,
+    "smp-slices": 1,
+    "smp-loop": 2,
+    "smp-loop-start": 0.23,
+    "smp-loop-end": 0.58,
+    "smp-xfade": 0.23,
+    "smp-model": 0,
+    "smp-engine": 0,
+    "smp-rate": 48000,
+    "smp-bits": 16,
+    "smp-quant": 0,
+    "smp-filter": 4600,
+    "smp-trk": 0,
+    "smp-res": 0,
+    "smp-atk": 0.31,
+    "smp-dec": 2,
+    "smp-sus": 0.8,
+    "smp-rel": 1.34,
+    "smp-vel": 0.32,
+    "smp-level": 0.56
+  },
+  "assets": {
+    "smp": "factory:machines/sampler/assets/vsco/cello-section-susvib.sfz"
+  }
+}
