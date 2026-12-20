@@ -6,6 +6,9 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Fixed playback interruptions when one busy track made Slab restart
+  the audio device despite plenty of time left in the audio buffer.
+
 - Hammerwork Grand blends velocity-layered Kawai attacks and damper
   recordings with its physical strings and soundboard. The pedal now
   excites shared sympathetic strings. Six new hybrid presets join the

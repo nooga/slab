@@ -309,8 +309,11 @@ nothing; generated bodies contain no calls; frames stay under 4 KB.
 
 - **Wait watchdog.** XNU gives no notice when it demotes a worker
   mid-session. The rendering thread times its completion waits in a live
-  block (`mach_absolute_time`, a commpage read). A block that waited more
-  than a quarter of the block period is a strike; `STRIKES` (2) in a row
+  block (`mach_absolute_time`, a commpage read). A strike requires both
+  more than a quarter of the device period spent waiting and at least
+  three quarters of the period spent rendering the parallel graph. A
+  single busy track can leave the I/O thread waiting even when the graph
+  finishes comfortably on time. Two consecutive strikes (`STRIKES`)
   clear workgroup admission, so live blocks render serially from the
   next one, and request a move, which re-requests policy and re-admits
   the workers. One fast block resets the count. A legitimately heavy node
