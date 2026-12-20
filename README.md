@@ -48,11 +48,11 @@ physics of one.
   - **Fretwire** bass and **Fretwire Guitar**: waveguide strings with
     pickups and bodies, played with fingers, a pick, slap or pop, with
     bends, slides, hammer-ons and finger vibrato
-  - **Skinwork Kit**, a drum kit of struck membranes and coupled
-    cymbal plates
   - **Magnet Zither**, ten strings plucked from the keys or set
     droning by two spinning magnet discs
 - **Drums and samples**
+  - **Skinwork Kit**, an acoustic kit with velocity layers, alternate
+    takes, a wires-on/off blend and choking hi-hats
   - **DS-404**, an 808/909-style drum machine
   - **Sampler**, for WAV, FLAC, AIFF, SFZ and folder kits
 

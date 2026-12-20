@@ -1947,6 +1947,8 @@ fn writeAssetsJsonImpl(state: *anyopaque, out: *std.ArrayList(u8), alloc: std.me
 
 fn noteLabelsImpl(state: *anyopaque) []const machine.NoteLabel {
     const self: *FyRawMachine = @ptrCast(@alignCast(state));
+    // Skinwork maps the internal wires-off zone to the snare blend.
+    if (self.kit_piece != null) return self.desc.noteLabels();
     if (self.km_label_count > 0) return self.km_labels[0..self.km_label_count];
     return self.desc.noteLabels();
 }
@@ -8007,6 +8009,60 @@ test "Skinwork display follows simultaneous mapped hits and expires" {
     _ = try testEnergy(mach, &.{}, 1);
     inst.requestDisplay();
     try testing.expectEqual(@as(u16, 0), inst.display().kit_hits);
+}
+
+test "Skinwork maps the complete factory kit and alternates snare strikes" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/kit/kit.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const km = &inst.asset_keymap[0];
+    try testing.expectEqual(@as(usize, 73), km.count);
+    try testing.expectEqual(@as(usize, 12), mach.noteLabels().len);
+    try testing.expectEqualStrings("SNARE", mach.noteLabels()[1].labelSlice());
+    for ([_]u8{ 36, 37, 38, 40, 41, 42, 44, 45, 46, 48, 49, 51, 53 }) |key| {
+        for (1..128) |vel| {
+            for (0..2) |rr| {
+                var found: usize = 0;
+                for (km.zones[0..km.count]) |z| {
+                    const v: f64 = @floatFromInt(vel);
+                    if (z.lo_key == @as(f64, @floatFromInt(key)) and z.lo_vel <= v and v <= z.hi_vel and
+                        (z.rr_len == 1 or z.rr_pos == @as(f64, @floatFromInt(rr)))) found += 1;
+                }
+                try testing.expectEqual(@as(usize, 1), found);
+            }
+        }
+    }
+    // The pair is level matched. Check the actual sample boundaries
+    // selected on successive hits, independent of fine tuning or gain.
+    const end = try fyFieldOffset(inst, "KitState.main") + try fyFieldOffset(inst, "KitHead.end");
+    var on = [_]machine.NoteEvent{.{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = 1, .pitch = 38, .velocity = 0.9 }};
+    for (0..2) |rr| {
+        on[0].note_id = @intCast(rr + 1);
+        try testing.expect(try testEnergy(mach, &on, 4) > 0.1);
+        const expected = for (km.zones[0..km.count]) |z| {
+            if (z.lo_key == 38 and z.hi_vel == 127 and z.rr_pos == @as(f64, @floatFromInt(rr))) break z.start + z.len;
+        } else return error.MissingTake;
+        var found = false;
+        for (0..inst.desc.voices) |i| {
+            if (inst.readStateF64(i, end) == expected) found = true;
+        }
+        try testing.expect(found);
+    }
+}
+
+test "Skinwork pedal chokes a ringing open hat" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/kit/kit.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    var on = [_]machine.NoteEvent{.{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = 1, .pitch = 46, .velocity = 1 }};
+    _ = try testEnergy(mach, &on, 16);
+    const ring = try testEnergy(mach, &.{}, 10);
+    try testing.expect(ring > 0.1);
+    on[0].pitch = 44;
+    on[0].note_id = 2;
+    on[0].velocity = 0.01;
+    _ = try testEnergy(mach, &on, 8);
+    try testing.expect(try testEnergy(mach, &.{}, 10) < ring * 0.1);
 }
 
 test "Skinwork Kit: every piece of the GM map sounds and stays finite" {
