@@ -514,8 +514,7 @@ zeroes them, passes the pointer, and orders the calls.
   `offset` in the region. The host then clears that gate, runs the word
   every step after the voices, and puts it back to sleep after a block
   in which what it added to io stayed under `IDLE_FLOOR`. This is for a
-  machine with several bodies that ring at different times: the Skinwork
-  Kit's three cymbal plates (docs/41) each cost nothing until hit. A
+  machine with several bodies that ring at different times. A
   `dsp:` word cannot do this itself: an `ifte` on state the word writes
   if-converts, and one inside a `call:` stage always does (docs/05
   §Branching).

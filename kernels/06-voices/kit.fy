@@ -1,4 +1,4 @@
-( Skinwork: velocity-layered acoustic strikes from the bundled VCSL set.
+( Session Kit: velocity-layered acoustic strikes from the bundled VCSL set.
   Reuse Sampler's zone selection, octave copies and band-limited reader.
   A second head blends wire-off snare or adds definition to the ride. )
 
