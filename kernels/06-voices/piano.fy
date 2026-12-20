@@ -53,6 +53,8 @@ include "../00-primitives/math.fy"
 include "../10-physical/modal.fy"
 include "../04-filters/coeffs.fy"      ( svf-dc-coeff )
 
+include "sampler.fy"
+
 :: PN 88 ;     ( string modes per voice: 56 main + 16 + 16 )
 :: PN-A 56 ;
 :: PN-SEP 16 ; ( partials the unison strings carry separately )
@@ -60,6 +62,15 @@ include "../04-filters/coeffs.fy"      ( svf-dc-coeff )
 :: BN 12 ;     ( soundboard modes )
 :: WR 0.12 ;
 :: PN-AF 56.0 ;  :: PN-SEPF 16.0 ;  :: PN-LINF 32.0 ;
+
+( Shared, undamped middle strings from C3 through B5. )
+ustruct: GrandSym
+  f64 re 36   f64 im 36
+;
+
+ustruct: GrandHead
+  f64 pos  f64 end  f64 inc  f64 gain
+;
 
 ustruct: PianoState
   ( the modes: amplitude [m], velocity [m/s], the exact step [cos, sin/w,
@@ -92,6 +103,11 @@ ustruct: PianoState
   f64 k-f0  f64 k-h  f64 k-fny  f64 k-len  f64 k-tens  f64 k-mmode
   f64 k-bb  f64 k-bnorm  f64 k-xs  f64 k-xd  f64 k-s1  f64 k-b3  f64 k-sd
   f64 k-stride  f64 k-detb  f64 k-detc
+  f64 lo-zone  f64 touch  f64 hi-zone  f64 hi-mix
+  GrandHead soft  GrandHead loud  GrandHead lift
+  f64 blend  f64 balance  f64 window  f64 step
+  f64 lift-on  f64 lift-gain  f64 clip-env  f64 clip-decay
+  f64 colour  f64 lp  f64 pan  f64 trim
 ;
 
 ustruct: PianoParams
@@ -115,6 +131,10 @@ ustruct: PianoParams
   f64 bwl 12  f64 bwr 12        ( mic weights per board mode )
   f64 out-g
   f64 yr                        ( bridge mobility of the board's dense modes, s/kg )
+  f64 pool  f64 zones  f64 count  f64 edits
+  f64 body  f64 action  f64 sympathy
+  f64 sym-c 36  f64 sym-s 36
+  f64 sym-r  f64 sym-feed
   f64 yr-a                      ( one-pole coefficient: the mobility's high-pass corner )
 ;
 
@@ -133,6 +153,15 @@ dsp: piano-block-prepare | ctx:Ctx state params:PianoParams -- |
   1.0 sr f/ | h |
   h -> params.inv-sr
   1.0 params.pedal f- dup f* -> params.ped-k
+  ( Resonators rotate at concert pitch. Damper travel changes loss
+    without changing tuning, and the contact damps existing energy. )
+  0.0 36 [ | i |
+    i 0.08333333333333333 f* exp2 821.920953 f* h f* | step |
+    step cos params.sym-c& i f!i
+    step sin params.sym-s& i f!i
+    i 1.0 f+ ] times drop
+  params.ped-k 61.0 f* 3.2 f+ h f* fneg exp -> params.sym-r
+  params.pedal params.sympathy f* h f* 5.2 f* -> params.sym-feed
   ( board: exact steps; zeta rises gently with the mode number )
   0.0 BN [ | j |
     board-hz j f@i 6.283185307179586 f* | w |
@@ -194,7 +223,13 @@ dsp: piano-key | ctx:Ctx state:PianoState params:PianoParams -- |
   ( strike point: 1/8 of the string in the bass to 1/12.5 at the top )
   0.125 0.045 k f* f- params.strike 0.025 f* f+ 0.04 0.3 fclamp | xs |
   ( loss: fundamental T60 and the T60 near 4 kHz set b1 and b3 )
-  m 21.0 f- -0.03846 f* exp2 30.0 f* params.decay f* t60>sigma | s1 |
+  ( The outer registers were swelling as the soundboard took over.
+    Add broadband loss to the strings there, scaled by the recording mix.
+    BODY zero and missing zones retain the original decay law. )
+  58.0 m f- 0.04545454545 f* 0.0 1.0 fclamp | bass |
+  m 75.0 f- 0.1 f* 0.0 1.0 fclamp | top |
+  bass 0.95 f* top 0.8 f* f+ state.blend f* params.decay f/ | loss |
+  m 21.0 f- -0.03846 f* exp2 30.0 f* params.decay f* t60>sigma loss f+ | s1 |
   m 60.0 f- -0.04 f* exp2 params.hf-decay f* params.decay f* t60>sigma | shf |
   shf s1 f- 0.0 fmax 25132.741228718345 dup f* f/ | b3 |
   ( damper: a release T60 for the fundamental, felt at x = xs + 0.03 )
@@ -327,10 +362,101 @@ dsp: pn-modes-5 | ctx state:PianoState params -- |
     -> state.hcomp
 ;
 
+( The recorded layer uses a bounded source window. Read a miss from
+  the guarded silence cell even on speculatively evaluated paths. )
+dsp: gp-open | head:GrandHead zt zone key sr gain -- |
+  zone 0.0 f>= | hit |
+  zone 0.0 fmax ZONE-CELLS f* | c |
+  hit zt c f@i SMP-SILENCE select | base |
+  base -> head.pos
+  base hit zt c 1.0 f+ f@i 0.0 select f+ -> head.end
+  key zt c 7.0 f+ f@i f- 0.08333333333333333 f* exp2
+    zt c 2.0 f+ f@i f* sr f/ 0.001 8.0 fclamp -> head.inc
+  hit zt c 8.0 f+ f@i gain f* 0.0 select -> head.gain
+;
+
+dsp: gp-strike | ctx:Ctx state:PianoState params:PianoParams -- |
+  params.zones& p@64 | zt |
+  ctx.pitch 21.0 108.0 fclamp 0.5 f+ floor | key |
+  ctx.vel 0.0 1.0 fclamp | vel |
+  ( A 32-step transition across each velocity boundary. )
+  vel 105.0 f* 18.0 f+ params.hard 0.6 f+ 9.0 f* f+ params.felt 0.35 f- 14.0 f* f- 1.0 127.0 fclamp | v |
+  zt key v 16.0 f- 1.0 fmax 0.0 0.0 zone-find | lo |
+  lo -> state.lo-zone
+  v -> state.touch
+;
+
+dsp: gp-pair | ctx:Ctx state:PianoState params:PianoParams -- |
+  params.zones& p@64 | zt |
+  ctx.pitch 21.0 108.0 fclamp 0.5 f+ floor | key |
+  state.touch | v |
+  state.lo-zone | lo |
+  zt key v 16.0 f+ 127.0 fmin 0.0 0.0 zone-find | hi |
+
+  zt lo 0.0 fmax ZONE-CELLS f* 6.0 f+ f@i 0.5 f+ | boundary |
+  lo hi f= 0.0 v boundary f- 0.03125 f* 0.5 f+ 0.0 1.0 fclamp select | mix |
+  state.soft& zt lo ctx.pitch 21.0 108.0 fclamp params.sr 1.0 mix f- fsqrt gp-open
+  hi -> state.hi-zone
+  mix -> state.hi-mix
+  lo 0.0 f>= params.body 0.0 select -> state.blend
+;
+
+dsp: gp-release-prep | ctx:Ctx state:PianoState params:PianoParams -- |
+  params.zones& p@64 | zt |
+  state.pitch 0.5 f+ floor | key |
+  ctx.vel 0.0 1.0 fclamp | vel |
+  zt key vel 127.0 f* 0.0 1.0 zone-find | rel |
+  state.loud& zt state.hi-zone state.pitch params.sr state.hi-mix fsqrt gp-open
+  state.lift& zt rel state.pitch params.sr 1.0 gp-open
+
+  state.soft& | a:GrandHead |
+  state.loud& | b:GrandHead |
+  a.end a.pos f- a.inc f/ b.end b.pos f- b.inc f/ fmin 1.0 fmax | frames |
+  1.0 frames f/ -> state.step
+  1.0 -> state.window
+  0.0 -> state.lift-on
+  vel 0.6 f* 0.4 f+ -> state.lift-gain
+  1.0 -> state.clip-env
+  1.0 -> state.clip-decay
+  0.0 -> state.lp
+  params.sr params.felt 0.35 f- -3.2 f* params.hard 0.6 f+ 0.6 f* f+ exp2
+    9500.0 f* 900.0 18000.0 fclamp svf-dc-coeff -> state.colour
+  key 60.0 f- 0.009 f* -0.32 0.32 fclamp params.width f* -> state.pan
+  ( Level the modal tail against the recorded attack on either side of C5. )
+  key 72.0 f- fabs 0.085 f* 1.0 fmin | distance |
+  vel 0.61 f- 0.0 fmax 1.45 f* distance 0.64 f* f+ | cut |
+  1.0 0.43 cut f- state.blend f* f+ 0.18 1.5 fclamp -> state.trim
+  vel 0.62 f* 0.6 f+  vel 14.0 f* 1.0 fmin f* -> state.balance
+;
+
+( Level the overlap from a sparse look at the first 175 ms. Layer pairs
+  can differ by over 20 dB or partially cancel. Interpolate energy in dB,
+  bounding the correction for nearly silent or out-of-phase recordings.
+  Run only at note-on. )
+dsp: gp-touch | ctx state:PianoState params:PianoParams -- |
+  state.hi-mix | t |
+  t 0.0 f> t 1.0 f< and [
+    state.soft& | a:GrandHead |
+    state.loud& | b:GrandHead |
+    params.pool& p@64 | buf |
+    0.0 0.0 0.0 0.0 96 [ | i aa bb ab |
+      i 87.37 f* params.sr f* 0.00002083333333333333 f* | frame |
+      buf a.pos frame a.inc f* f+ a.end fmin f@i | x |
+      buf b.pos frame b.inc f* f+ b.end fmin f@i | y |
+      i 1.0 f+ aa x x f* f+ bb y y f* f+ ab x y f* f+ ] times | idx aa bb ab |
+    1.0 t f- | u |
+    aa 0.0000001 fmax log2 u f* bb 0.0000001 fmax log2 t f* f+ exp2 | want |
+    aa u f* bb t f* f+ ab 2.0 f* t u f* fsqrt f* f+ | got |
+    want got 0.0000001 fmax f/ fsqrt 0.1 2.0 fclamp
+  ] [ 1.0 ] ifte state.balance f* -> state.balance
+;
+
 ( ctx state params -- : strike this voice.  Each stage writes at most
   16 modes, which keeps a word's pending stores inside the compiler's
   frame. )
 dsp: piano-note-on | ctx state params |
+  ctx state params call: gp-strike
+  ctx state params call: gp-pair
   ctx state params call: piano-key
   ctx state params call: pn-modes-0
   ctx state params call: pn-modes-1
@@ -338,6 +464,8 @@ dsp: piano-note-on | ctx state params |
   ctx state params call: pn-modes-3
   ctx state params call: pn-modes-4
   ctx state params call: pn-modes-5
+  ctx state params call: gp-release-prep
+  ctx state params call: gp-touch
 ;
 
 
@@ -351,6 +479,10 @@ dsp: piano-note-off | ctx state:PianoState params -- |
   the hammer once it has rebounded clear of the strings. )
 dsp: piano-control | ctx state:PianoState params:PianoParams -- |
   1.0 state.gate f- params.ped-k f* state.damped f* | kd |
+  ( The damper sound waits for contact even if the pedal is held
+    through note-off. Recapturing the pedal arrests further damping. )
+  kd 0.04 f> 1.0 state.lift-on select -> state.lift-on
+  -6.907755278982137 params.inv-sr f* params.release f/ kd f* exp -> state.clip-decay
   0.0 PN [ | i |
     state.ron& i f@i | ron |
     ron  ron state.rfull& i f@i f- kd f*  f- state.rho& i f!i
@@ -395,6 +527,33 @@ dsp: piano-strings | state:PianoState params f ba -- fb |
   state.tl state.bdisp f* f-
 ;
 
+dsp: gp-read | head:GrandHead buf advance -- sample |
+  head.end head.pos f- | left |
+  left 0.0 f> advance 0.5 f> and
+    [ buf head.pos smp-hermite head.gain f* left 0.001 f* 1.0 fmin f*
+      head.pos head.inc f+ head.end fmin -> head.pos ]
+    [ 0.0 ] ifte
+;
+
+( The board and strings run throughout. The recording hands over to
+  the vibrating strings with a smoothstep over the second half. )
+dsp: gp-body | state:PianoState params:PianoParams -- level sample |
+  state.window 1.42 f* 1.0 fmin | u |
+  u u f* 3.0 u 2.0 f* f- f* | weight |
+  state.window state.step f- 0.0 fmax -> state.window
+  params.pool& p@64 | buf |
+  state.soft& buf 1.0 gp-read state.loud& buf 1.0 gp-read f+ | tap |
+  state.lp tap state.lp f- state.colour f* f+ | lp |
+  lp -> state.lp
+  state.clip-env state.clip-decay f* -> state.clip-env
+  state.lift& buf state.lift-on gp-read state.lift-gain f* params.action f* | release |
+  state.lift-gain 1.0 params.inv-sr 0.38 f* f- f* -> state.lift-gain
+  ( Ease up the string contribution before the sample falls away. )
+  1.0 state.blend weight f* f- state.trim f*
+  lp weight f* state.clip-env f* state.balance f* release f+
+    state.blend f* params.level f* 1.6 f*
+;
+
 ( io state params fb -- : the soundboard, driven by the bridge force;
   its acceleration goes back to the strings and out to the microphones. )
 dsp: piano-board | io:Io state:PianoState params:PianoParams fb -- |
@@ -423,8 +582,9 @@ dsp: piano-board | io:Io state:PianoState params:PianoParams fb -- |
   brn -> state.br
   ba dvr f+ params.sr f* -> state.bacc
   bd brn f+ -> state.bdisp
-  io.out-l ol state.wrl dvr f* f+ params.out-g f* f+ -> io.out-l
-  io.out-r or state.wrr dvr f* f+ params.out-g f* f+ -> io.out-r
+  state.blend 0.0 f> [ state params gp-body ] [ 1.0 0.0 ] ifte | model clip |
+  io.out-l ol state.wrl dvr f* f+ params.out-g f* model f* f+ clip 1.0 state.pan f- f* f+ -> io.out-l
+  io.out-r or state.wrr dvr f* f+ params.out-g f* model f* f+ clip 1.0 state.pan f+ f* f+ -> io.out-r
 ;
 
 ( io ctx state params -- : one voice sample.  Output ACCUMULATES. )
@@ -433,4 +593,23 @@ dsp: k-piano-voice | io:Io ctx state:PianoState params -- |
   state.ham-on 0.5 f> [ state params ba piano-hammer ] [ 0.0 ] ifte | f |
   state params f ba piano-strings | fb |
   io state params fb piano-board
+;
+
+( One-way coupling from the summed dry piano, never the resonated mix.
+  Alternate stereo placement to keep a mono sum at the same gain. )
+dsp: gp-sym | io:Io ctx sym:GrandSym params:PianoParams -- |
+  io.out-l io.out-r f+ 0.5 f* params.sym-feed f* | drive |
+  params.sym-r | r |
+  0.0 0.0 0.0 36 [ | i sum side |
+    sym.re& i f@i | x |
+    sym.im& i f@i | y |
+    params.sym-c& i f@i | c |
+    params.sym-s& i f@i | s |
+    c x f* s y f* f- r f* drive f+ | xn |
+    s x f* c y f* f+ r f* sym.im& i f!i
+    xn sym.re& i f!i
+    i 1.0 f+ sum xn f+ xn side f- ] times | idx mono delta |
+  delta params.width f* 0.6 f* | spread |
+  io.out-l mono spread f- f+ -> io.out-l
+  io.out-r mono spread f+ f+ -> io.out-r
 ;

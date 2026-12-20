@@ -611,9 +611,9 @@ pub const Machine = struct {
         return f(self.state);
     }
 
-    // Schema 1 predates these switches. Absent IDs in saved patches
+    // Schema 1 predates these controls. Absent IDs in saved patches
     // mean the old circuit, even though a fresh machine uses the new one.
-    const legacy_switches = [_][]const u8{ "jn-model", "chorus-lpf", "cr-vco", "cr-ladder", "p5-ftype", "jp-model", "cb-board", "verb-dens", "verb-algo" };
+    const legacy_switches = [_][]const u8{ "jn-model", "chorus-lpf", "cr-vco", "cr-ladder", "p5-ftype", "jp-model", "cb-board", "verb-dens", "verb-algo", "gp-body", "gp-symp" };
 
     pub fn savedDefault(id: []const u8, current: f64) f64 {
         for (legacy_switches) |key| if (std.mem.eql(u8, id, key)) return 0;

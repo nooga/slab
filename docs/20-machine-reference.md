@@ -1286,15 +1286,25 @@ Presets:
 | `gp-release` | DAMPER | RELEASE | 0.05 … 2 | 0.25 | exp |
 | `gp-pedal` | DAMPER | PEDAL | 0 … 1 | 0 | linear |
 | `gp-level` | DAMPER | LEVEL | 0 … 1 | 0.7 | pow |
+| `gp-body` | VOICE | BODY | 0 … 1 | 0.83 | linear |
+| `gp-action` | VOICE | ACTION | 0 … 1 | 0.48 | linear |
+| `gp-symp` | VOICE | SYMP | 0 … 1 | 0.32 | linear |
 
 Presets:
 
+- `after-rain` — Open pedal and long, sympathetic tails for sparse arpeggios.
+- `arc-lamp` — Forward upper mids and short dampers for syncopated pop chords.
+- `blue-note` — Focused low end and a clear upper register for a small jazz group.
 - `bright-pop` — Hard-voiced hammers and a lively board: cuts through a band mix
-- `default` — Concert grand at its own voicing: medium felt, long sustain
+- `default` — Player’s perspective. Kawai attack, modelled strings and pedal resonance.
 - `dry-studio` — Short, focused and close: dampers quick, sustain trimmed
 - `felt-ballad` — Soft felt and a dark top, dampers half lifted: intimate and round
 - `honky-tonk` — Unisons pulled apart and a bright hammer: the saloon upright
+- `north-window` — Long, dark sustain with a little movement between strings.
+- `paper-moon` — Close felt piano with soft hammers and audible dampers. Play gently.
+- `pure-strings` — The original Hammerwork physical model.
 - `sustain-wash` — Pedal down: every note rings into the next, wide board
+- `upright-cinema` — Dry, narrow and slightly out of tune. Try short octaves.
 
 ## guitar
 

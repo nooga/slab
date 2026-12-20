@@ -17,10 +17,15 @@ include "../lib/manifest.fy"
   "piano-block-prepare" block-prepare!
   "piano-control" 32    control!
   16 voices!
+  GrandSym.size shared-size!
+  "gp-sym" 256 shared!
   stereo
   PianoState.size  state-size!
   PianoParams.size params-size!
-  560.0 panel-w!
+  692.0 panel-w!
+  "kawai" PianoParams.pool PianoParams.zones PianoParams.count PianoParams.edits
+    "../sampler/assets/vcsl/grand-piano.sfz" keymap
+  49152 keymap-window
 
   "HAMMER" "HARD"   "gp-hard"   PianoParams.hard   -1.0 1.0 -0.6 curve-lin knob
   "HAMMER" "FELT"   "gp-felt"   PianoParams.felt   0.0 1.0 0.35 curve-lin knob
@@ -41,7 +46,12 @@ include "../lib/manifest.fy"
   "DAMPER" "PEDAL"   "gp-pedal"   PianoParams.pedal   0.0 1.0 0.0 curve-lin knob
   "DAMPER" "LEVEL"   "gp-level"   PianoParams.level   0.0 1.0 0.7 curve-pow knob
   "DAMPER" 3 strip
+  "VOICE" "BODY" "gp-body" PianoParams.body 0.0 1.0 0.83 curve-lin knob
+  "VOICE" "ACTION" "gp-action" PianoParams.action 0.0 1.0 0.48 curve-lin knob
+  "VOICE" "SYMP" "gp-symp" PianoParams.sympathy 0.0 1.0 0.32 curve-lin knob
+  "VOICE" 3 strip
   1.0 row
+    1.0 cell  "VOICE" 1.0 item
     1.0 cell  "HAMMER" 1.0 item
     1.0 cell  "STRING" 1.0 item
     1.0 cell  "BOARD" 1.0 item

@@ -71,6 +71,12 @@ instance
 of the asset-arena idea in docs/03 — a read-only `asset` sibling for
 samples/IRs/wavetables follows the same pointer-injection shape.
 
+A positive `n keymap-window` after a `keymap` declaration limits each
+source to its first `n` native frames and skips the octave copies. This
+is intended for fixed attack readers like Hammerwork. The FLAC decoder
+stops at the limit. Other formats are trimmed during loading. Zero or
+an omitted window keeps full samples and normal octave copies.
+
 **Wavetables (implemented):** `"name" Params.ptr Params.frames "file.wav"
 wavetable` loads a WAV in Serum's format: single-cycle frames of 2048
 samples, or the size its `clm ` chunk gives; a shorter file is one

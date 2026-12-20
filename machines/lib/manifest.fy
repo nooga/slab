@@ -147,7 +147,7 @@ struct: ItemDesc    ptr next  ptr name  ptr weight ;
 struct: ConstDesc   ptr next  ptr offset  ptr value ;
 struct: NoteLabelDesc ptr next  ptr pitch  ptr label ;
 struct: BufferDesc  ptr next  ptr name  ptr ptr-offset  ptr len-offset  ptr seconds ;
-struct: AssetDesc   ptr next  ptr name  ptr ptr-offset  ptr len-offset  ptr sr-offset  ptr file  ptr kind  ptr edits-offset  ptr aa-control  ptr aa-ratio  ptr aa-cap ;
+struct: AssetDesc   ptr next  ptr name  ptr ptr-offset  ptr len-offset  ptr sr-offset  ptr file  ptr kind  ptr edits-offset  ptr aa-control  ptr aa-ratio  ptr aa-cap  ptr window ;
 
 ( --- builder state ------------------------------------------------ )
 :: _mf-md         8 alloc ;
@@ -958,6 +958,7 @@ struct: AssetDesc   ptr next  ptr name  ptr ptr-offset  ptr len-offset  ptr sr-o
   0 swap AssetDesc.edits-offset!
   0 swap AssetDesc.aa-control!
   0 swap AssetDesc.aa-ratio!
+  0 swap AssetDesc.window!
   0 swap AssetDesc.aa-cap!
   swap cstr-new swap AssetDesc.file!
   AssetDesc.sr-offset!
@@ -1007,6 +1008,11 @@ struct: AssetDesc   ptr next  ptr name  ptr ptr-offset  ptr len-offset  ptr sr-o
   swap >r asset
   1 _mf-last-asset @64 AssetDesc.kind! drop
   r> _mf-last-asset @64 AssetDesc.edits-offset! drop
+;
+
+( Fixed attack reader: at most n native frames per file, no octave copies. )
+: keymap-window ( n -- )
+  _mf-last-asset @64 AssetDesc.window! drop
 ;
 
 ( Low-pass the last keymap's samples ahead of the rate the machine
