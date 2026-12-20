@@ -8138,6 +8138,9 @@ test "Session Kit display follows simultaneous mapped hits and expires" {
     _ = try testEnergy(mach, &hits, 1);
     inst.requestDisplay();
     try testing.expectEqual(@as(u16, 1 | (1 << 6)), inst.display().kit_hits);
+    // KitState.extra.pos after piece and the four main head fields.
+    // Neither hit uses the second head. Its 12 left taps must stay in the pool.
+    for (0..2) |v| try testing.expect(inst.readStateF64(v, 5 * @sizeOf(f64)) >= 12);
     _ = try testEnergy(mach, &.{}, 24);
     inst.requestDisplay();
     _ = try testEnergy(mach, &.{}, 1);
