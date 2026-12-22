@@ -2465,6 +2465,15 @@ pub fn main(init: std.process.Init) !void {
             if (ti < tracks.len and ci < tracks[ti].clips.items.len) {
                 selected_track = ti;
                 selected_clip = .{ .track = ti, .clip = ci };
+                if (std.mem.endsWith(u8, std.mem.span(sel), ":comp")) {
+                    for (tracks) |*t| for (t.clips.items) |*cl| {
+                        if (!cl.isAudio()) cl.selected = true;
+                    };
+                    layout.machine_bay_collapsed = true;
+                    layout.clip_h = 500;
+                    edit_snap = .note_4;
+                    clip_editor.startCompStudy();
+                }
             }
         };
         // "track:clip:notes" also selects the clip's notes, once the editor
@@ -6850,6 +6859,7 @@ fn applyProjectBytes(
 /// SLAB_SHOT_FRAME frames (default 60), and every SLAB_SHOT_EVERY frames
 /// after that when set. SLAB_SHOT_PLAY=1 starts the transport at load;
 /// SLAB_SHOT_SELECT=track:clip opens that clip in the editor;
+/// append :comp for the C-major study with all note clips as guides;
 /// SLAB_SHOT_EXPR=1 starts the piano roll in expression mode;
 /// SLAB_SHOT_GROUP=NAME,… groups those tracks on frame 200;
 /// SLAB_SHOT_MIXER=1 opens the mixer page; SLAB_SHOT_UNISON=1 opens the

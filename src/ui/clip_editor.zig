@@ -224,27 +224,93 @@ const ROW_H_MAX: f32 = 24;
 // ── Module state ─────────────────────────────────────────────────────
 
 const Mode = enum { select, draw, chord };
-const shapes = [_][]const u8{ "AUTO", "MAJ", "MIN", "DIM", "SUS2", "SUS4", "7", "MAJ7", "MIN7", "ADD9" };
+const shapes = [_][]const u8{ "AUTO", "MAJ", "MIN", "DIM", "SUS2", "SUS4", "7", "MAJ7", "MIN7", "ADD9", "COMP" };
 const intervals = [_][]const u8{ &.{ 0, 4, 7 }, &.{ 0, 4, 7 }, &.{ 0, 3, 7 }, &.{ 0, 3, 6 }, &.{ 0, 2, 7 }, &.{ 0, 5, 7 }, &.{ 0, 4, 7, 10 }, &.{ 0, 4, 7, 11 }, &.{ 0, 3, 7, 10 }, &.{ 0, 4, 7, 14 } };
 var shape: u8 = 0;
 
-const Voicing = struct {
-    pitches: [4]u8 = @splat(0),
-    count: usize = 0,
+const comp = @import("comp.zig");
+const Voicing = comp.Voicing;
+const comp_shape = shapes.len - 1;
+var alternative: usize = 0;
+var drawn_tones = Voicing{};
+var excluded: [MAX_SHOWN]u32 = @splat(0);
+var hover_mask: u128 = 0;
+var hover_since: f64 = 0;
 
-    fn mask(self: Voicing) u128 {
-        var result: u128 = 0;
-        for (self.pitches[0..self.count]) |p| result |= @as(u128, 1) << @intCast(p);
-        return result;
+fn composing() bool {
+    return mode == .chord and shape == comp_shape and note_map.len == 0;
+}
+
+fn excludedGuide(uid: u32) bool {
+    return uid != 0 and std.mem.indexOfScalar(u32, &excluded, uid) != null;
+}
+
+fn toggleGuide(uid: u32) void {
+    const i = std.mem.indexOfScalar(u32, &excluded, uid) orelse std.mem.indexOfScalar(u32, &excluded, 0) orelse return;
+    excluded[i] = if (excluded[i] == 0) uid else 0;
+}
+
+fn guideAt(tracks: []track_mod.Track, clip: *const Clip, beat: f64) comp.Guide {
+    var g = comp.Guide{};
+    const song = clip.start_beat + beat;
+    for (shown[0..shown_n]) |ref| {
+        const other = clipAt(tracks, ref);
+        if (other == clip or excludedGuide(other.uid)) continue;
+        const local = song - other.start_beat;
+        if (local < 0 or local >= other.length_beats) continue;
+        for (other.notes()) |n| {
+            if (n.chance > 0 and n.start_beat <= local and local < n.start_beat + n.length_beats) g.add(n.pitch);
+        }
     }
-};
+    if (scaleActive()) {
+        g.scale = 0;
+        for (0..12) |p| if (inScale(@intCast(p))) {
+            g.scale |= comp.bit(@intCast(p));
+        };
+    }
+    var prev: f64 = -std.math.inf(f64);
+    for (clip.notes()) |n| {
+        if (n.start_beat >= beat or n.start_beat < prev or n.chance == 0) continue;
+        if (n.start_beat > prev) {
+            g.previous = 0;
+            prev = n.start_beat;
+        }
+        g.previous |= @as(u128,1) << @intCast(n.pitch);
+    }
+    return g;
+}
+
+fn previewComp(ui: *Ui, grid: c.rl.Rectangle, m: pane.Mouse, name: []const u8) void {
+    var buf: [64]u8 = undefined;
+    const label = if (std.mem.startsWith(u8, name, "AUTO")) name else std.fmt.bufPrint(&buf, "{s}  {d}/{d}", .{ name, alternative + 1, comp.alternatives }) catch name;
+    const area = bridge.fromRl(grid);
+    const w = ui.fonts.legend.measure(label) + 10;
+    const x = std.math.clamp(ipx(m.x) + 14, area.x, @max(area.x, area.right() - w));
+    const y = if (ipx(m.y) > area.y + 24) ipx(m.y) - 21 else ipx(m.y) + 6;
+    const tag = Rect.xywh(x, y, w, 16);
+    ui.rect(tag, ui_style.well);
+    ui.textIn(&ui.fonts.legend, tag, label, ui_style.accent, .center, true);
+}
+
+/// Dev startup for a multi-track comping study.
+pub fn startCompStudy() void {
+    mode = .chord;
+    shape = comp_shape;
+    alternative = 0;
+    key_root = 0;
+    scale_idx = 1;
+    excluded = @splat(0);
+    view.row_h = ROW_H_MIN;
+    initialized_scroll = false;
+}
 
 fn voicing(root: u8) Voicing {
     var v = Voicing{};
-    const steps: []const u8 = if (mode == .chord and note_map.len == 0) intervals[shape] else &.{0};
+    const fixed = if (shape == comp_shape) 0 else shape;
+    const steps: []const u8 = if (mode == .chord and note_map.len == 0) intervals[fixed] else &.{0};
     var p = root;
     for (steps, 0..) |step, i| {
-        if (shape == 0 and scaleActive() and i > 0) {
+        if (fixed == 0 and scaleActive() and i > 0) {
             // Stack alternate scale degrees above the snapped root.
             for (0..2) |_| {
                 p += 1;
@@ -258,8 +324,7 @@ fn voicing(root: u8) Voicing {
     return v;
 }
 
-fn insertVoicing(clip: *Clip, alloc: std.mem.Allocator, root: u8, start: f64, len: f64) !void {
-    const v = voicing(root);
+fn insertVoicing(clip: *Clip, alloc: std.mem.Allocator, v: Voicing, start: f64, len: f64) !void {
     const first = clip.notes().len;
     try clip.note_storage.ensureUnusedCapacity(alloc, v.count);
     clip.deselectAll();
@@ -318,6 +383,12 @@ fn gatherShown(tracks: []track_mod.Track, focus: ClipRef, clip: *const Clip) voi
             view_span[1] = @max(view_span[1], o.start_beat + o.length_beats - clip.start_beat);
         }
     }
+    for (&excluded) |*uid| {
+        if (uid.* == 0) continue;
+        for (shown[0..shown_n]) |ref| {
+            if (clipAt(tracks, ref).uid == uid.*) break;
+        } else uid.* = 0;
+    }
     if (shown_n < 2) return;
     const Ctx = struct { tracks: []track_mod.Track };
     std.mem.sort(ClipRef, shown[0..shown_n], Ctx{ .tracks = tracks }, struct {
@@ -349,10 +420,20 @@ fn drawTabs(ui: *Ui, r: Rect, tracks: []track_mod.Track, focus: ClipRef) ?ClipRe
     var picked: ?ClipRef = null;
     for (shown[0..shown_n]) |ref| {
         if (row.w < 24) break;
-        const tr = row.cutLeft(@min(w, row.w));
+        var tr = row.cutLeft(@min(w, row.w));
         const on = ref.track == focus.track and ref.clip == focus.clip;
         ui.pushId(ref.track);
         defer ui.popId();
+        if (composing() and !on) {
+            const uid = clipAt(tracks, ref).uid;
+            const toggle = tr.cutRight(20);
+            const muted = excludedGuide(uid);
+            ui.pushId(ref.clip);
+            const hit = ctl.button(ui, toggle, "guide", null, .{ .label = if (muted) "-" else "+", .flush = true });
+            ui.popId();
+            if (hit) toggleGuide(uid);
+            menu.tip(ui, toggle, if (muted) "Include in COMP" else "Exclude from COMP, keep visible");
+        }
         const b = ui.behaviorEx(ui.id(ref.clip), tr, .{ .focusable = false });
         if (b.clicked and !on) picked = ref;
         const t = &tracks[ref.track];
@@ -419,7 +500,7 @@ fn hearSet(clip: *const Clip) u128 {
     var set: u128 = 0;
     if (kbd_pitch) |kp| set |= @as(u128, 1) << @intCast(kp);
     if (!hear_notes) return set;
-    if (draw_active) set |= voicing(draw_pitch).mask();
+    if (draw_active) set |= drawn_tones.mask();
     if (move_active or resize_active) {
         var n: usize = 0;
         var pi: u8 = 0;
@@ -1016,7 +1097,14 @@ pub fn paneHead(ui: *Ui, r: Rect, kind: []const u8, name: []const u8, color: ?ui
             const cr = bar.cutLeft(64);
             const plate = ui.plate(cr, .{});
             _ = ctl.displaySelectEx(ui, plate.insetXY(2, @divFloor(plate.h - ctl.displayHeight(false), 2)), "shape", &shape, &shapes, "CHORD", .{ .align_ = .left });
-            menu.tip(ui, cr, "AUTO stacks thirds in the chosen scale, or major with scale off");
+            menu.tip(ui, cr, "AUTO stacks scale thirds. COMP harmonizes the other tabs at the snapped beat");
+            if (composing()) {
+                const cycle = bar.cutLeft(44);
+                var buf: [12]u8 = undefined;
+                const text = std.fmt.bufPrint(&buf, "{d}/{d}", .{ alternative + 1, comp.alternatives }) catch "";
+                if (ctl.button(ui, cycle, "next", null, .{ .label = text, .flush = true })) alternative = (alternative + 1) % comp.alternatives;
+                menu.tip(ui, cycle, "Next harmony. Hover the roll and press backslash or Shift-backslash to cycle");
+            }
         }
         const hr = bar.cutLeft(60);
         if (ctl.button(ui, hr, "human", &human_panel, .{ .kind = .latch, .label = "HUMAN", .led = ui_style.accent, .flush = true })) {
@@ -1408,11 +1496,29 @@ fn drawPianoRoll(
     // drawn) and the note the pointer would add echo in every octave.
     const in_expr_now = expr_mode and !collapsed();
     const hover = if (in_expr_now or over_notes) null else hoverGhost(grid_rect, clip.*, edit_snap, m);
+    var tones_at_pointer = Voicing{};
+    var name_buf: [24]u8 = undefined;
+    var chord_name: []const u8 = "";
+    if (hover) |h| {
+        tones_at_pointer = voicing(h.pitch);
+        if (composing()) {
+            const guides = guideAt(tracks, clip, h.start_beat);
+            if (guides.classes != 0) {
+                if (ui.in.keyPressed(c.rl.KEY_BACKSLASH)) {
+                    const delta: usize = if (gesture.mods().shift) comp.alternatives - 1 else 1;
+                    alternative = (alternative + delta) % comp.alternatives;
+                }
+                const choice = comp.suggest(guides, alternative);
+                tones_at_pointer = choice.voice(guides, h.pitch);
+                chord_name = choice.label(&name_buf, guides.low);
+            } else chord_name = "AUTO (no guide)";
+        }
+    }
     var pressed: u128 = musical_keys.sounding();
     if (kbd_pitch) |kp| pressed |= @as(u128, 1) << @intCast(kp);
-    if (draw_active) pressed |= voicing(draw_pitch).mask();
+    if (draw_active) pressed |= drawn_tones.mask();
     var echo = pitchClasses(pressed);
-    if (hover) |h| echo |= pitchClasses(voicing(h.pitch).mask());
+    echo |= pitchClasses(tones_at_pointer.mask());
     if (note_map.len > 0) echo = 0;
     drawKeyboard(ui, kbd_rect, track.sounding128() | pressed, echo, track_color);
 
@@ -1431,7 +1537,7 @@ fn drawPianoRoll(
         const end = @max(draw_start_beat, draw_current_beat);
         const len = @max(end - start, minNoteBeats(edit_snap));
         const ghost = Note{ .pitch = draw_pitch, .start_beat = start, .length_beats = len };
-        const tones = voicing(ghost.pitch);
+        const tones = drawn_tones;
         if (tones.count == 1) drawOctaveGhosts(ui, grid_rect, ghost, track_color);
         for (tones.pitches[0..tones.count]) |pitch| {
             var preview = ghost;
@@ -1441,7 +1547,7 @@ fn drawPianoRoll(
             ui.bevel(nr, ui_style.text, ui_style.text);
         }
     } else if (hover) |h| {
-        const tones = voicing(h.pitch);
+        const tones = tones_at_pointer;
         if (tones.count == 1) drawOctaveGhosts(ui, grid_rect, h, track_color);
         for (tones.pitches[0..tones.count]) |pitch| {
             var preview = h;
@@ -1451,6 +1557,7 @@ fn drawPianoRoll(
             ui.bevel(nr, track_color.mix(ui_style.text, 0.4), track_color);
         }
     }
+    if (chord_name.len > 0) previewComp(ui, grid_rect, m, chord_name);
     if (human_panel) humanPreview(ui, grid_rect, clip, edit_snap);
     drawNoteRange(ui, grid_rect);
     box.draw(ui, m);
@@ -1467,9 +1574,20 @@ fn drawPianoRoll(
 
     const in_expr = in_expr_now;
     if (in_expr and !velocity_consumed) handleExpression(ui, grid_rect, clip, edit_snap, m);
-    if (!velocity_consumed and !in_expr and !over_notes) handleInput(ui, grid_rect, clip, alloc, edit_snap, m);
+    if (!velocity_consumed and !in_expr and !over_notes) handleInput(ui, grid_rect, clip, alloc, edit_snap, m, tones_at_pointer);
     var result = PianoRollResult{ .seek = seek, .loop = loop };
     result.hear = if (in_expr) (if (kbd_pitch) |kp| @as(u128, 1) << @intCast(kp) else 0) else hearSet(clip);
+    // Dwell avoids a flurry of attacks while crossing the grid. Release
+    // even if the pointer stays parked over the suggestion.
+    const audition = if (hear_notes and chord_name.len > 0 and !draw_active) tones_at_pointer.mask() else 0;
+    if (audition != hover_mask) {
+        hover_mask = audition;
+        hover_since = ui.in.time;
+    }
+    if (audition != 0 and ui.in.time - hover_since < 0.85) {
+        ui.animate();
+        if (ui.in.time - hover_since >= 0.14) result.hear |= audition;
+    }
     exprMenuTick(clip);
     if (!in_expr and !over_notes) _ = menu.openContext(ui, PR_CONTEXT_KEY, bridge.fromRl(grid_rect));
     const has_selection = clip.selectedCount() > 0;
@@ -2379,6 +2497,7 @@ fn handleInput(
     alloc: std.mem.Allocator,
     edit_snap: snap_mod.Setting,
     m: pane.Mouse,
+    preview: Voicing,
 ) void {
     if (updateInProgressDrag(grid, clip, alloc, edit_snap, m)) return;
 
@@ -2416,6 +2535,7 @@ fn handleInput(
     const hit = findNoteAt(grid, clip.*, m.x, m.y);
     const md = gesture.mods();
     const toggle = md.shift or md.cmd;
+    const proposed = if (preview.count != 0) preview else voicing(snapPitchToScale(pitch));
     const drawn = just_drawn;
     just_drawn = null;
 
@@ -2429,7 +2549,7 @@ fn handleInput(
                 return;
             }
         } else {
-            insertVoicing(clip, alloc, snapPitchToScale(pitch), beat, defaultNoteBeats(edit_snap)) catch {};
+            insertVoicing(clip, alloc, proposed, beat, defaultNoteBeats(edit_snap)) catch {};
             return;
         }
     }
@@ -2462,6 +2582,7 @@ fn handleInput(
         if (!pane.tryStartDrag(DRAW_KEY)) return;
         draw_active = true;
         draw_pitch = snapPitchToScale(pitch);
+        drawn_tones = proposed;
         draw_start_beat = beat;
         draw_current_beat = beat + defaultNoteBeats(edit_snap);
         draw_start_x = m.x;
@@ -2522,7 +2643,7 @@ fn updateDraw(grid: c.rl.Rectangle, clip: *Clip, alloc: std.mem.Allocator, edit_
         const start = @min(draw_start_beat, draw_current_beat);
         const end = @max(draw_start_beat, draw_current_beat);
         const len = @max(end - start, minNoteBeats(edit_snap));
-        insertVoicing(clip, alloc, draw_pitch, start, len) catch |err| std.log.err("add notes failed: {s}", .{@errorName(err)});
+        insertVoicing(clip, alloc, drawn_tones, start, len) catch |err| std.log.err("add notes failed: {s}", .{@errorName(err)});
         draw_active = false;
         pane.cancelDrag();
         return;
@@ -3179,17 +3300,32 @@ test "several selected note clips show together, the span covering them all" {
     press.left_pressed = true;
     press.left_down = true;
     mode = .select;
-    handleInput(&ui, grid, active, alloc, .note_16, press);
+    handleInput(&ui, grid, active, alloc, .note_16, press, .{});
     try std.testing.expect(box.active);
     box.cancel();
     pane.cancelDrag();
     mode = .draw;
-    handleInput(&ui, grid, active, alloc, .note_16, press);
+    handleInput(&ui, grid, active, alloc, .note_16, press, .{});
     try std.testing.expect(draw_active);
-    handleInput(&ui, grid, active, alloc, .note_16, std.mem.zeroes(pane.Mouse));
+    handleInput(&ui, grid, active, alloc, .note_16, std.mem.zeroes(pane.Mouse), .{});
     try std.testing.expectEqual(@as(usize, 1), active.notes().len);
     try std.testing.expect(active.notes()[0].pitch == 60 and active.notes()[0].start_beat == 1);
     try std.testing.expect(other.notes().len == 1 and other.notes()[0].start_beat == 5);
+    // COMP sees only B, in song time, with half-open note bounds.
+    try other.addNote(alloc, .{ .pitch = 76, .start_beat = 5, .length_beats = 2 });
+    try std.testing.expectEqual(@as(u12, 0), guideAt(&tracks, active, 0.99).classes);
+    try std.testing.expectEqual(comp.bit(60) | comp.bit(76), guideAt(&tracks, active, 1).classes);
+    try std.testing.expectEqual(comp.bit(76), guideAt(&tracks, active, 2).classes);
+    toggleGuide(other.uid);
+    try std.testing.expectEqual(@as(u12, 0), guideAt(&tracks, active, 1).classes);
+    toggleGuide(other.uid);
+    const guides = guideAt(&tracks, active, 1.5);
+    try std.testing.expectEqual(@as(u128, 1) << 60, guides.previous);
+    const suggestion = comp.suggest(guides, 0).voice(guides, 60);
+    try insertVoicing(active, alloc, suggestion, 1.5, 1);
+    for (active.notes()[1..], suggestion.pitches[0..suggestion.count]) |note, p| {
+        try std.testing.expect(note.pitch == p and note.selected and note.length_beats == 1);
+    }
 
     // Alone when the other isn't selected.
     tracks[1].clips.items[0].selected = false;
@@ -3323,7 +3459,7 @@ test "roll tools auto chord previews match insertion and scale" {
     try std.testing.expectEqualSlices(u8, &.{ 62, 65, 69 }, v.pitches[0..v.count]);
     var clip = Clip.init("chord", 0, 4);
     defer clip.deinit(std.testing.allocator);
-    try insertVoicing(&clip, std.testing.allocator, 62, 1, 0.5);
+    try insertVoicing(&clip, std.testing.allocator, voicing(62), 1, 0.5);
     try std.testing.expectEqual(@as(usize, 3), clip.selectedCount());
     for (clip.notes(), 0..) |note, i| try std.testing.expect(note.pitch == v.pitches[i] and note.start_beat == 1 and note.length_beats == 0.5);
     shape = 8;

@@ -6,6 +6,9 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Choose CHORD → COMP to harmonize against the other piano-roll tabs.
+  Audition eight alternatives, choose a register and draw the voicing
+  into the active clip.
 - Switch piano-roll layers with the clip tabs. Draw notes and start box
   selections directly over ghost notes without switching clips.
 - Set note chance in the piano roll, link chord tones, preview adjustable

@@ -121,6 +121,8 @@ it.
 - Several note clips selected: a tab per clip under the head, the
   others' notes as dimmed ghosts in their tracks' colors on one song-time
   axis. Only tabs switch clips. Ghost notes let clicks and drags through.
+  CHORD → COMP uses guide notes at the snapped beat. Choose guide tabs
+  with +/− and cycle suggestions with backslash or Shift-backslash.
   Edits act on the edited clip only.
 - The keyboard column plays: press a key, drag across keys to glide;
   ⇧-click selects every note of that pitch. Keys light in the track's
