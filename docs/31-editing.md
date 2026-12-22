@@ -132,6 +132,26 @@ with ⌘.
   inserted notes. AUTO stacks alternate degrees of the current scale, or
   a major triad with scale off. Fixed shapes snap only the root. Tones
   above the top row are omitted.
+- **COMP** in the CHORD picker suggests accompaniment. Select the guide
+  clips and a destination clip together, then click the destination tab.
+  Toggle +/− on each other tab to include or ignore it without hiding
+  its notes. Exclude percussion and any layers unrelated to the harmony.
+  These choices last while those clips remain in the editor.
+- Hover over empty space in the active layer. COMP uses the written notes
+  sounding at the snapped beat in the included clips, including muted
+  guides. Zero-chance notes are ignored. The lowest pitch suggests a bass.
+  COMP ranks chord shapes by how well they include the guide tones, match
+  the chosen scale and support that bass. With no guide tones it uses AUTO.
+- The pointer sets the middle of the register. Nearby inversions favor
+  small moves from the most recent chord in the active clip. A ninth chord
+  may leave the bass note to the guide. The label describes the suggested
+  harmony including the bass. Suggestions are best fits and can omit
+  conflicting notes. They never alter the guides.
+- With HEAR on, pause over a suggestion to audition it briefly. Press
+  backslash to cycle forward and Shift-backslash to cycle backward while
+  hovering. The numbered button beside COMP also advances. Click to write
+  one grid step or drag to set the length. The voicing is held from the
+  first press, even if the drag crosses a chord change.
 - Click **SMOOTH** to cycle through OFF, PAGE and SMOOTH. PAGE holds
   the view until the playhead crosses an edge. Pan or zoom horizontally
   during playback to pause following until RESUME or transport stop.
