@@ -327,6 +327,7 @@ const Control = machine_desc.Control;
 const Display = machine_desc.Display;
 
 const ControlVersion = struct { targets: [MAX_CONTROLS]u32 = @splat(0), snaps: [MAX_CONTROLS]u64 = @splat(0) };
+const mapping = @import("sampler_map.zig");
 const AssetBinding = struct { ptr: usize = 0, len: usize = 0, sr: f64 = 0 };
 const AssetVersion = struct {
     bindings: [machine_desc.MAX_ASSETS]AssetBinding = @splat(.{}),
@@ -579,6 +580,10 @@ pub const FyRawMachine = struct {
     zone_row_of: [keymap.MAX_ZONES]u16 = undefined,
     zone_row_count: usize = 0,
     zone_follow_moved: bool = false,
+    map_view: bool = false,
+    map_edits: mapping.Edits = mapping.empty,
+    map_tables: ?*mapping.Tables = null,
+    map_editor: mapping.Editor = .{},
     zone_follow: bool = false,
     zone_scroll: usize = 0,
     zone_last_seen: f64 = -1,
@@ -828,6 +833,8 @@ pub const FyRawMachine = struct {
     fn freeAssets(self: *FyRawMachine, alloc: std.mem.Allocator) void {
         if (self.conv) |cv| cv.deinit(alloc);
         self.conv = null;
+        if (self.map_tables) |tables| alloc.destroy(tables);
+        self.map_tables = null;
         self.asset_retired.drain(self, disposeAsset);
         for (self.asset_mem[0..self.desc.asset_count], 0..) |*s, ai| {
             if (s.data.len > 0) alloc.free(s.data);
@@ -958,6 +965,7 @@ pub const FyRawMachine = struct {
             return false;
         }
         self.asset_retired.append(self.asset_generation + 1, .{ .map = self.asset_keymap[ai], .aa = self.aa_pool[ai] });
+        self.map_edits = if (std.mem.eql(u8, src, self.assetPath(ai))) mapping.remap(&self.map_edits, &self.asset_keymap[ai], &loaded) else mapping.empty;
         self.asset_keymap[ai] = loaded;
         self.aa_pool[ai] = aa;
         self.zone_edits = edits;
@@ -1034,6 +1042,7 @@ pub const FyRawMachine = struct {
     /// relabel the piano roll, reset the hit lights.
     fn keymapChanged(self: *FyRawMachine, ai: usize) void {
         self.zone_sel = 0;
+        self.map_editor = .{};
         self.zone_scroll = 0;
         self.wave_zone = std.math.maxInt(usize);
         self.wave_view = .{};
@@ -1059,21 +1068,41 @@ pub const FyRawMachine = struct {
         }
     }
 
+    fn mapped(self: *const FyRawMachine, km: *const keymap.Keymap, i: usize) keymap.Zone {
+        var z = km.zones[i];
+        if (self.map_edits[i]) |r| r.apply(&z);
+        return z;
+    }
+    fn publishMap(self: *FyRawMachine, ai: usize) void {
+        if (self.map_tables == null) {
+            self.map_tables = self.alloc.create(mapping.Tables) catch {
+                self.map_edits = mapping.empty;
+                return;
+            };
+        }
+        self.rebuildLabels(ai);
+        self.publishAssets(false);
+    }
+
     /// A kit's keys get their zones' names in the piano roll (KICK, SNARE);
     /// a melodic keymap keeps the plain chromatic roll.
     fn rebuildLabels(self: *FyRawMachine, ai: usize) void {
         self.km_label_count = 0;
         const km = &self.asset_keymap[ai];
-        if (!km.isKit()) return;
+        for (0..km.count) |i| {
+            const z = self.mapped(km, i);
+            if (z.lo_key != z.hi_key) return;
+        }
         var seen: [128]bool = @splat(false);
-        for (km.zones[0..km.count], km.names) |z, nm| {
+        for (km.names, 0..) |nm, i| {
+            const z = self.mapped(km, i);
             const key: usize = @intFromFloat(std.math.clamp(z.lo_key, 0, 127));
             if (seen[key]) continue;
             seen[key] = true;
             var nl = machine.NoteLabel{ .pitch = @intCast(key) };
             const text = nm.slice();
             const n = @min(text.len, machine.NOTE_LABEL_TEXT);
-            for (text[0..n], 0..) |ch, i| nl.label[i] = if (ch == '_') ' ' else std.ascii.toUpper(ch);
+            for (text[0..n], 0..) |ch, j| nl.label[j] = if (ch == '_') ' ' else std.ascii.toUpper(ch);
             nl.label_len = @intCast(n);
             self.km_labels[self.km_label_count] = nl;
             self.km_label_count += 1;
@@ -1128,7 +1157,7 @@ pub const FyRawMachine = struct {
                 const pool = if (self.aa_pool[ai].len == km.pool.len and km.pool.len > 0) self.aa_pool[ai] else km.pool;
                 v.bindings[ai] = .{
                     .ptr = if (km.count > 0) @intFromPtr(pool.ptr) else @intFromPtr(&self.asset_silence),
-                    .len = if (km.count > 0) @intFromPtr(km.zones.ptr) else @intFromPtr(&self.empty_zones),
+                    .len = if (km.count == 0) @intFromPtr(&self.empty_zones) else if (self.map_tables) |tables| tables.prepare(self.asset_versions.ownership.writer, km, &self.map_edits) else @intFromPtr(km.zones.ptr),
                     .sr = @floatFromInt(km.count),
                 };
             } else if (req.wavetable) {
@@ -1989,12 +2018,26 @@ fn writeZonesJsonImpl(state: *anyopaque, out: *std.ArrayList(u8), alloc: std.mem
         if (dup) continue;
         const rev = d.isReversed(nm.slice());
         const copy = d.copyIndex(nm.slice());
-        if (e.level[i] == 0 and e.tune[i] == 0 and e.decay[i] == 0 and e.tone[i] == 0 and e.cut[i] == 0 and !rev and copy == null) continue;
+        const mapped_sound = for (km.names[i..], i..) |name, j| {
+            if (self.map_edits[j] != null and std.mem.eql(u8, name.slice(), nm.slice())) break true;
+        } else false;
+        if (!mapped_sound and e.level[i] == 0 and e.tune[i] == 0 and e.decay[i] == 0 and e.tone[i] == 0 and e.cut[i] == 0 and !rev and copy == null) continue;
         try out.appendSlice(alloc, if (first) "{\"" else ",\"");
         first = false;
         try appendZoneName(out, alloc, nm.slice());
         const frag = try std.fmt.bufPrint(&buf, "\":{{\"level\":{d},\"tune\":{d},\"decay\":{d},\"tone\":{d},\"cut\":{d}", .{ e.level[i], e.tune[i], e.decay[i], e.tone[i], e.cut[i] });
         try out.appendSlice(alloc, frag);
+        if (mapped_sound) {
+            try out.appendSlice(alloc, ",\"map\":[");
+            for (km.names[i..], i..) |name, j| {
+                if (!std.mem.eql(u8, name.slice(), nm.slice())) continue;
+                if (j != i) try out.append(alloc, ',');
+                if (self.map_edits[j]) |r| {
+                    try out.appendSlice(alloc, try std.fmt.bufPrint(&buf, "[{d},{d},{d},{d},{d}]", .{ r.low, r.high, r.soft, r.hard, r.root }));
+                } else try out.appendSlice(alloc, "null");
+            }
+            try out.append(alloc, ']');
+        }
         if (rev) try out.appendSlice(alloc, ",\"reverse\":true");
         if (copy) |ci| {
             try out.appendSlice(alloc, ",\"copy\":\"");
@@ -2039,12 +2082,18 @@ fn applyZonesJsonImpl(state: *anyopaque, zones: std.json.Value) void {
     var e = keymap.ZoneEdits{};
     e.hit = self.zone_edits.hit;
     e.last = self.zone_edits.last;
+    var ranges = mapping.empty;
     var it = zones.object.iterator();
     while (it.next()) |kv| {
         if (kv.value_ptr.* != .object) continue;
         const o = kv.value_ptr.object;
+        var nth: usize = 0;
         for (km.names, 0..) |nm, i| {
             if (!std.mem.eql(u8, nm.slice(), kv.key_ptr.*)) continue;
+            if (o.get("map")) |arr| {
+                if (arr == .array and nth < arr.array.items.len and std.mem.eql(u8, self.desc.assets[ai].nameSlice(), "smp")) ranges[i] = mapping.Range.parse(arr.array.items[nth]);
+            }
+            nth += 1;
             if (o.get("level")) |v| e.level[i] = std.math.clamp(jsonF64(v), -48, 24);
             if (o.get("tune")) |v| e.tune[i] = std.math.clamp(jsonF64(v), -48, 48);
             if (o.get("decay")) |v| e.decay[i] = std.math.clamp(jsonF64(v), 0, 30);
@@ -2052,13 +2101,16 @@ fn applyZonesJsonImpl(state: *anyopaque, zones: std.json.Value) void {
             if (o.get("cut")) |v| e.cut[i] = @round(std.math.clamp(jsonF64(v), 0, CUT_MAX));
         }
     }
-    // Cell-wise stores the audio thread may read mid-update: a note-on
-    // sees a zone's old or new value, both valid.
+    // Publish the zone edits and ranges in one coherent handoff.
     self.zone_edits.level = e.level;
     self.zone_edits.tune = e.tune;
     self.zone_edits.decay = e.decay;
     self.zone_edits.tone = e.tone;
     self.zone_edits.cut = e.cut;
+    if (!std.meta.eql(self.map_edits, ranges)) {
+        self.map_edits = ranges;
+        self.publishMap(ai);
+    }
     self.publishZoneEdits();
 }
 
@@ -2097,6 +2149,10 @@ fn resetZoneEdits(self: *FyRawMachine) void {
     self.zone_edits.decay = flat.decay;
     self.zone_edits.tone = flat.tone;
     self.zone_edits.cut = flat.cut;
+    if (self.map_tables != null) {
+        self.map_edits = mapping.empty;
+        if (self.keymapAsset()) |ai| self.publishMap(ai);
+    }
     self.publishZoneEdits();
 }
 
@@ -6570,6 +6626,28 @@ fn waveHeader(self: *FyRawMachine, ui: *Ui, r: Rect, ai: usize) Rect {
     }
     const is_km = self.desc.assets[ai].keymap;
     const km = &self.asset_keymap[ai];
+    if (is_km and km.count > 0 and std.mem.eql(u8, self.desc.assets[ai].nameSlice(), "smp")) {
+        var wave = !self.map_view;
+        var grid = self.map_view;
+        if (ui_ctl.button(ui, bar.cutLeft(48), "wave-tab", &wave, .{ .label = "WAVE", .kind = .latch, .led = ui_style.vfd, .flush = true })) self.map_view = false;
+        if (ui_ctl.button(ui, bar.cutLeft(44), "map-tab", &grid, .{ .label = "MAP", .kind = .latch, .led = ui_style.vfd, .flush = true })) self.map_view = true;
+        if (km.count > 1) {
+            const forward = ui_ctl.button(ui, bar.cutRight(24), "next-layer", null, .{ .label = ">", .flush = true, .touch_name = "NEXT ZONE" });
+            const prev = ui_ctl.button(ui, bar.cutRight(24), "prev-layer", null, .{ .label = "<", .flush = true, .touch_name = "PREVIOUS ZONE" });
+            if (forward or prev) {
+                self.zone_sel = (self.zone_sel + if (forward) @as(usize, 1) else km.count - 1) % km.count;
+                self.zone_follow = false;
+                self.zone_follow_moved = true;
+            }
+        }
+        if (self.map_view) {
+            const zi = @min(self.zone_sel, km.count - 1);
+            const z = self.mapped(km, zi);
+            var mb: [128]u8 = undefined;
+            ui_ctl.display(ui, bar, std.fmt.bufPrint(&mb, "{s}  RR {d:.0}/{d:.0}  {s}", .{ km.names[zi].slice(), z.rr_pos + 1, z.rr_len, if (z.trigger > 0) @as([]const u8, "RELEASE") else "ATTACK" }) catch km.names[zi].slice(), .{ .flush = true });
+            return area;
+        }
+    }
     // A keymap shows its selected zone: name, peak and length in the bar,
     // the shape drawn to its own peak so quiet samples still read.
     if (is_km and km.count > 0 and self.wave_zone != self.zone_sel) {
@@ -6639,12 +6717,25 @@ fn drawSampleHeads(self: *FyRawMachine, ui: *Ui, area: Rect, start: f64, len: f6
 fn drawWaveformDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []const u8) void {
     const ai = self.assetIndexByName(asset_name) orelse return;
     const area = waveHeader(self, ui, r, ai);
+    if (self.map_view and std.mem.eql(u8, asset_name, "smp")) {
+        const previous = self.zone_sel;
+        if (ui.in.pressed and area.contains(ui.in.ix(), ui.in.iy())) self.zone_follow = false;
+        if (self.map_editor.draw(ui, area, &self.asset_keymap[ai], &self.map_edits, &self.zone_sel, &self.zone_flash)) {
+            self.zone_follow = false;
+            self.publishMap(ai);
+        }
+        if (previous != self.zone_sel) {
+            self.zone_follow = false;
+            self.zone_follow_moved = true;
+        }
+        return;
+    }
     var inner = ui.well(area, ui_style.well);
     const cache = &self.asset_cache[ai];
     if (inner.w < 2 or inner.h < 2 or cache.sample_count == 0) return;
     const km = &self.asset_keymap[ai];
     const edit = self.desc.assets[ai].keymap and km.count > 0;
-    const z = if (edit) km.zones[@min(self.zone_sel, km.count - 1)] else keymap.Zone{};
+    const z = if (edit) self.mapped(km, @min(self.zone_sel, km.count - 1)) else keymap.Zone{};
     const samples: []const f64 = if (edit) km.samples(z) else &.{};
     const view = &self.wave_view;
     const stop = controlValueById(self, "smp-stop") orelse 1;
@@ -6664,7 +6755,8 @@ fn drawWaveformDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []cons
         _ = ui_ctl.button(ui, bar.cutRight(48), .{ "snap", ai }, &self.wave_snap, .{ .label = "ZERO", .kind = .latch, .flush = true });
         const label = if (count > 1) "SLICE C4" else if (shot) "ONE SHOT" else if (!loop) "LOOP OFF" else if (file) "FILE LOOP" else "LOOP";
         var buf: [100]u8 = undefined;
-        const info = std.fmt.bufPrint(&buf, " {s}   {d:.1} - {d:.1}%   VEL {d:.0}-{d:.0}   {d:.1}x", .{ label, 100 * (if (loop) ls else begin), 100 * (if (loop) le else stop), z.lo_vel, z.hi_vel, 1 / view.span }) catch "";
+        const ms = len * 1000 / (if (z.sr > 0) z.sr else 24000);
+        const info = if (loop) std.fmt.bufPrint(&buf, " {s}  {d:.1} - {d:.1} MS   XFADE {d:.1} MS   {d:.1}x", .{ label, ls * ms, le * ms, fade * ms, 1 / view.span }) catch "" else std.fmt.bufPrint(&buf, " {s}   {d:.1} - {d:.1}%   VEL {d:.0}-{d:.0}   {d:.1}x", .{ label, 100 * (if (loop) ls else begin), 100 * (if (loop) le else stop), z.lo_vel, z.hi_vel, 1 / view.span }) catch "";
         ui.textIn(&ui.fonts.legend, bar, info, ui_style.text_dim, .left, true);
     }
     if (edit and inner.contains(ui.in.ix(), ui.in.iy())) {
@@ -6706,10 +6798,23 @@ fn drawWaveformDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []cons
         } else cache.rangePeak(s0, s0 + spp, spp);
         const y0: i32 = @intFromFloat(@round(hh - std.math.clamp(p.max * half, -hh, hh)));
         const y1: i32 = @intFromFloat(@round(hh - std.math.clamp(p.min * half, -hh, hh)));
-        const col = if (s0 < begin * total or s0 >= stop * total) ui_style.vfd.alpha(65) else ui_style.vfd;
+        const active = s0 >= begin * total and s0 < stop * total;
+        const col = if (!active) ui_style.vfd.alpha(60) else if (edit and spp >= 64) ui_style.vfd.alpha(166) else ui_style.vfd;
         ui.rect(Rect.xywh(inner.x + px, inner.y + @min(y0, y1), 1, @as(i32, @intCast(@abs(y1 - y0))) + 1), col);
+        if (edit and spp >= 64 and active) {
+            ui.rect(Rect.xywh(inner.x + px, inner.y + y0, 1, 1), ui_style.vfd_hi);
+            ui.rect(Rect.xywh(inner.x + px, inner.y + y1, 1, 1), ui_style.vfd);
+        }
     }
     if (!edit) return;
+    // At overview scale, outline the peaks and mark time divisions.
+    if (spp >= 64) {
+        for (1..10) |i| {
+            const x = inner.x + @divFloor(inner.w * @as(i32, @intCast(i)), 10);
+            ui.rect(Rect.xywh(x, inner.y, 1, inner.h), ui_style.well.alpha(60));
+        }
+        ui.rect(Rect.xywh(inner.x, mid, inner.w, 1), ui_style.well.alpha(110));
+    }
     var k: f64 = 1;
     while (k < count) : (k += 1) {
         const f = begin + (stop - begin) * k / count;
@@ -6719,6 +6824,21 @@ fn drawWaveformDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []cons
     drawMarker(self, ui, inner, samples, "smp-start", begin, 0, stop, false, false);
     drawMarker(self, ui, inner, samples, "smp-stop", stop, begin, 1, false, false);
     if (loop) {
+        // Separate the crossfade grip from the loop end even at zero.
+        const grip = view.x(inner, le - fade);
+        const id = ui.id("wave-xfade");
+        const handle = Rect.xywh(grip - 9, mid - 5, 10, 11);
+        const b = ui.behaviorEx(id, handle, .{ .prio = 3 });
+        if (b.held) {
+            const pos = view.left + view.span * (ui.in.mx + 4 - @as(f32, @floatFromInt(inner.x))) / @as(f32, @floatFromInt(inner.w - 1));
+            applyControlValue(self, "smp-xfade", std.math.clamp(@min(le - pos, (le - ls) / 2) * len / (if (z.sr > 0) z.sr else 24000), 0, 0.25));
+        }
+        if (ui.isHot(id) or b.held) {
+            ui.requestCursor(c.rl.MOUSE_CURSOR_RESIZE_EW, 4);
+            ui.setTouch("LOOP CROSSFADE", "DRAG LEFT");
+        }
+        ui.rect(handle, ui_style.well);
+        ui.rect(handle.inset(2), ui_style.mod);
         drawMarker(self, ui, inner, samples, "smp-loop-start", ls, 0, @max(0, le - 1 / len), true, file);
         drawMarker(self, ui, inner, samples, "smp-loop-end", le, @min(stop, ls + 1 / len), stop, true, file);
     }
@@ -6911,7 +7031,10 @@ fn drawZoneDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []const u8
         const y = list.y + @as(i32, @intCast(r_i - self.zone_scroll)) * ROW;
         const row = Rect.xywh(list.x, y, list.w, ROW);
         const b = ui.behavior(ui.id(.{ "zrow", ai, r_i }), row, false);
-        if (b.pressed) self.zone_sel = i;
+        if (b.pressed) {
+            self.zone_sel = i;
+            self.zone_follow = false;
+        }
         if (ui.in.right_pressed and row.contains(ui.in.ix(), ui.in.iy()) and !ui_menu.active()) {
             self.zone_sel = i;
             self.zone_ctx = i;
@@ -6925,8 +7048,8 @@ fn drawZoneDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []const u8
         var hi_k: f64 = 0;
         for (0..n) |zz| if (self.zone_row_of[zz] == r_i) {
             fl = @max(fl, self.zone_flash[zz]);
-            lo_k = @min(lo_k, km.zones[zz].lo_key);
-            hi_k = @max(hi_k, km.zones[zz].hi_key);
+            lo_k = @min(lo_k, self.mapped(km, zz).lo_key);
+            hi_k = @max(hi_k, self.mapped(km, zz).hi_key);
         };
         ui.rect(Rect.xywh(row.x + 3, y + 4, 4, 4), if (fl > 0.05) ui_style.vfd.alpha(@intFromFloat(60 + 195 * fl)) else ui_style.vfd.alpha(30));
         const z = km.zones[i];
@@ -12484,4 +12607,77 @@ test "Rhodes Stage touch sheds more of the strike before the long ring" {
         ratio.* = ring / strike;
     }
     try testing.expect(ratios[1] < ratios[0]);
+}
+
+test "sampler mapping: repeated labels, velocity, root, held note and JSON recall" {
+    const T = keymap_test;
+    const a = testing.allocator;
+    T.mkdirs("map");
+    try T.sine(a, T.dir ++ "/map/tone.wav", 240, 1, null, null);
+    try T.writeAll(T.dir ++ "/map/pair.sfz",
+        \\<region> sample=tone.wav key=60 hivel=63 region_label=Pair
+        \\<region> sample=tone.wav key=60 lovel=64 region_label=Pair
+    );
+    const inst = try FyRawMachine.create(a, "machines/sampler/sampler.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, a);
+    try testing.expect(inst.loadAssetRuntime(0, T.dir ++ "/map/pair.sfz"));
+    var parsed = try std.json.parseFromSlice(std.json.Value, a,
+        \\{"Pair":{"map":[null,[71,73,90,127,60]]}}
+    , .{});
+    defer parsed.deinit();
+    applyZonesJsonImpl(inst, parsed.value);
+    const km = &inst.asset_keymap[0];
+    try testing.expectEqual(@as(f64, 60), inst.mapped(km, 0).lo_key);
+    try testing.expectEqual(@as(f64, 71), inst.mapped(km, 1).lo_key);
+    try testing.expectEqual(@as(f64, 60), km.zones[1].lo_key);
+    var json: std.ArrayList(u8) = .empty;
+    defer json.deinit(a);
+    try writeZonesJsonImpl(inst, &json, a);
+    var saved = try std.json.parseFromSlice(std.json.Value, a, json.items, .{});
+    defer saved.deinit();
+    resetZoneEdits(inst);
+    try testing.expectEqual(@as(f64, 60), inst.mapped(km, 1).lo_key);
+    applyZonesJsonImpl(inst, saved.value);
+    var out: [512 * 12]f32 = undefined;
+    var miss = [_]machine.NoteEvent{T.on(72, 0.5)};
+    T.play(inst, &miss, 12, &out);
+    try testing.expect(T.rms(&out) < 0.00001);
+    var hit = [_]machine.NoteEvent{T.on(72, 1)};
+    T.play(inst, &hit, 12, &out);
+    try testing.expectApproxEqRel(@as(f64, 480), T.freq(out[2048..]), 0.01);
+    resetZoneEdits(inst);
+    T.play(inst, &.{}, 12, &out);
+    try testing.expectApproxEqRel(@as(f64, 480), T.freq(out[2048..]), 0.01);
+}
+
+test "sampler mapping: full 256-region preset fits and recalls every range" {
+    const T = keymap_test;
+    const a = testing.allocator;
+    T.mkdirs("maxmap");
+    try T.sine(a, T.dir ++ "/maxmap/test.wav", 240, 0.1, null, null);
+    var sfz: std.ArrayList(u8) = .empty;
+    defer sfz.deinit(a);
+    for (0..keymap.MAX_ZONES) |i| {
+        try sfz.print(a, "<region> sample=test.wav key={d} region_label=layer-{d}\n", .{ i % 128, i });
+    }
+    try T.writeAll(T.dir ++ "/maxmap/all.sfz", sfz.items);
+    const inst = try FyRawMachine.create(a, "machines/sampler/sampler.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, a);
+    try testing.expect(inst.loadAssetRuntime(0, T.dir ++ "/maxmap/all.sfz"));
+    try testing.expectEqual(keymap.MAX_ZONES, inst.asset_keymap[0].count);
+    for (&inst.map_edits, 0..) |*r, i| {
+        const k: i32 = @intCast(i % 128);
+        r.* = .{ .low = k, .high = k, .root = k, .soft = if (i < 128) 0 else 64, .hard = if (i < 128) 63 else 127 };
+    }
+    const before = inst.map_edits;
+    var content: [presets_mod.MAX_FILE]u8 = undefined;
+    const n = buildPresetContent(inst, &content, .user).?;
+    try testing.expect(n > 8192);
+    var doc = try std.json.parseFromSlice(std.json.Value, a, content[0..n], .{});
+    defer doc.deinit();
+    inst.map_edits = mapping.empty;
+    applyZonesJsonImpl(inst, doc.value.object.get("zones").?);
+    try testing.expect(std.meta.eql(before, inst.map_edits));
 }

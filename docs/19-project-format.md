@@ -350,6 +350,15 @@ project is.
   ignore note-off. A kit's keys are named after its zones in the piano
   roll; a preset that carries `assets` can carry `zones` too.
 
+  Sampler stores optional range overrides per region under the sound
+  name in `instrument.zones`. For example, `"map":[null,[48,60,64,127,55]]`
+  keeps the first region of that name unchanged and remaps the second.
+  Entries follow occurrence order within the name. The five integers are
+  low key, high key, low velocity, high velocity and root, all inclusive
+  MIDI values from 0 to 127. Root −1 follows the machine ROOT control.
+  A missing map, null entry or invalid range uses the source mapping.
+  Gain, tuning, decay, tone and choke still apply to the whole sound.
+
 ## Where loading fails silently
 
 The loader is lenient on purpose (a livecoded machine that fails to

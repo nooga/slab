@@ -6,6 +6,11 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Sampler’s new MAP view shows incoming hits and lets you move samples,
+  edit key and velocity ranges, and set root notes. Shift-drag to move a
+  stack of layers. Projects and presets keep your edits. On WAVE, drag
+  the blue loop grip to set the crossfade in milliseconds.
+
 - New demo song **Knuckle Run Quartet** pairs the Knuckle Bass solo with
   Fretwire Guitar, Rhodes and Session Kit. Open `songs/knuckle_run_quartet.slab`
   to explore the arrangement and mix.

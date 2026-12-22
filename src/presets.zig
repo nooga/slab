@@ -53,7 +53,8 @@ const Dirent = extern struct {
 // them into submenus instead of one flat list — see machine_bay presetTopItems.
 pub const MAX_PRESETS = 2048;
 pub const MAX_NAME = 63;
-pub const MAX_FILE = 8192;
+// Includes per-region overrides for up to 256 named Sampler zones.
+pub const MAX_FILE = 64 * 1024;
 
 pub const Name = struct {
     text: [MAX_NAME:0]u8 = @splat(0),
