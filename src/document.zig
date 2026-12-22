@@ -373,6 +373,10 @@ pub fn appendClip(alloc: std.mem.Allocator, out: *std.ArrayList(u8), t: *const t
             }
             try out.appendSlice(alloc, "]},");
         }
+        if (clip.audio.level.on) {
+            const level = clip.audio.level;
+            try appendFmt(alloc, out, "\"vocal_level\":{{\"amount\":{d},\"limit\":{d}}},", .{ level.amount, level.limit });
+        }
         if (clip.audio.tune.on) {
             const tn = clip.audio.tune;
             try appendFmt(alloc, out, "\"tune\":{{\"key\":\"{s}\",\"scale\":\"{s}\",\"speed\":{d},\"humanize\":{d}", .{ tune_mod.KEYS[tn.key % 12], @tagName(tn.scale), tn.speed_ms, tn.humanize });
@@ -1516,6 +1520,13 @@ fn applyClip(alloc: std.mem.Allocator, t: *track_mod.Track, co: std.json.ObjectM
             // A map that isn't one plays as its window.
             aclip.audio.warp = warp_mod.valid(aclip.warp_markers.items);
         };
+        if (objGet(co, "vocal_level")) |lv| if (lv == .object) {
+            const level = &aclip.audio.level;
+            level.on = true;
+            if (objGet(lv.object, "amount")) |v| level.amount = @intFromFloat(std.math.clamp(asF64(v), 0, 100));
+            if (objGet(lv.object, "limit")) |v| level.limit = @intFromFloat(std.math.clamp(asF64(v), 0, 12));
+            if (active_pool) |p| p.requestPitch(source);
+        };
         if (objGet(co, "tune")) |tv| if (tv == .object and !aclip.audio.reversed) {
             const to = tv.object;
             const tn = &aclip.audio.tune;
@@ -2305,6 +2316,7 @@ test "audio clips round-trip through the pool by path" {
     wclip.audio.decay = 40;
     wclip.audio.transpose = -7;
     wclip.audio.fine = 12;
+    wclip.audio.level = .{ .on = true, .amount = 87, .limit = 4 };
     wclip.audio.tune = .{ .on = true, .key = 9, .scale = .harmonic, .speed_ms = 120, .humanize = 35, .formant = -3 };
     try wclip.warp_markers.appendSlice(alloc, &.{ .{ .sec = 0, .beat = 0 }, .{ .sec = 0.75, .beat = 2 }, .{ .sec = 1.5, .beat = 3.5 } });
     try tracks[0].addClip(alloc, wclip);
@@ -2333,6 +2345,8 @@ test "audio clips round-trip through the pool by path" {
     try std.testing.expectEqual(@as(i8, -7), w.audio.transpose);
     try std.testing.expectEqual(@as(i8, 12), w.audio.fine);
     try std.testing.expectEqual(tune_mod.Settings{ .on = true, .key = 9, .scale = .harmonic, .speed_ms = 120, .humanize = 35, .formant = -3 }, w.audio.tune);
+    try std.testing.expect(w.audio.level.on and w.audio.level.amount == 87 and w.audio.level.limit == 4);
+    try std.testing.expect(!loaded_buf[0].clips.items[0].audio.level.on);
     try std.testing.expect(!loaded_buf[0].clips.items[0].audio.tune.on);
     try std.testing.expectApproxEqAbs(@as(f64, 0.5), w.audio.offset_beats, 1e-9);
     try std.testing.expectEqual(@as(usize, 3), w.warp_markers.items.len);

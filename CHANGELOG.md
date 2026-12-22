@@ -6,6 +6,9 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Balance sung notes with LEVEL in the audio clip editor. Set the amount
+  and maximum dB change independently of TUNE.
+
 - Pinch to zoom and scroll to pan in Sampler, the arrangement, clip editors
   and timeline minimaps. Option-pinch changes piano-roll row height. The
   piano roll zooms in eight times further. Sampler also has − and + buttons.

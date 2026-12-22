@@ -81,7 +81,7 @@ pub fn draw(
     ui: *Ui,
     r: c.rl.Rectangle,
     tracks: []track_mod.Track,
-    pool: *const audio_pool_mod.AudioPool,
+    pool: *audio_pool_mod.AudioPool,
     alloc: std.mem.Allocator,
     selected: ?ClipRef,
     tmap: *const tempo_mod.TempoMap,
@@ -135,7 +135,8 @@ pub fn draw(
     const ruler_rect = pane.rect(body.x, ov_rect.y + ov_rect.height, body.width, rulerH());
     // Tuned (docs/30 §Tune): a row of its own above the controls.
     const tuned = clip.audio.tune.on and !clip.audio.reversed;
-    const ctrl_h = ctrlH() * @as(f32, if (tuned) 2 else 1);
+    const level = &clip.audio.level;
+    const ctrl_h = ctrlH() * (@as(f32, if (tuned) 2 else 1) + @as(f32, if (level.on) 1 else 0));
     const ctrl_rect = pane.rect(body.x, body.y + body.height - ctrl_h, body.width, ctrl_h);
     // Warped: a strip for the markers under the ruler.
     const strip_h: f32 = if (wmap != null) MARK_H else 0;
@@ -325,6 +326,15 @@ pub fn draw(
         var trow = ui.plate(ctrl_all.cutTop(@intFromFloat(ctrlH())), .{});
         tuneTools(ui, &trow, clip, src);
     }
+    if (level.on) {
+        var lr = ui.plate(ctrl_all.cutTop(@intFromFloat(ctrlH())), .{});
+        ui.textIn(&ui.fonts.legend, lr.cutLeft(88), "VOCAL LEVEL", ui_style.text_dim, .center, true);
+        dragNum(ui, &lr, "amount", &level.amount, 0, 100, 0.5, "%", "Amount of note leveling. Double-click for dry");
+        ui.textIn(&ui.fonts.legend, lr.cutLeft(44), "LIMIT", ui_style.text_dim, .center, true);
+        dragNum(ui, &lr, "limit", &level.limit, 0, 12, 0.15, "DB", "Maximum boost or cut per note");
+        const status = if (src.tuning()) |tn| if (tn.levels.len == 0) "NO VOICED NOTES" else "" else "LISTENING...";
+        ui.textIn(&ui.fonts.legend, lr.cutLeft(@min(128, lr.w)), status, ui_style.text_dim, .center, true);
+    }
     var row = ui.plate(ctrl_all, .{});
     const lbl = row.cutLeft(34);
     ui.textIn(&ui.fonts.legend, lbl, "GAIN", ui_style.text_dim, .center, true);
@@ -349,6 +359,12 @@ pub fn draw(
     var tune_on = clip.audio.tune.on;
     if (ctl.button(ui, tune_r, "tune", &tune_on, .{ .kind = .latch, .label = "TUNE", .led = ui_style.accent, .flush = true, .disabled = rev })) res.command = .tune;
     menu.tip(ui, tune_r, "Put the voice in key: each note pulled to the scale, its formants kept");
+    _ = row.cutLeft(6);
+    const level_r = row.cutLeft(52);
+    if (ctl.button(ui, level_r, "level", &level.on, .{ .kind = .latch, .label = "LEVEL", .led = ui_style.accent, .flush = true })) {
+        if (level.on) pool.requestPitch(clip.audio.source);
+    }
+    menu.tip(ui, level_r, "Balance sung notes independently of pitch correction");
     _ = row.cutLeft(6);
     if (wmap != null and clip.audio.warp) warpTools(ui, &row, clip, alloc, src);
     var buf: [96]u8 = undefined;

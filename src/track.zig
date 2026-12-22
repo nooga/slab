@@ -749,6 +749,10 @@ pub const Track = struct {
                     snap.dur_samples = clip.audio.dur_sec * rate;
                     snap.fade_in_samples = clip.audio.fade_in_sec * rate;
                     snap.fade_out_samples = clip.audio.fade_out_sec * rate;
+                    if (clip.audio.level.on) if (src.tuning()) |tn| {
+                        snap.levels = tn.levels;
+                        snap.level = clip.audio.level;
+                    };
                     // Tuned (docs/30 §Tune): its grains need a stretcher.
                     if (clip.audio.tune.on and !clip.audio.reversed) if (src.tuning()) |tn| if (tn.midi.len > 0) {
                         snap.tuning = tn;

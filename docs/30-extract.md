@@ -512,6 +512,25 @@ Later:
   pitch detection inside a `dsp:` kernel, and that waits.
 - A reversed clip can't be tuned.
 
+## Vocal leveling
+
+Open a solo vocal clip and press **LEVEL** beside **TUNE**. You can leave
+TUNE off. While LISTENING is visible the original dynamics play. Drag the
+percentage to move the sung notes toward a common level. Start at 50%
+and ±6 dB, then adjust LIMIT to protect softer passages. Double-click
+the percentage to hear the dry dynamics. Switching LEVEL off omits its
+settings on save.
+
+The pitch worker measures the voiced body of each detected note using
+RMS above a floor and within 12 dB of its peak. Nearby notes contribute
+60% of the target and the whole source contributes 40%. A single trim
+preserves the movement inside each note. Ramps ease back toward unity in
+unvoiced gaps. The two channels share a boost cap based on local sample
+peaks. Leave headroom for clip gain and downstream processing. Detection
+works best on one singer without accompaniment and can misclassify noise.
+
+Use `audio(..., vocal_level=50, level_limit=6)` in slabkit.
+
 ## In the project
 
 - A source's pitch track is a cache, like its hits, and is never

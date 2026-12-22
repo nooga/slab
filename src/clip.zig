@@ -64,6 +64,7 @@ pub const AudioRef = struct {
     smear_size: u8 = 1,
     /// Put in key (docs/30 §Tune), warped or not.
     tune: tune.Settings = .{},
+    level: @import("vocal.zig").Settings = .{},
 
     pub fn pitch(self: AudioRef) f64 {
         if (self.mode == .tape) return 1;
