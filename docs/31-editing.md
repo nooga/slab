@@ -125,8 +125,20 @@ with ⌘.
 - **Every object has two ends**, notes and note clips included.
 - **Snap:** moving and resizing existing things snaps the *delta* (off-
   grid stays off-grid); creating snaps *absolutely*. ⌥ frees both.
-- **DRAW** stays as a latch in the piano roll for people who like a
-  pencil; with it on, a plain drag on empty space is ⌘-drag.
+- **SELECT** drags a box. Hold ⌘ to draw a note. **DRAW** starts with
+  the pencil active. Existing notes move and resize the same way in each tool.
+- **CHORD** on pitched lanes previews the voicing under the pointer. Drag
+  to hear it with HEAR on and set its duration. Release to select all the
+  inserted notes. AUTO stacks alternate degrees of the current scale, or
+  a major triad with scale off. Fixed shapes snap only the root. Tones
+  above the top row are omitted.
+- Click **SMOOTH** to cycle through OFF, PAGE and SMOOTH. PAGE holds
+  the view until the playhead crosses an edge. Pan or zoom horizontally
+  during playback to pause following until RESUME or transport stop.
+- Mirror time reflects each selected note's full interval inside the
+  selection. Mirror pitch exchanges the highest and lowest pitches and
+  reflects the others around their midpoint. Durations and expression
+  stay with each note. All three new commands are in the context menu.
 
 ### Keys
 
@@ -148,6 +160,8 @@ greyed in its menu and its key does nothing there.
 | ⌘I, ⌘⇧⌫ | insert time, delete time (the time selection's, song-wide) |
 | ↩ | rename |
 | 0 | mute the selection |
+| ⇧H | humanize velocity alone by up to 14 steps |
+| ⇧T / ⇧P | mirror selected notes in time / pitch |
 | Q H S | quantize, humanize, snap to scale (notes; audio: quantize hits) |
 | E | expression mode (notes) |
 | Z | zoom to the selection |

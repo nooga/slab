@@ -654,8 +654,9 @@ the grid is quiet.
   per note with a lit cap.
 - **Pane titles** (clip editor, machine bay) are 20px faceplates with the
   same 3px color bar and the name in bold body type. The clip editor's
-  head is a flush toolbar: DRAW latch, title (engraved NOTES/AUDIO + clip
-  name), key/scale tile and swing, collapse and close.
+  head uses flush SELECT, DRAW and CHORD tools, follow mode, a title
+  (engraved NOTES/AUDIO + clip name), expression, audition, key/scale,
+  groove, collapse and close. Groove hides first when space runs short.
 
 ## App layout (current)
 

@@ -6,6 +6,9 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Draw scale-aware chords, mirror selected notes in time or pitch and
+  humanize velocity alone. Choose smooth, page or off for playhead follow.
+  Pan during playback to pause following and press RESUME to return.
 - Tame sharp consonants with De-Esser, a stereo insert with two factory
   presets and a DIFF mode to audition what it removes.
 - Balance sung notes with LEVEL in the audio clip editor. Set the amount

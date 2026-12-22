@@ -73,6 +73,9 @@ pub const TABLE = [_]Entry{
     .{ .command = .delete_time, .keys = .{ .{ .key = c.rl.KEY_BACKSPACE, .cmd = true, .shift = true }, .{ .key = c.rl.KEY_DELETE, .cmd = true, .shift = true } }, .hint = "\u{2318}\u{21E7}\u{232B}", .scope = .{ .arrangement = true } },
     .{ .command = .quantize, .keys = .{ k(c.rl.KEY_Q), null }, .hint = "Q", .scope = .{ .notes = true } },
     .{ .command = .humanize, .keys = .{ k(c.rl.KEY_H), null }, .hint = "H", .scope = .{ .notes = true } },
+    .{ .command = .humanize_velocity, .keys = .{ .{ .key = c.rl.KEY_H, .shift = true }, null }, .hint = "\u{21E7}H", .scope = .{ .notes = true } },
+    .{ .command = .mirror_time, .keys = .{ .{ .key = c.rl.KEY_T, .shift = true }, null }, .hint = "\u{21E7}T", .scope = .{ .notes = true } },
+    .{ .command = .mirror_pitch, .keys = .{ .{ .key = c.rl.KEY_P, .shift = true }, null }, .hint = "\u{21E7}P", .scope = .{ .notes = true } },
     .{ .command = .snap_to_scale, .keys = .{ k(c.rl.KEY_S), null }, .hint = "S", .scope = .{ .notes = true } },
     // The arrows nudge (main); these only name the octave step in menus.
     .{ .command = .octave_up, .hint = "\u{21E7}\u{2191}", .scope = .{ .notes = true } },
@@ -137,6 +140,12 @@ test "keys map to commands by scope and modifiers" {
     try testing.expectEqual(Command.quantize, pressed(.notes, .{}, &testPressed).?);
     try testing.expect(pressed(.arrangement, .{}, &testPressed) == null);
     try testing.expect(pressed(.audio, .{}, &testPressed) == null);
+    for ([_]c_int{ c.rl.KEY_H, c.rl.KEY_T, c.rl.KEY_P }, [_]Command{ .humanize_velocity, .mirror_time, .mirror_pitch }) |key, cmd| {
+        test_down = key;
+        try testing.expectEqual(cmd, pressed(.notes, .{ .shift = true }, &testPressed).?);
+        try testing.expect(pressed(.audio, .{ .shift = true }, &testPressed) == null);
+        try testing.expect(pressed(.arrangement, .{ .shift = true }, &testPressed) == null);
+    }
     test_down = c.rl.KEY_L;
     try testing.expectEqual(Command.loop_selection, pressed(.arrangement, .{ .cmd = true }, &testPressed).?);
     try testing.expect(pressed(.arrangement, .{}, &testPressed) == null);

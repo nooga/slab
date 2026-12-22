@@ -96,7 +96,7 @@ pub fn draw(
     const resolved_opt = resolveAudioClip(tracks, selected);
     const name = if (resolved_opt) |res| res.clip.name() else "";
     const color: ?ui_style.Color = if (resolved_opt) |res| ui_style.nearestTrack(.{ .r = res.color.r, .g = res.color.g, .b = res.color.b }) else null;
-    const head = clip_editor.paneHead(ui, bridge.fromRl(r), "AUDIO", name, color, null, 0);
+    const head = clip_editor.paneHead(ui, bridge.fromRl(r), "AUDIO", name, color, false, 0);
     var res = Result{ .minimize = head.minimize, .close = head.close, .rename_rect = bridge.toRl(head.title) };
     const body = bridge.toRl(head.body);
 
