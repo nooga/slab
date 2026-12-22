@@ -712,6 +712,7 @@ pub const Track = struct {
         dst.audio_clip_count = 0;
         dst.expr_point_count = 0;
         dst.warp_point_count = 0;
+        dst.tune_edit_count = 0;
         dst.stretch = self.stretch;
         self.publishLanes(dst);
         // Changes to the groove pool, section picks, tempo or meter may
@@ -756,6 +757,12 @@ pub const Track = struct {
                     // Tuned (docs/30 §Tune): its grains need a stretcher.
                     if (clip.audio.tune.on and !clip.audio.reversed) if (src.tuning()) |tn| if (tn.midi.len > 0) {
                         snap.tuning = tn;
+                        const edits = clip.tune_edits.items;
+                        const count = @min(edits.len, dst.tune_edits.len - dst.tune_edit_count);
+                        snap.edit_start = dst.tune_edit_count;
+                        snap.edit_count = @intCast(count);
+                        @memcpy(dst.tune_edits[snap.edit_start..][0..count], edits[0..count]);
+                        dst.tune_edit_count += snap.edit_count;
                         snap.tune = clip.audio.tune;
                         snap.uid = clip.uid;
                         self.ensureBank(dst);

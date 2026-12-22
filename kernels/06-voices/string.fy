@@ -87,6 +87,7 @@ ustruct: StringState
   f64 apy 16
   f64 amp       ( excitation level from velocity )
   f64 inv-w     ( 1 / excitation width in samples )
+  f64 treble  ( fretted electric register, latched before pitch expression )
   f64 edge  f64 edge-g  f64 edge-rate  ( electric pick contact )
   f64 wrist  f64 wrist-rate  ( variation in expression vibrato )
   f64 flex-a  f64 pick1  f64 pick2  ( compliant pick release )
@@ -322,8 +323,15 @@ dsp: st-prep-core | ctx:Ctx state params:StringParams |
   vibrating length grows by this ratio up the neck: the 12th fret puts a
   neck pickup a third of the way along, and the tone changes string to
   string the way it does on the instrument. )
+( Guitar tuning constants are rounded to hundredths of a Hz. Allow
+  0.1 cent at string boundaries so open B and high E stay open. )
+dsp: st-hand-ratio | params:StringParams hand -- ratio |
+  hand 0.08333333333333333 f* exp2
+  params.body-base 0.0 f= 0.99994224 1.0 select f*
+;
+
 dsp: st-fret | params:StringParams hz hand -- ratio |
-  hand 0.08333333333333333 f* exp2 | h |
+  params hand st-hand-ratio | h |
   hz params.o1 f/
   hz params.o2 h f* f>=  hz params.o2 f/  rot select
   hz params.o3 h f* f>=  hz params.o3 f/  rot select
@@ -335,7 +343,7 @@ dsp: st-fret | params:StringParams hz hand -- ratio |
 
 ( params hz hand -- i : the string st-fret puts the note on, 0 = lowest. )
 dsp: st-string | params:StringParams hz hand -- i |
-  hand 0.08333333333333333 f* exp2 | h |
+  params hand st-hand-ratio | h |
   0.0
   hz params.o2 h f* f>=  1.0  rot select
   hz params.o3 h f* f>=  2.0  rot select
@@ -380,6 +388,9 @@ dsp: string-tune | state:StringState params:StringParams -- |
   6.283185307179586 hz f* sr f/ | w0 |
   w0 cos | cw |  w0 sin | sw |
   ( per-period gains: low partials, upper partials, released )
+  ( On the high strings a stopped fingertip absorbs upper partials.
+    Retain the user's fundamental decay, lower the loss shelf knee. )
+  state.treble state.wrist params.humanize fmin f* | stop |
   params.decay | t0 |
   -6.907755278982137 t0 hz f* f/ exp | glo |
   state.accent 0.5 f> state.shp 0.5 f> and | popping |
@@ -388,7 +399,7 @@ dsp: string-tune | state:StringState params:StringParams -- |
   params.hf-decay popping 3.3 1.0 select f* params.ref-hz hz f/ log2 params.hf-track f* exp2  f*  t0 fmin | t1 |
   -6.907755278982137 t1 hz f* f/ exp | ghi |
   -6.907755278982137 params.release hz f* f/ exp | grel |
-  -6.283185307179586 params.knee f* hz f* sr f/ exp 0.0 0.9999 fclamp | a |
+  -6.283185307179586 params.knee f* 1.0 stop 2.4 f* f+ f/ hz f* sr f/ exp 0.0 0.9999 fclamp | a |
   ( the shelf at w0: H = ghi + [glo - ghi] [1-a] / [1 - a e^-jw] )
   1.0 a cw f* f- | dr |  a sw f* | di |
   dr dr f* di di f* f+ | den |
@@ -487,8 +498,12 @@ dsp: string-note-on | ctx:Ctx state:StringState params:StringParams -- |
     gesture as the pluck. A legato change has no new pick contact. )
   params.body-base 0.0 f= params.body 2.5 f< and | electric |
   electric leg not and amount 0.0 select -> state.edge
+  ( Fade in over 220..380 Hz. Open strings have no stopping finger. )
+  electric state.trem-depth 0.0 f> and
+    ctx.hz 220.0 f- 0.00625 f* 0.0 1.0 fclamp 0.0 select -> state.treble
+  state.treble state.edge f* | treble |
   1650.0 pressure 480.0 f* f+ params.sr svf-g -> state.edge-g
-  87.0 aim 31.0 f* f+ params.inv-sr f* -> state.edge-rate
+  87.0 1.0 treble 1.1 f* f+ f/ aim 31.0 f* f+ params.inv-sr f* -> state.edge-rate
   electric amount 0.0 select -> state.wrist
   1.0 -> state.wrist-rate
   state.gesture& rand-u dup f* amount f* | friction |
@@ -568,7 +583,7 @@ dsp: string-note-on | ctx:Ctx state:StringState params:StringParams -- |
   pop accent 0.16 POP-SOFT select accent 4.6 drift 0.38 f* f+ params.soft select select | ms |
   ms 1.0 force 0.19 f* f- f* 0.001 f* params.sr f*  params.ref-hz ctx.hz 20.0 4000.0 fclamp f/ fsqrt f*
     1.4 ctx.vel 0.8 f* f-  f*  leg 2.0 1.0 select f*  1.0 fmax | wid |
-  1.0 wid f/ -> state.inv-w
+  1.0 treble 0.65 f* f+ wid f/ 1.0 fmin -> state.inv-w
   ( A flexible pick spreads the release. Two cascaded relaxations act
     on the excitation only, so the ringing string retains its brightness.
     A harder stroke clears the edge faster. )
@@ -580,7 +595,7 @@ dsp: string-note-on | ctx:Ctx state:StringState params:StringParams -- |
   0.0 -> state.pick1  0.0 -> state.pick2
   2.0 params.soft f/ fsqrt 0.5 4.0 fclamp -> state.pu-g
   ctx.hz 20.0 4000.0 fclamp | hz |
-  accent pop 0.095 0.218 select drift 0.023 f* f+ params.pos select reach 0.018 f* f+ params hz params.hand st-fret f* 0.5 fmin  params.sr hz f/ f* -> state.pd
+  accent pop 0.095 0.218 select drift 0.023 f* f+ params.pos select reach 0.018 treble 0.045 f* f+ f* f+ 0.001 fmax params hz params.hand st-fret f* 0.5 fmin  params.sr hz f/ f* -> state.pd
   ( a pluck with frets in reach [a pop] is as far as a finger can pull,
     counted in gaps, never more than the free pluck )
   accent manual-frets or
@@ -631,13 +646,23 @@ dsp: string-control | ctx state:StringState params:StringParams -- |
       0.105 f* state.trem-rate 4.65 f- 0.09 f* f+ state.wrist f* 1.0 f+ -> state.wrist-rate
   ] [ ] ifte
   ( Start after 90 ms and ease in over a quarter second. A slow sway
-    varies both rate and depth. The maximum excursion is 1.7 cents. )
+    varies both rate and depth. The base motion stays within 1.7 cents. )
   params.humanize 0.0 f> state.trem-depth 0.0 f> and state.gate 0.5 f> and [
     state.et params.inv-sr f* | t |
     t 0.09 f- 4.0 f* 0.0 1.0 fclamp | ramp |
     t 5.13 f* state.trem-phase f+ sin | sway |
-    t state.trem-rate f* 6.28318530718 f* state.trem-phase f+ sway 0.53 f* f+ sin
-      0.8 sway 0.2 f* f+ f* ramp f* state.trem-depth f* params.humanize f*
+    t state.trem-rate f* 6.28318530718 f* state.trem-phase f+ sway 0.53 f* f+ sin | wave |
+    wave 0.8 sway 0.2 f* f+ f* ramp f* state.trem-depth f* params.humanize f* | fine |
+    ( A stopped treble note settles under the finger, then the wrist
+      rolls the string sharp and releases it. Back off under expression. )
+    state.treble 0.0 f> state.wrist 0.0 f> and [
+      state.treble state.wrist params.humanize fmin f* | hand |
+      t 0.095 f- 4.5 f* 0.0 1.0 fclamp | hold |
+      wave 1.0 f+ 0.5 f* sway 0.18 f* 0.82 f+ f* hold f*
+        state.trem-depth f* 42.0 f* | lift |
+      t -22.0 f* exp 21.0 f* lift f+ hand f* 22.0 fmin
+        1.0 state.vib 6.0 f* f- 0.0 fmax f* fine f+
+    ] [ fine ] ifte
   ] [ 0.0 ] ifte -> state.trem-target
 ;
 
@@ -919,7 +944,7 @@ dsp: st-edge | state:StringState params:StringParams pickup -- y |
     state.k1& state.k2& state.scrape& rand-b state.edge-g 0.48 st-band | rasp |
     u 1.0 st-pulse state.edge f* state.amp f* params.noise f* | touch |
     pickup 1.0 1.0 u 1.1 st-step f- state.edge f* f- f*
-      rasp touch f* 2.4 f* f+
+      rasp touch f* 2.4 state.treble 10.0 f* f+ f* f+
   ] [ pickup ] ifte
 ;
 

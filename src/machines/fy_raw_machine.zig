@@ -373,7 +373,9 @@ const RetiredAsset = struct {
 // Storage is allocated on the first panel request; audio copies only when
 // requested, and the UI-owned slot cannot be reused while drawing.
 const GraphicSamples = [2][GRAPHIC_FFT]f64;
+const amp_display = @import("amp_display.zig");
 const DisplaySnapshot = struct {
+    amp: amp_display.Response = .{},
     state: [2][MAX_STATE]u8 align(8) = @splat(@splat(0)),
     selected_state: [MAX_STATE]u8 align(8) = @splat(0),
     voice: ?usize = null,
@@ -521,6 +523,7 @@ pub const FyRawMachine = struct {
     mod_hot: usize = 0,
     // A scope-display's ring: the audio thread appends each block's
     // output, mono, and moves the head. UI reads an owned telemetry copy.
+    amp_offsets: ?[2]usize = null,
     has_scope: bool = false,
     stereo_scope: bool = false,
     kit_piece: ?usize = null,
@@ -764,6 +767,7 @@ pub const FyRawMachine = struct {
         for (desc.displays[0..desc.display_count]) |*d| {
             if ((d.kind == .waveform or d.kind == .segments) and d.offsets[1] > 0)
                 self.head_offsets = d.offsets[0..2].*;
+            if (d.kind == .amp) self.amp_offsets = d.offsets[1..3].*;
             if (d.kind == .kit) self.kit_piece = d.offsets[0];
             if (d.kind == .scope or d.kind == .stereo_scope) self.has_scope = true;
             if (d.kind == .stereo_scope) self.stereo_scope = true;
@@ -1521,6 +1525,10 @@ pub const FyRawMachine = struct {
         v.sr = self.synced_sr;
         v.tempo = self.synced_tempo;
         v.failed = self.failed;
+        if (self.amp_offsets) |offsets| {
+            for (&v.amp.stack, 0..) |*x, i| x.* = self.readParamF64(offsets[0] + 8 * i);
+            for (&v.amp.filters, 0..) |*x, i| x.* = self.readParamF64(offsets[1] + 8 * i);
+        }
         v.voice = newestAudioVoice(self);
         if (self.kit_piece) |off| {
             // Read the kernel's resolved piece, including alternate and folded
@@ -3944,6 +3952,7 @@ fn itemNatural(self: *const FyRawMachine, ui: *const Ui, it: machine_desc.Layout
         .kit => .{ 456, 48 },
         .rc_env, .jp_env, .cb_env => .{ 152, 52 },
         .drums => .{ 420, 50 },
+        .amp => .{ 420, 84 },
         .stereo_scope => .{ 220, 100 },
         .pitch => .{ 184, 60 },
         .rotor => .{ 200, 68 },
@@ -4442,6 +4451,24 @@ fn drawDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void
         .drums => drawDrumDisplay(self, ui, r, disp),
         .env, .rc_env, .jp_env, .cb_env => drawEnvDisplay(self, ui, r, disp),
         .dock => drawDockDisplay(self, ui, r),
+        .amp => {
+            const pre = disp.sourceSlice();
+            const mic = prefixedCtl(self, pre, "-mic") orelse return;
+            const distance = prefixedCtl(self, pre, "-distance") orelse return;
+            const v = self.display();
+            const env = @max(self.uiStateF64(0, disp.offsets[0]), self.uiStateF64(1, disp.offsets[0]));
+            const result = amp_display.draw(ui, r, &v.amp, v.sr, env, @intFromFloat(std.math.clamp(prefixedValue(self, pre, "-voice", 1), 0, 5)), @intFromFloat(std.math.clamp(prefixedValue(self, pre, "-cab", 1), 0, 5)), self.shownNorm(mic), self.shownNorm(distance));
+            if (result) |values| {
+                self.beginControlEdit();
+                defer self.endControlEdit();
+                for ([_]usize{ mic, distance }, values) |i, x| {
+                    if (self.controlNorm(i) == x and self.shownNorm(i) == x) continue;
+                    self.setControlNorm(i, x);
+                    if (self.ui_auto[i] != null) self.auto_override[i].store(2, .monotonic);
+                    self.touch = .{ .control = @intCast(i), .knob = x };
+                }
+            }
+        },
         .stereo_scope => drawStereoScope(self, ui, r),
         .scope => drawScopeDisplay(self, ui, r),
         .matrix => drawMatrixDisplay(self, ui, r),
@@ -12806,4 +12833,79 @@ test "sampler gutter: chromatic Weresax uses piano keys, acoustic kit keeps name
     inst.gutter = .piano;
     inst.rebuildLabels(0);
     try testing.expectEqual(@as(usize, 0), mach.noteLabels().len);
+}
+
+test "Ampstack distance defaults close, alters the cab and leaves bypass intact" {
+    const path = "machines/amp2/amp2.fy";
+    const original = try renderEffectImpulse(path, &.{}, 0.1, 0, 2048);
+    defer for (original) |channel| testing.allocator.free(channel);
+    for ([_]f64{ 0, 1 }) |cab| {
+        const close = try renderEffectImpulse(path, &.{ .{ "amp-cab", cab }, .{ "amp-distance", 0 } }, 0.1, 0, 2048);
+        defer for (close) |channel| testing.allocator.free(channel);
+        const far = try renderEffectImpulse(path, &.{ .{ "amp-cab", cab }, .{ "amp-distance", 1 } }, 0.1, 0, 2048);
+        defer for (far) |channel| testing.allocator.free(channel);
+        if (cab == 0) {
+            try testing.expectEqualSlices(f32, close[0], far[0]);
+        } else {
+            try testing.expectEqualSlices(f32, original[0], close[0]);
+            var delta: f64 = 0;
+            for (close[0], far[0]) |a, b| delta += @abs(a - b);
+            try testing.expect(delta > 0.001 and std.math.isFinite(delta));
+        }
+    }
+}
+
+test "Ampstack additional voices remain silent at idle and differ from their base families" {
+    const path = "machines/amp2/amp2.fy";
+    for ([_]f64{ 4, 5 }, [_]f64{ 3, 0 }) |voice, base| {
+        const settings = [_]ParamSet{ .{ "amp-voice", voice }, .{ "amp-cab", 5 } };
+        const idle = try renderEffectImpulse(path, &settings, 0, 0, 512);
+        defer for (idle) |ch| testing.allocator.free(ch);
+        for (idle[0]) |x| try testing.expect(@abs(x) < 1e-7);
+        const hit = try renderEffectImpulse(path, &settings, 0.4, 0, 4096);
+        defer for (hit) |ch| testing.allocator.free(ch);
+        const old = try renderEffectImpulse(path, &.{ .{ "amp-voice", base }, .{ "amp-cab", 5 } }, 0.4, 0, 4096);
+        defer for (old) |ch| testing.allocator.free(ch);
+        var delta: f64 = 0;
+        for (hit[0], old[0]) |x, y| delta += @abs(x - y);
+        try testing.expect(delta > 0.001 and std.math.isFinite(delta));
+    }
+}
+
+test "Ampstack cabinet chain: Convo zero predelay passes the early wet response" {
+    const path = "machines/convo/convo.fy";
+    const zero = try renderEffectImpulse(path, &.{ .{ "convo-mix", 1 }, .{ "convo-predelay", 0 } }, 0.3, 0, 8192);
+    defer for (zero) |channel| testing.allocator.free(channel);
+    const delayed = try renderEffectImpulse(path, &.{ .{ "convo-mix", 1 }, .{ "convo-predelay", 1 } }, 0.3, 0, 8192);
+    defer for (delayed) |channel| testing.allocator.free(channel);
+    var peak: f32 = 0;
+    for (zero[0][0..8144], delayed[0][48..]) |a, b| {
+        peak = @max(peak, @abs(a));
+        try testing.expectApproxEqAbs(a, b, 0.00001);
+    }
+    try testing.expect(peak > 0.00001);
+}
+
+test "Fretwire guitar adds bounded wrist motion to humanized fretted treble notes" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const bend = try fyFieldOffset(inst, "StringState.bend");
+    applyControlValue(inst, "gt-hand", 0);
+    for ([_]u8{ 64, 76, 76, 76 }, [_]f64{ 1, 0, 1, 1 }, [_]f64{ 0, 0, 3, 0 }, 0..) |key, amount, body, i| {
+        mach.reset(mach.state);
+        applyControlValue(inst, "gt-humanize", amount);
+        applyControlValue(inst, "gt-body", body);
+        var on = [_]machine.NoteEvent{keymap_test.on(key, 0.9)};
+        try testing.expect(try testEnergy(mach, &on, 50) > 0);
+        const voice = for (0..inst.regionCount()) |v| {
+            if (inst.voice_gate[v]) break v;
+        } else return error.NoActiveVoice;
+        var peak: f64 = 0;
+        for (0..100) |_| {
+            _ = try testEnergy(mach, &.{}, 1);
+            peak = @max(peak, @abs(inst.readStateF64(voice, bend)));
+        }
+        if (i == 3) try testing.expect(peak > 5 and peak <= 23.7) else try testing.expect(peak <= 1.7);
+    }
 }

@@ -319,6 +319,17 @@ On electric bodies HUMANIZE also varies the speed of expression vibrato
 and adds a brief pick scrape scaled by NOISE on fresh strokes. Both
 controls and STRUM default to zero for existing projects.
 
+On fretted electric notes above 220 Hz, HUMANIZE also varies the pick
+release and lets upper partials fade sooner. A brief sharp attack settles
+before finger vibrato builds from 95 ms. The added bend is limited to
+22 cents and recedes under expression vibrato. The effect reaches full
+strength at 380 Hz. Existing electric patches with HUMANIZE turned up
+will sound different. Set it to zero to disable the gesture.
+
+Guitar string selection allows 0.1 cent for rounding at fret boundaries.
+An open high E previously assigned to the B string can now sound on its
+own string, changing pickup position and avoiding fretting motion.
+
 Guitar bends now keep the original string and fret as tension rises.
 Pitch still changes the travel time to the pickup. This changes the tone
 of bends in existing songs, especially across a string boundary. Slides

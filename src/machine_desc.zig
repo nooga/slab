@@ -258,7 +258,7 @@ pub const Strip = struct {
     }
 };
 
-pub const DisplayKind = enum { adsr, waveform, meter, response, algo, eg4, zones, segments, dynamics, taps, decay, graphic, wavetable, filter, lfo, env, dock, scope, matrix, chorus, heads, sideband, tuning, rotor, sweep, tape, kit, rc_env, jp_env, cb_env, fm_env, drums, pitch, stereo_scope };
+pub const DisplayKind = enum { adsr, waveform, meter, response, algo, eg4, zones, segments, dynamics, taps, decay, graphic, wavetable, filter, lfo, env, dock, scope, matrix, chorus, heads, sideband, tuning, rotor, sweep, tape, kit, rc_env, jp_env, cb_env, fm_env, drums, pitch, stereo_scope, amp };
 
 /// Wavetable display slots: the newest voice's position and warp amount
 /// (state byte offsets), then the frames in each bank table.
@@ -876,6 +876,7 @@ pub fn read(host: *FyHost) !Desc {
             31 => .drums,
             32 => .pitch,
             33 => .stereo_scope,
+            34 => .amp,
             else => return error.InvalidMachineDesc,
         };
         out.source_len = try copyText(&out.source, cstrSlice(disp.sources));
@@ -905,7 +906,7 @@ pub fn read(host: *FyHost) !Desc {
             .jp_env => 3,
             .waveform, .segments => if (asInt(disp.off1) > 0) 2 else 0,
             .cb_env, .fm_env => 2,
-            .heads, .kit, .pitch => 1,
+            .heads, .kit, .pitch, .amp => 1,
             .drums => 7,
             else => 0,
         };
@@ -915,6 +916,13 @@ pub fn read(host: *FyHost) !Desc {
                 const off = asInt(v);
                 if (off < 0 or @as(usize, @intCast(off)) + 8 > d.state_size) return error.InvalidMachineDesc;
                 o.* = @intCast(off);
+            }
+        }
+        if (out.kind == .amp) {
+            for ([_]Fy.Value{ disp.off1, disp.off2 }, [_]usize{ 7, 23 }, 1..) |value, count, i| {
+                const off = asInt(value);
+                if (off < 0 or @as(usize, @intCast(off)) + count * 8 > d.params_size or @mod(off, 8) != 0) return error.InvalidMachineDesc;
+                out.offsets[i] = @intCast(off);
             }
         }
         if (out.kind == .graphic) {
