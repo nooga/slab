@@ -1,0 +1,1 @@
+{"slab":"preset","schema":1,"machine":"deesser","note":"Lower split for broad sh and ch sounds","params":{"ess-freq":3600,"ess-thresh":-13,"ess-range":7,"ess-rel":0.045,"ess-listen":0}}

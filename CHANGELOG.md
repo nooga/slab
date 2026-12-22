@@ -6,6 +6,8 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Tame sharp consonants with De-Esser, a stereo insert with two factory
+  presets and a DIFF mode to audition what it removes.
 - Balance sung notes with LEVEL in the audio clip editor. Set the amount
   and maximum dB change independently of TUNE.
 
