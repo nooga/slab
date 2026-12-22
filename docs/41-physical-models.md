@@ -259,6 +259,7 @@ dense part matters: a dozen peaks alone sound boxy and honky.
 | SEMI (guitar) | a centre block | some wood, sustain kept |
 | HOLLOW | an archtop, or a violin bass | woody, shorter, an air resonance near 110 Hz (bass 88) |
 | ACOUSTIC | a flat-top, or an acoustic bass guitar | strong: 98 Hz air, 196 Hz top (bass 72 / 128) |
+| UKULELE (guitar) | small box with higher resonances | 205 Hz air, 358 Hz top, high G |
 
 The low modes follow published guitar mobility and radiation
 measurements in shape, not any one instrument (our own estimates).
@@ -308,6 +309,53 @@ has the bursts and the fall (thumbed E1, 3 to 8 kHz: −26, −30, −39 dB re
 peak at 6 to 20, 20 to 60 and 60 to 200 ms; the recording −25, −34, −43).
 The manual model has more energy between 150 and 800 Hz than those
 recordings.
+
+### Playing Fretwire Guitar
+
+PLUCK → FLEX smooths the pick release with two low-pass stages on the
+excitation. Higher velocities clear the pick faster. FEEL → HUMANIZE
+uses the same strike, winding and held-finger variation as Knuckle Bass.
+On electric bodies HUMANIZE also varies the speed of expression vibrato
+and adds a brief pick scrape scaled by NOISE on fresh strokes. Both
+controls and STRUM default to zero for existing projects.
+
+Guitar bends now keep the original string and fret as tension rises.
+Pitch still changes the travel time to the pickup. This changes the tone
+of bends in existing songs, especially across a string boundary. Slides
+continue to follow the moving fret. Bass retains its previous mapping.
+
+TOUCH → PLANES adds transverse motion parallel to the soundboard.
+Zero keeps the original single waveguide. A fresh pluck sets the amount
+and the direction of the stroke. Hammer-ons and pull-offs preserve both
+waves until PLANES reaches zero, which bypasses the second plane until
+the next fresh stroke. Each guitar voice reserves a second 30 ms delay line. At zero the
+second waveguide is idle. Bass does not allocate the extra line.
+
+The two waves share the bend, tension and vibrato. The lateral component
+follows the pick with a short lag and has its own dispersion memory,
+a slightly longer round trip and less high-frequency loss. Each pass
+exchanges a small fraction of the velocity difference at the bridge.
+The main wave drives the body and both reach the pickup taps. The
+different phase and decay of each partial are easiest to hear on a
+sustained clean note. A purely miked signal gets only the indirect
+effect of the bridge coupling and normal-plane loss.
+
+TOUCH → STRUM sets the time in milliseconds between adjacent strings.
+Positive values sweep from low E to high E, negative values reverse the
+stroke. The delay applies to individual picked notes too. Overlapping
+hammer-ons and pull-offs skip it. Note-offs stay on the grid, so a note
+that ends before the stroke reaches its string stays silent. The model
+assigns strings from pitch and HAND, so two notes on the same modeled
+string can begin together. Write playable voicings for a natural sweep.
+
+BODY → UKULELE uses four open pitches for fret selection and sympathetic
+resonance, with its own 48 body modes. The ascending internal order is
+C4 E4 G4 A4. Strumming restores the physical order G4 C4 E4 A4.
+The host still offers six voices and MIDI notes below C4 remain playable.
+Try Islander for a miked starting point. Spruce and Cedar use the same
+flat-top body with different excitation, stiffness and decay settings
+for steel and nylon sounds. Coastline, Hot Rail and Blue Hour cover neck
+single coil, bridge humbucker and hollow jazz guitar respectively.
 
 ### Playing fingerstyle and slap on one bass track
 

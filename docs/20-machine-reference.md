@@ -1327,6 +1327,7 @@ Presets:
 | `gt-shape` | PLUCK | SHAPE | 0 … 1 | 0.4 | linear |
 | `gt-noise` | PLUCK | NOISE | 0 … 1 | 0.15 | pow |
 | `gt-hand` | PLUCK | HAND | 0 … 12 | 0 | linear |
+| `gt-flex` | PLUCK | FLEX | 0 … 1 | 0 | linear |
 | `gt-pickup` | PICKUPS | NECK | 0.04 … 0.5 | 0.24 | linear |
 | `gt-pickup-b` | PICKUPS | BRIDGE | 0.04 … 0.5 | 0.07 | linear |
 | `gt-sel` | PICKUPS | SELECT | 0 NECK / 1 BOTH / 2 BRIDGE / 3 OUT | 0 | switch |
@@ -1337,7 +1338,7 @@ Presets:
 | `gt-res` | WIRING | PEAK | 0 … 1 | 0.4 | linear |
 | `gt-tpot` | WIRING | TONE | 0 … 1 | 1 | linear |
 | `gt-vol` | WIRING | VOL | 0 … 1 | 1 | linear |
-| `gt-body` | BODY | BODY | 0 SOLID / 1 SEMI / 2 HOLLOW / 3 ACOUSTIC | 0 | switch |
+| `gt-body` | BODY | BODY | 0 SOLID / 1 SEMI / 2 HOLLOW / 3 ACOUSTIC / 4 UKULELE | 0 | switch |
 | `gt-couple` | BODY | COUPLE | 0 … 2 | 1 | linear |
 | `gt-air` | BODY | AIR | 0 … 1 | 0 | pow |
 | `gt-piezo` | BODY | PIEZO | 0 … 1 | 0 | pow |
@@ -1347,22 +1348,31 @@ Presets:
 | `gt-motion` | FEEL | MOTION | 0 AUTO / 1 BEND / 2 SLIDE | 0 | switch |
 | `gt-slide` | FEEL | SLIDE | 0 … 1 | 0.4 | linear |
 | `gt-level` | FEEL | LEVEL | 0 … 1 | 0.5 | pow |
-| `gt-vibrate` | VIBRATO | RATE | 2 … 9 | 5 | linear |
-| `gt-vibdepth` | VIBRATO | DEPTH | 0 … 2 | 0.8 | linear |
+| `gt-humanize` | FEEL | HUMANIZE | 0 … 1 | 0 | linear |
+| `gt-vibrate` | TOUCH | VIB RATE | 2 … 9 | 5 | linear |
+| `gt-vibdepth` | TOUCH | VIB DEP | 0 … 2 | 0.8 | linear |
+| `gt-strum` | TOUCH | STRUM | -12 … 12 | 0 | linear |
+| `gt-planes` | TOUCH | PLANES | 0 … 1 | 0 | linear |
 
 Presets:
 
 - `acoustic` — A flat-top acoustic, miked, with a little under-saddle piezo and the open strings ringing along
+- `blue-hour` — Hollow archtop, neck humbucker with subtle body resonance. For jazz comping.
 - `bridge` — Picked on the bridge pickup: thin, bright, cutting; for crunch and leads into an amp
+- `cedar` — Round fingerpicked nylon strings with a soft attack and close body sound.
+- `coastline` — Neck single coil for glassy clean lines. Light pick and a little movement.
 - `default` — Picked, neck pickup, open position: the clean electric
 - `fingers` — Fingerstyle, thumb and fingers over the neck: round and soft
 - `funk` — Middle and bridge single coils together: the bright, quacky funk chop
+- `hot-rail` — Bridge humbucker, firm attack and a round bottom. Feed a driven amp.
+- `islander` — High-G ukulele, four open strings G4 C4 E4 A4. Try C4 E4 G4 C5 for a C chord.
 - `jazz` — Archtop jazz: a hollow body, the neck humbucker, tone rolled back, a little air
 - `out-of-phase` — Neck and middle out of phase: the thin, hollow, nasal tone
 - `p90-crunch` — A bridge P-90 set close to the strings: fat, raw mids that break up early in an amp
 - `palm-mute` — Palm-muted picking on a bridge humbucker: a short, tight chug for a high-gain amp
 - `semi-hollow` — A semi-hollow with two humbuckers: warm, woody, a touch of sympathetic ring
 - `slide` — Bottleneck slide: long sustain, pitch curves glide fret by fret with the rasp
+- `spruce` — Steel strings, flat-top body and a small amount of saddle pickup. Let the open strings ring.
 - `twin-humbucker` — Two humbuckers together, picked near the bridge, direct: fitted to Karoryfer's Emily
 
 ## jp8

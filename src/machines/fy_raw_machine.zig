@@ -8249,6 +8249,136 @@ test "Session Kit: every piece of the GM map sounds and stays finite" {
     }
 }
 
+test "Fretwire guitar couples distinct transverse waves and keeps both across legato" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    try testing.expectEqual(@as(usize, 2), inst.desc.buffer_count);
+    const planes = try fyFieldOffset(inst, "StringState.planes");
+    const normal = try fyFieldOffset(inst, "StringState.nw");
+    const lateral = try fyFieldOffset(inst, "StringState.side-nw");
+    const angle = try fyFieldOffset(inst, "StringState.angle");
+    var on = [_]machine.NoteEvent{keymap_test.on(60, 0.8)};
+    applyControlValue(inst, "gt-planes", 1);
+    try testing.expect(try testEnergy(mach, &on, 4) > 0);
+    const v = for (0..inst.regionCount()) |i| {
+        if (inst.voice_gate[i]) break i;
+    } else return error.NoActiveVoice;
+    try testing.expect(inst.buffer_mem[0][v].ptr != inst.buffer_mem[1][v].ptr);
+    try testing.expectEqual(inst.buffer_mem[0][v].len, inst.buffer_mem[1][v].len);
+    const strike = inst.readStateF64(v, angle);
+    var a: f64 = 0;
+    var b: f64 = 0;
+    var ab: f64 = 0;
+    for (0..100) |_| {
+        _ = try testEnergy(mach, &.{}, 1);
+        const x = inst.readStateF64(v, normal);
+        const y = inst.readStateF64(v, lateral);
+        a += x * x;
+        b += y * y;
+        ab += x * y;
+    }
+    // Both components ring, and the lateral component isn't a scaled copy.
+    try testing.expect(a > 0 and b > 0 and ab * ab < 0.99 * a * b);
+    applyControlValue(inst, "gt-planes", 0.25);
+    var hammer = [_]machine.NoteEvent{keymap_test.on(62, 0.7)};
+    _ = try testEnergy(mach, &hammer, 8);
+    try testing.expectEqual(@as(f32, 62), inst.voice_pitch[v]);
+    try testing.expectEqual(strike, inst.readStateF64(v, angle));
+    try testing.expectEqual(@as(f64, 1), inst.readStateF64(v, planes));
+    applyControlValue(inst, "gt-planes", 0);
+    _ = try testEnergy(mach, &.{}, 2);
+    try testing.expectEqual(@as(f64, 0), inst.readStateF64(v, planes));
+    applyControlValue(inst, "gt-planes", 1);
+    _ = try testEnergy(mach, &.{}, 2);
+    try testing.expectEqual(@as(f64, 0), inst.readStateF64(v, planes));
+    var off = [_]machine.NoteEvent{keymap_test.off(62)};
+    _ = try testEnergy(mach, &off, 180);
+    try testing.expectEqual(@as(f64, 0), try testEnergy(mach, &.{}, 8));
+}
+
+test "Fretwire guitar keeps a bent note on the stopped string across open B" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const string = try fyFieldOffset(inst, "StringState.si");
+    const hz = try fyFieldOffset(inst, "StringState.hz");
+    const tap = try fyFieldOffset(inst, "StringState.pn1");
+    applyControlValue(inst, "gt-hand", 0);
+    applyControlValue(inst, "gt-humanize", 0.75);
+    for ([_]u8{ 0, 1, 2 }) |motion| {
+        mach.reset(mach.state);
+        applyControlValue(inst, "gt-motion", @floatFromInt(motion));
+        var on = [_]machine.NoteEvent{.{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = 17, .pitch = 58, .velocity = 0.85 }};
+        try testing.expect(try testEnergy(mach, &on, 6) > 0);
+        const voice = for (0..inst.regionCount()) |i| {
+            if (inst.voice_note_id[i] == 17) break i;
+        } else return error.NoActiveVoice;
+        try testing.expectEqual(@as(f64, 3), inst.readStateF64(voice, string));
+        const start = inst.readStateF64(voice, hz);
+        const before = inst.readStateF64(voice, tap);
+        var up = [_]machine.NoteEvent{.{ .sample_offset = 0, .kind = .expression, .channel = 0, .note_id = 17, .pitch = 60, .velocity = 0, .slide = 0.6 }};
+        try testing.expect(try testEnergy(mach, &up, 12) > 0);
+        const target = inst.readStateF64(voice, hz);
+        try testing.expectApproxEqAbs(@as(f64, 261.626), target, 0.01);
+        try testing.expectEqual(@as(f64, if (motion == 2) 4 else 3), inst.readStateF64(voice, string));
+        if (motion != 2) try testing.expectApproxEqAbs(before * start / target, inst.readStateF64(voice, tap), 0.001);
+    }
+}
+
+test "Fretwire ukulele strums high G first and cancels early releases" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    applyControlValue(inst, "gt-body", 4);
+    applyControlValue(inst, "gt-strum", 10);
+    var a = [_]machine.NoteEvent{keymap_test.on(69, 0.9)};
+    var off = [_]machine.NoteEvent{keymap_test.off(69)};
+    // A is last on a downstroke, 30 ms after G.
+    try testing.expectEqual(@as(f64, 0), try testEnergy(mach, &a, 2));
+    try testing.expectEqual(@as(f64, 0), try testEnergy(mach, &off, 12));
+    mach.reset(mach.state);
+    var g = [_]machine.NoteEvent{keymap_test.on(67, 0.9)};
+    try testing.expect(try testEnergy(mach, &g, 1) > 0);
+    mach.reset(mach.state);
+    applyControlValue(inst, "gt-strum", -10);
+    try testing.expectEqual(@as(f64, 0), try testEnergy(mach, &g, 4));
+    try testing.expect(try testEnergy(mach, &.{}, 5) > 0);
+}
+
+test "Fretwire guitar restores standard tuning after high-G ukulele" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const open = try fyFieldOffset(inst, "StringParams.o1");
+    const count = try fyFieldOffset(inst, "StringParams.n-str");
+    const gain = try fyFieldOffset(inst, "StringParams.out-g");
+    const base = try fyFieldOffset(inst, "StringParams.body-base");
+    _ = try testEnergy(mach, &.{}, 1);
+    var standard: [6]f64 = undefined;
+    for (&standard, 0..) |*hz, i| hz.* = inst.readParamF64(open + 8 * i);
+    const original_gain = inst.readParamF64(gain);
+    applyControlValue(inst, "gt-body", 4);
+    applyControlValue(inst, "gt-flex", 0.6);
+    applyControlValue(inst, "gt-humanize", 0.6);
+    applyControlValue(inst, "gt-air", 1);
+    applyControlValue(inst, "gt-vol", 0);
+    applyControlValue(inst, "gt-symp", 0.3);
+    var chord = [_]machine.NoteEvent{ keymap_test.on(60, 0.8), keymap_test.on(64, 0.7), keymap_test.on(67, 0.9), keymap_test.on(69, 0.7) };
+    try testing.expect(try testEnergy(mach, &chord, 80) > 0);
+    try testing.expectEqual(@as(f64, 4), inst.readParamF64(count));
+    try testing.expectEqual(@as(f64, 3), inst.readParamF64(base));
+    for ([_]f64{ 261.626, 329.628, 391.995, 440 }, 0..) |hz, i| {
+        try testing.expectApproxEqAbs(hz, inst.readParamF64(open + 8 * i), 0.001);
+    }
+    applyControlValue(inst, "gt-body", 3);
+    _ = try testEnergy(mach, &.{}, 12);
+    try testing.expectEqual(@as(f64, 6), inst.readParamF64(count));
+    try testing.expectEqual(@as(f64, 0), inst.readParamF64(base));
+    try testing.expectEqual(original_gain, inst.readParamF64(gain));
+    for (standard, 0..) |hz, i| try testing.expectEqual(hz, inst.readParamF64(open + 8 * i));
+}
+
 test "Fretwire held finger vibrato stays small, delayed and off open strings" {
     const inst = try FyRawMachine.create(testing.allocator, "machines/bass/bass.fy");
     const mach = inst.machineInterface();
