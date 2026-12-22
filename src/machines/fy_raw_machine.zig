@@ -327,6 +327,30 @@ const Control = machine_desc.Control;
 const Display = machine_desc.Display;
 
 const ControlVersion = struct { targets: [MAX_CONTROLS]u32 = @splat(0), snaps: [MAX_CONTROLS]u64 = @splat(0) };
+const Gutter = enum {
+    auto,
+    piano,
+    names,
+    fn next(g: Gutter) Gutter {
+        return switch (g) {
+            .auto => .piano,
+            .piano => .names,
+            .names => .auto,
+        };
+    }
+    fn label(g: Gutter) []const u8 {
+        return switch (g) {
+            .auto => "ROLL AUTO",
+            .piano => "ROLL PIANO",
+            .names => "ROLL NAMES",
+        };
+    }
+};
+// Longer than any zone name, so it cannot collide with a sample.
+const gutter_key = "slab.sampler.piano-roll.gutter-mode";
+comptime {
+    std.debug.assert(gutter_key.len > keymap.NAME_MAX);
+}
 const mapping = @import("sampler_map.zig");
 const AssetBinding = struct { ptr: usize = 0, len: usize = 0, sr: f64 = 0 };
 const AssetVersion = struct {
@@ -580,6 +604,7 @@ pub const FyRawMachine = struct {
     zone_row_of: [keymap.MAX_ZONES]u16 = undefined,
     zone_row_count: usize = 0,
     zone_follow_moved: bool = false,
+    gutter: Gutter = .auto,
     map_view: bool = false,
     map_edits: mapping.Edits = mapping.empty,
     map_tables: ?*mapping.Tables = null,
@@ -1089,23 +1114,31 @@ pub const FyRawMachine = struct {
     fn rebuildLabels(self: *FyRawMachine, ai: usize) void {
         self.km_label_count = 0;
         const km = &self.asset_keymap[ai];
-        for (0..km.count) |i| {
-            const z = self.mapped(km, i);
-            if (z.lo_key != z.hi_key) return;
+        if (self.gutter == .piano) return;
+        if (self.gutter == .auto) {
+            for (0..km.count) |i| {
+                const z = self.mapped(km, i);
+                if (z.lo_key != z.hi_key) return;
+            }
+            if (km.pitchedNames()) return;
         }
         var seen: [128]bool = @splat(false);
         for (km.names, 0..) |nm, i| {
             const z = self.mapped(km, i);
-            const key: usize = @intFromFloat(std.math.clamp(z.lo_key, 0, 127));
-            if (seen[key]) continue;
-            seen[key] = true;
-            var nl = machine.NoteLabel{ .pitch = @intCast(key) };
-            const text = nm.slice();
-            const n = @min(text.len, machine.NOTE_LABEL_TEXT);
-            for (text[0..n], 0..) |ch, j| nl.label[j] = if (ch == '_') ' ' else std.ascii.toUpper(ch);
-            nl.label_len = @intCast(n);
-            self.km_labels[self.km_label_count] = nl;
-            self.km_label_count += 1;
+            const low: usize = @intFromFloat(std.math.clamp(z.lo_key, 0, 127));
+            const high: usize = @intFromFloat(std.math.clamp(z.hi_key, 0, 127));
+            if (high < low) continue;
+            for (low..high + 1) |key| {
+                if (seen[key]) continue;
+                seen[key] = true;
+                var nl = machine.NoteLabel{ .pitch = @intCast(key) };
+                const text = nm.slice();
+                const n = @min(text.len, machine.NOTE_LABEL_TEXT);
+                for (text[0..n], 0..) |ch, j| nl.label[j] = if (ch == '_') ' ' else std.ascii.toUpper(ch);
+                nl.label_len = @intCast(n);
+                self.km_labels[self.km_label_count] = nl;
+                self.km_label_count += 1;
+            }
         }
         std.mem.sort(machine.NoteLabel, self.km_labels[0..self.km_label_count], {}, struct {
             fn lt(_: void, a: machine.NoteLabel, b: machine.NoteLabel) bool {
@@ -2008,6 +2041,12 @@ fn writeZonesJsonImpl(state: *anyopaque, out: *std.ArrayList(u8), alloc: std.mem
     const km = &self.asset_keymap[ai];
     const e = &self.zone_edits;
     var first = true;
+    if (self.gutter != .auto) {
+        try out.appendSlice(alloc, "{\"" ++ gutter_key ++ "\":\"");
+        try out.appendSlice(alloc, @tagName(self.gutter));
+        try out.append(alloc, '"');
+        first = false;
+    }
     var buf: [160]u8 = undefined;
     const d = &self.zone_derive;
     for (km.names, 0..) |nm, i| {
@@ -2061,6 +2100,12 @@ fn applyZonesJsonImpl(state: *anyopaque, zones: std.json.Value) void {
     const self: *FyRawMachine = @ptrCast(@alignCast(state));
     if (zones != .object) return;
     const ai = self.keymapAsset() orelse return;
+    var gutter: Gutter = .auto;
+    if (std.mem.eql(u8, self.desc.assets[ai].nameSlice(), "smp")) {
+        if (zones.object.get(gutter_key)) |v| if (v == .string) {
+            gutter = std.meta.stringToEnum(Gutter, v.string) orelse .auto;
+        };
+    }
     var d = keymap.Derive{};
     var dit = zones.object.iterator();
     while (dit.next()) |kv| {
@@ -2107,6 +2152,10 @@ fn applyZonesJsonImpl(state: *anyopaque, zones: std.json.Value) void {
     self.zone_edits.decay = e.decay;
     self.zone_edits.tone = e.tone;
     self.zone_edits.cut = e.cut;
+    if (self.gutter != gutter) {
+        self.gutter = gutter;
+        self.rebuildLabels(ai);
+    }
     if (!std.meta.eql(self.map_edits, ranges)) {
         self.map_edits = ranges;
         self.publishMap(ai);
@@ -2142,6 +2191,10 @@ fn resetZoneEdits(self: *FyRawMachine) void {
     if (!self.zone_derive.empty()) {
         self.zone_derive = .{};
         if (self.keymapAsset()) |ai| self.rederive(ai);
+    }
+    if (self.gutter != .auto) {
+        self.gutter = .auto;
+        if (self.keymapAsset()) |ai| self.rebuildLabels(ai);
     }
     const flat = keymap.ZoneEdits{};
     self.zone_edits.level = flat.level;
@@ -6631,6 +6684,10 @@ fn waveHeader(self: *FyRawMachine, ui: *Ui, r: Rect, ai: usize) Rect {
         var grid = self.map_view;
         if (ui_ctl.button(ui, bar.cutLeft(48), "wave-tab", &wave, .{ .label = "WAVE", .kind = .latch, .led = ui_style.vfd, .flush = true })) self.map_view = false;
         if (ui_ctl.button(ui, bar.cutLeft(44), "map-tab", &grid, .{ .label = "MAP", .kind = .latch, .led = ui_style.vfd, .flush = true })) self.map_view = true;
+        if (ui_ctl.button(ui, bar.cutRight(84), "sampler-roll", null, .{ .label = self.gutter.label(), .flush = true, .touch_name = "PIANO ROLL", .touch_value = "AUTO / PIANO / NAMES" })) {
+            self.gutter = self.gutter.next();
+            self.rebuildLabels(ai);
+        }
         if (km.count > 1) {
             const forward = ui_ctl.button(ui, bar.cutRight(24), "next-layer", null, .{ .label = ">", .flush = true, .touch_name = "NEXT ZONE" });
             const prev = ui_ctl.button(ui, bar.cutRight(24), "prev-layer", null, .{ .label = "<", .flush = true, .touch_name = "PREVIOUS ZONE" });
@@ -12680,4 +12737,34 @@ test "sampler mapping: full 256-region preset fits and recalls every range" {
     inst.map_edits = mapping.empty;
     applyZonesJsonImpl(inst, doc.value.object.get("zones").?);
     try testing.expect(std.meta.eql(before, inst.map_edits));
+}
+
+test "sampler gutter: chromatic Weresax uses piano keys, acoustic kit keeps names" {
+    const a = testing.allocator;
+    const inst = try FyRawMachine.create(a, "machines/sampler/sampler.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, a);
+    const km = &inst.asset_keymap[0];
+    try testing.expect(inst.loadAssetRuntime(0, "machines/sampler/assets/karoryfer/weresax-alto.sfz"));
+    try testing.expect(!km.isKit());
+    try testing.expectEqual(@as(usize, 0), mach.noteLabels().len);
+    inst.gutter = .names;
+    inst.rebuildLabels(0);
+    try testing.expectEqual(@as(usize, 32), mach.noteLabels().len);
+    var json: std.ArrayList(u8) = .empty;
+    defer json.deinit(a);
+    try writeZonesJsonImpl(inst, &json, a);
+    var saved = try std.json.parseFromSlice(std.json.Value, a, json.items, .{});
+    defer saved.deinit();
+    resetZoneEdits(inst);
+    try testing.expectEqual(@as(usize, 0), mach.noteLabels().len);
+    applyZonesJsonImpl(inst, saved.value);
+    try testing.expectEqual(@as(usize, 32), mach.noteLabels().len);
+    resetZoneEdits(inst);
+    try testing.expect(inst.loadAssetRuntime(0, "machines/sampler/assets/vcsl/acoustic-kit.sfz"));
+    try testing.expect(km.isKit());
+    try testing.expectEqualStrings("KICK", mach.noteLabels()[0].labelSlice());
+    inst.gutter = .piano;
+    inst.rebuildLabels(0);
+    try testing.expectEqual(@as(usize, 0), mach.noteLabels().len);
 }

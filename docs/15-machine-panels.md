@@ -213,6 +213,12 @@ cell|1.6|HPF*4/EG*1                    # short display under a taller HPF
   Drag the blue grip at the loop end left to increase XFADE. The readout
   shows the effective fade in milliseconds. The next pass skips the head
   already mixed into the tail.
+- Sampler’s ROLL button on both WAVE and MAP cycles through AUTO, PIANO
+  and NAMES. AUTO shows a keyboard for pitched instruments like Weresax
+  and named lanes for kits and sample banks. PIANO forces the chromatic
+  keyboard and key/scale tools. NAMES shows the first sample name on
+  each mapped key and enables lane folding. Each Sampler saves its own
+  choice with the project or preset.
 - Sampler’s MAP page opens fitted to the loaded keymap. Pitch runs left
   to right and velocity rises from bottom to top. Green flashes show
   triggered zones. Click a block to select it or step through individual
