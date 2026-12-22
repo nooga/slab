@@ -6,6 +6,8 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Open two new Fretwire demos in songs, Loose Change (funk) and Riptide Motel (surf rock).
+
 - Explore seven Fretwire Guitar presets with humanized pick contact, fretting and strum timing.
 
 - Bring out the fundamental of ringing Fretwire chords with FUND, as in the Pocket preset. HUMANIZE now varies how each string stops.
