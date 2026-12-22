@@ -6,6 +6,19 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Fretwire Guitar’s HUMANIZE now shapes the pick release, harmonic decay
+  and delayed finger vibrato on high fretted electric notes.
+
+- Convo now plays the wet signal on time at zero predelay. Projects
+  with this setting lose the unintended 19,456-sample delay.
+
+- Ampstack adds STACK for asymmetric high-gain guitar and PORT for bass
+  with a dedicated 4x10 response. Existing voice selections are unchanged.
+
+- Drag Ampstack’s mic across the cone or back from the grille. The rig
+  display shows the selected speakers, drive and tone response. Existing
+  projects open at the original close distance.
+
 - Open TUNE on a monophonic audio clip to edit detected notes on piano
   keys. Drag notes in pitch, Shift-drag for gain, or choose TIME to move
   a note boundary. Switch ROLL off to inspect the pitch trace.

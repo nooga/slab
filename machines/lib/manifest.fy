@@ -592,6 +592,17 @@ struct: AssetDesc   ptr next  ptr name  ptr ptr-offset  ptr len-offset  ptr sr-o
   20 swap DisplayDesc.kind!
   _mf-append-disp
 ;
+( Amp head envelope and two contiguous groups of response coefficients. )
+: amp-display  ( name prefix env stack presence -- )
+  DisplayDesc.alloc
+  DisplayDesc.off2!
+  DisplayDesc.off1!
+  DisplayDesc.off0!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  34 swap DisplayDesc.kind!
+  _mf-append-disp
+;
 : pitch-display  ( name prefix level-off -- )
   DisplayDesc.alloc
   DisplayDesc.off0!

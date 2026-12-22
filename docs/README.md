@@ -160,6 +160,8 @@ status and the source before assuming a feature is absent or complete.
     wheels, key contacts, percussion, scanner vibrato) and the Rotary
     Speaker (two rotors with inertia, Doppler, two microphones)
 
+54. [53-ampstack.md](53-ampstack.md) — amp and cabinet listening study and proposed measurements
+
 ## Terminology crib sheet
 
 | term | meaning |

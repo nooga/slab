@@ -2149,9 +2149,23 @@ Presets:
 
 **Ampstack**, stereo insert effect.
 
+STACK uses an offset second gain stage with independent coupling and
+a harder-driven third stage. For a head-only signal, select CAB OFF and
+follow with Convo and a cabinet IR. PORT uses the bass stack with a
+25 Hz coupling corner. Pair it with 4x10 for a 235 Hz lift and 700 Hz dip.
+These are listening matches to specific settings, not circuit replicas.
+
+Drag the microphone left to right from cone center to edge, and up to
+pull back from the grille. DIST reduces the low resonance by up to 5 dB
+and lowers the high cut by up to 18%. Zero keeps the original response.
+Both axes are normalized and available as knobs. CAB OFF bypasses both.
+The speaker icons follow the selected cabinet. DRIVE follows the power
+stage envelope. The curve shows the passive tone stack, presence and
+active cabinet from 30 Hz to 16 kHz, excluding distortion, DI and output gain.
+
 | param | section | label | range | default | notes |
 |---|---|---|---|---|---|
-| `amp-voice` | PREAMP | VOICE | 0 BASS / 1 CLEAN / 2 BRIT / 3 HIGAIN | 1 | switch |
+| `amp-voice` | PREAMP | VOICE | 0 BASS / 1 CLEAN / 2 BRIT / 3 HIGAIN / 4 STACK / 5 PORT | 1 | switch |
 | `amp-gain` | PREAMP | GAIN | 0 … 1 | 0.3 | linear |
 | `amp-tight` | PREAMP | TIGHT | 10 … 400 | 20 | exp |
 | `amp-bass` | TONE | BASS | 0 … 1 | 0.5 | linear |
@@ -2162,6 +2176,7 @@ Presets:
 | `amp-sag` | POWER | SAG | 0 … 1 | 0.3 | linear |
 | `amp-cab` | CAB | CAB | 0 OFF / 1 1x12 / 2 4x12 / 3 1x15 / 4 8x10 / 5 4x10 | 1 | switch |
 | `amp-mic` | CAB | MIC | 0 … 1 | 0.2 | linear |
+| `amp-distance` | CAB | DIST | 0 … 1 | 0 | linear |
 | `amp-blend` | OUT | BLEND | 0 … 1 | 0 | linear |
 | `amp-level` | OUT | LEVEL | -24 … 24 | 0 | linear |
 
@@ -2340,7 +2355,7 @@ Presets:
 
 | param | section | label | range | default | notes |
 |---|---|---|---|---|---|
-| `convo-predelay` | SPACE | PREDELAY | 0 … 200 | 10 | pow |
+| `convo-predelay` | SPACE | PREDELAY | 0 … 200 | 10 | pow, zero bypasses the predelay ring |
 | `convo-lowcut` | SPACE | LO CUT | 20 … 1000 | 80 | exp |
 | `convo-highcut` | SPACE | HI CUT | 1000 … 20000 | 16000 | exp |
 | `convo-width` | OUT | WIDTH | 0 … 1.5 | 1 | linear |
