@@ -319,7 +319,34 @@ Combine it with signed STRUM for chords. FEEDBACK feeds a bounded,
 DC-filtered signal back into the held string, fading in over a third
 of a second. It models sustain locally, without routing audio from an
 insert. Palm pressure reduces it and releasing the note cuts the return.
-All three controls default to zero.
+WHAMMY moves the bridge for all ringing strings, including release tails.
+Automate it in semitones (±12) over a strum or after the last note-off.
+It adds to the individual finger bends without triggering a fret slide.
+Raise RELEASE to hear longer dips after letting go.
+
+DEAD VEL selects dead strokes at or below the indicated MIDI velocity.
+Dead strokes sound the pitched string with rapid damping, without added
+pick or finger noise. On ordinary guitar strokes, HUMANIZE also varies
+each string’s release time and delays damping by up to 23 ms after note-off.
+Feedback still stops on note-off and zero HUMANIZE keeps simultaneous releases.
+Try 70 with velocities 45–65 for scratches and 85–115 for
+chords. Keep each stroke on one side of the split for consistent muting.
+Unlike PALM, this decision stays with each string through release.
+FUND adds a broad displacement to the initial pluck for one string
+period, reinforcing the fundamental while leaving the pick attack intact.
+Try 0.5 for clean rhythm chords. Dead strokes and hammer-ons skip it.
+All six HAND controls default to zero.
+
+With HUMANIZE up, STRUM accelerates across the strings without changing
+the time between the first and last strings. PICK or STRUM can give a
+glancing contact. FLEX affects how long the pick catches, and pressure
+on fretted strings shifts the pitch by up to 3.5 cents. Existing patches
+with HUMANIZE above zero inherit these gestures. Set HUMANIZE to zero
+for uniform spacing, intonation and release.
+
+Try Middle Eight for single-coil funk, Switchyard for bridge double stops,
+Night Window for archtop chords, Undertow for surf leads, Porch Light for
+steel-string strumming and Burnt Orange into a driven amp for rhythm.
 
 PLUCK → FLEX smooths the pick release with two low-pass stages on the
 excitation. Higher velocities clear the pick faster. FEEL → HUMANIZE

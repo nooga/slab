@@ -1357,6 +1357,9 @@ Presets:
 | `gt-palm` | HAND | PALM | 0 … 1 | 0 | bridge damping |
 | `gt-stroke` | HAND | PICK | −1 … 1 | 0 | up to down |
 | `gt-feedback` | HAND | FEEDBACK | 0 … 1 | 0 | held string sustain |
+| `gt-dead-vel` | HAND | DEAD VEL | 0 … 127 | 0 | dead strokes at or below this velocity, 0 off |
+| `gt-fund` | HAND | FUND | 0 … 1 | 0 | reinforce the fundamental of fresh ringing strokes |
+| `gt-whammy` | HAND | WHAMMY | −12 … 12 | 0 | bridge bend in semitones, including release tails |
 
 Presets:
 

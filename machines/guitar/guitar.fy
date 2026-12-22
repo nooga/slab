@@ -130,6 +130,9 @@ dsp: gt-voice | io ctx state params |
   "HAND" "PALM" "gt-palm" StringParams.palm 0.0 1.0 0.0 curve-lin knob
   "HAND" "PICK" "gt-stroke" StringParams.stroke -1.0 1.0 0.0 curve-lin knob
   "HAND" "FEEDBACK" "gt-feedback" StringParams.feedback 0.0 1.0 0.0 curve-lin knob
+  "HAND" "WHAMMY" "gt-whammy" StringParams.whammy -12.0 12.0 0.0 curve-lin knob
+  "HAND" "DEAD VEL" "gt-dead-vel" StringParams.dead-vel 0.0 127.0 0.0 curve-lin knob
+  "HAND" "FUND" "gt-fund" StringParams.fund 0.0 1.0 0.0 curve-lin knob
   "HAND" 3 strip
 
   "PLAY" page

@@ -79,6 +79,7 @@ ustruct: StringState
   f64 clear-n   ( feedback masked while age < clear-n )
   f64 g-hi      ( loss shelf: per-period gain above the knee )
   f64 g-dif     ( gain below the knee minus g-hi )
+  f64 lift-lag  f64 lift-loss  f64 stop-at  ( release contact, in samples and rate scale )
   f64 g-rel     ( flat per-period gain once released )
   f64 la        ( loss shelf one-pole coefficient )
   f64 lp1
@@ -91,10 +92,13 @@ ustruct: StringState
   f64 treble  ( fretted electric register, latched before pitch expression )
   f64 edge  f64 edge-g  f64 edge-rate  ( electric pick contact )
   f64 wrist  f64 wrist-rate  ( variation in expression vibrato )
+  f64 fret-offset  ( semitones, latched before pitch expression )
+  f64 fund-end  f64 fund-rate  f64 fund-g  ( first-mode excitation, one round trip )
   f64 flex-a  f64 pick1  f64 pick2  ( compliant pick release )
   f64 pu-g      ( pulse level: narrow pulses carry less energy )
   f64 pd        ( pluck comb delay, samples )
   f64 pk        ( pickup comb delay, samples )
+  f64 choke  ( stopped-string loss per second, latched at pick contact )
   f64 nz-env
   f64 nz-k
   f64 rng
@@ -179,7 +183,8 @@ ustruct: StringParams
   f64 piezo      ( an under-saddle piezo: the bridge force, mixed in )
   f64 symp       ( the open strings ringing in sympathy, 0..1 )
   f64 planes  ( guitar: secondary transverse motion, latched per pluck )
-  f64 palm  f64 stroke  f64 feedback  ( guitar articulation )
+  f64 fund
+  f64 palm  f64 stroke  f64 feedback  f64 whammy  f64 dead-vel  ( guitar articulation )
   f64 strum  ( guitar: signed ms between adjacent strings )
   f64 humanize  f64 fretless  f64 flex  ( fretless is bass only, flex guitar only )
   f64 slap-at    ( bass only: MIDI velocity threshold, zero keeps manual SLAP )
@@ -385,7 +390,9 @@ dsp: st-string | params:StringParams hz hand -- i |
 :: AP-NF 16.0 ;
 dsp: string-tune | state:StringState params:StringParams -- |
   params.sr | sr |
-  state.hz 20.0 4000.0 fclamp | hz |
+  ( Bridge travel in semitones, also on the control ticks after note-off.
+    Keep state.hz at the finger pitch so bends compose without accumulating. )
+  state.hz params.whammy state.fret-offset f+ 0.08333333333333333 f* exp2 f* 20.0 4000.0 fclamp | hz |
   sr hz f/ | n |
   6.283185307179586 hz f* sr f/ | w0 |
   w0 cos | cw |  w0 sin | sw |
@@ -394,17 +401,18 @@ dsp: string-tune | state:StringState params:StringParams -- |
     Retain the user's fundamental decay, lower the loss shelf knee. )
   state.treble state.wrist params.humanize fmin f* | stop |
   params.decay | t0 |
+  state.choke hz f/ | choke |
   ( Palm pressure takes energy out on every trip. High partials
     lose more at the bridge than the fundamental. )
   params.palm dup f* hz f/ | pressure |
-  -6.907755278982137 t0 hz f* f/ pressure 16.0 f* f- exp | glo |
+  -6.907755278982137 t0 hz f* f/ pressure 16.0 f* f- choke f- exp | glo |
   params.feedback 1.0 params.palm f- f* 5.0 f* hz f/ -> state.return-g
   state.accent 0.5 f> state.shp 0.5 f> and | popping |
   ( The popped wave loses energy at multiple contacts. Keep its upper
     partials alive longer in the loop between collisions. )
   params.hf-decay popping 3.3 1.0 select f* params.ref-hz hz f/ log2 params.hf-track f* exp2  f*  t0 fmin | t1 |
-  -6.907755278982137 t1 hz f* f/ pressure 48.0 f* f- exp | ghi |
-  -6.907755278982137 params.release hz f* f/ exp | grel |
+  -6.907755278982137 t1 hz f* f/ pressure 48.0 f* f- choke 2.15 f* f- exp | ghi |
+  -6.907755278982137 params.release hz f* f/ state.lift-loss f* choke f- exp | grel |
   -6.283185307179586 params.knee f* 1.0 stop 2.4 f* f+ f/ hz f* sr f/ exp 0.0 0.9999 fclamp | a |
   ( the shelf at w0: H = ghi + [glo - ghi] [1-a] / [1 - a e^-jw] )
   1.0 a cw f* f- | dr |  a sw f* | di |
@@ -438,7 +446,7 @@ dsp: string-tune | state:StringState params:StringParams -- |
     Keep the pickup positions and impedance on the original string.
     Slides still move the finger. Bass retains its existing mapping. )
   params.body-base 4.0 f< state.slid 0.5 f< and
-    state.stopped-hz 20.0 4000.0 fclamp hz select | stopped |
+    state.stopped-hz state.hz select 20.0 4000.0 fclamp | stopped |
   params stopped params.hand st-fret | ratio |
   params.pickup ratio f* 0.5 fmin n f* 1.0 fmax -> state.pk
   ( the pickups' taps: each coil sees the string at its own point, a
@@ -540,6 +548,29 @@ dsp: string-note-on | ctx:Ctx state:StringState params:StringParams -- |
   -375.0 params.inv-sr f* exp -> state.decay-hit
   slapping  params ctx.hz 20.0 4000.0 fclamp params.hand st-string params.n-str 0.5 f* f>=  and | pop |
   pop 1.0 accent 0.285 params.shape select select -> state.shp
+  ( A loose fretting hand absorbs the wave on every trip. Keep the
+    attack and vary the pressure independently from pick velocity. )
+  params.dead-vel 0.5 f+ floor | limit |
+  limit 0.0 f> ctx.vel 127.0 f* 0.5 f+ floor limit f<= and leg not and | dead |
+  dead [
+    43.0 pressure amount f* 18.0 f* f+ -> state.choke
+    ( The pitched wave is the attack. Suppress the added pick scrape,
+      winding noise and finger lift on this already stopped string. )
+    0.0 -> state.edge
+    0.0 -> state.rub
+    0.0 -> state.lift
+  ] [ 0.0 -> state.choke ] ifte
+  ( The fretting hand rolls off the chord. Each finger takes a different
+    time to settle on the string, then absorbs energy at its own rate.
+    Keep the gate immediate for feedback and note expression. )
+  params.body-base 4.0 f< dead not and amount 0.0 select | loosen |
+  0.0 -> state.stop-at
+  0.012 aim 0.011 f* f+ loosen f* params.sr f* -> state.lift-lag
+  1.0 pressure 0.36 f* loosen f* f+ -> state.lift-loss
+  ( A stopped string pulls slightly sharp under finger pressure. Keep
+    this separate from fret selection, slides and bridge motion. )
+  params.body-base 4.0 f< state.trem-depth 0.0 f> and dead not and
+    pressure 0.026 f* 0.009 f+ amount f* 0.0 select -> state.fret-offset
   leg state.planes params.planes select -> state.planes
   state params string-tune
   ( A fresh stroke sets the pick angle. Hammer-ons keep both waves.
@@ -560,7 +591,12 @@ dsp: string-note-on | ctx:Ctx state:StringState params:StringParams -- |
     state.si | si |
     params.body 3.5 f> si 2.5 f< and
       si 1.5 f< si 1.0 f+ 0.0 select si select | rank |
-    params.strum 0.0 f< params.n-str 1.0 f- rank f- rank select
+    params.n-str 1.0 f- | span |
+    params.strum 0.0 f< span rank f- rank select | order |
+    ( Accelerate across the chord. Keep both ends fixed and the
+      jitter smaller than the shortest interval between neighbours. )
+    order span order f- f* span f/ | arc |
+    order arc 0.31 reach 0.11 f* f+ amount f* f* f+
       params.strum fabs f* 0.001 f* params.sr f* 0.5 f+ floor fneg -> state.et
   ] [ ] ifte
   leg state.board 0.5 f> and state.dl state.dl-tgt select -> state.dl
@@ -582,12 +618,18 @@ dsp: string-note-on | ctx:Ctx state:StringState params:StringParams -- |
   leg state.vib-t 0.0 select -> state.vib-t
   leg state.vib 0.0 select -> state.vib
   ctx.vel 0.0001 1.0 fclamp log2 1.3 f* exp2 | a |
-  leg  a  up HAMMER-AMP PULL-AMP select f*  a  select  1.0 force 0.085 f* f+ f* -> state.amp
+  leg  a  up HAMMER-AMP PULL-AMP select f*  dead a 1.32 f* a select  select  1.0 force 0.085 f* f+ f* -> state.amp
+  ( A shallow pick can barely catch a string. Couple contact width,
+    force and the edge scrape instead of dropping a programmed note. )
+  params.stroke fabs params.strum fabs 1.0 fmin fmax | sweep |
+  params.body-base 4.0 f< leg not and dead not and sweep amount f* 0.0 select | rake |
+  aim -0.62 fmin -0.62 f- 2.0 f* rake f* | skim |
+  state.amp 1.0 skim f+ force 0.18 f* rake f* f+ 0.09 fmax f* -> state.amp
   ( width: soft at low velocity, sharp at high; a fingertip twice as soft )
   ( A broad thumb stroke and a short popped release. Vary contact
     width and position together once per stroke. )
   pop accent 0.16 POP-SOFT select accent 4.6 drift 0.38 f* f+ params.soft select select | ms |
-  ms 1.0 force 0.19 f* f- f* 0.001 f* params.sr f*  params.ref-hz ctx.hz 20.0 4000.0 fclamp f/ fsqrt f*
+  ms 1.0 pressure rake f* params.flex f* 0.54 f* f+ f* 1.0 force 0.19 f* f- f* 0.001 f* params.sr f*  params.ref-hz ctx.hz 20.0 4000.0 fclamp f/ fsqrt f*
     1.4 ctx.vel 0.8 f* f-  f*  leg 2.0 1.0 select f*  1.0 fmax | wid |
   ( Upstrokes clear sooner and nearer the bridge. A hammer has no pick. )
   leg 0.0 params.stroke select | stroke |
@@ -605,13 +647,24 @@ dsp: string-note-on | ctx:Ctx state:StringState params:StringParams -- |
   2.0 params.soft f/ fsqrt 0.5 4.0 fclamp -> state.pu-g
   ctx.hz 20.0 4000.0 fclamp | hz |
   accent pop 0.095 0.218 select drift 0.023 f* f+ params.pos select reach 0.018 treble 0.045 f* f+ f* f+ stroke 0.022 f* f+ 0.001 fmax params hz params.hand st-fret f* 0.5 fmin  params.sr hz f/ f* -> state.pd
+  ( Reinforce the first mode with one broad displacement opposite the
+    pick. Align its centre half a period after the pick centre. The
+    waveguide alone carries the decay. Leave dead strokes alone. )
+  0.0 -> state.fund-end
+  params.fund 0.0 f> dead not and leg not and [
+    hz params.inv-sr f* | rate |
+    state.pd 1.0 state.inv-w f/ f+ 0.5 f* | start |
+    start 1.0 rate f/ f+ -> state.fund-end
+    rate -> state.fund-rate
+    params.fund state.pd rate f* 0.32 fmin f* 3.6 f* state.amp f* -> state.fund-g
+  ] [ ] ifte
   ( a pluck with frets in reach [a pop] is as far as a finger can pull,
     counted in gaps, never more than the free pluck )
   accent manual-frets or
     ctx.vel dup f* POP-REACH-V f* POP-REACH f+ state.ch f*  state.pd state.amp f* 0.000001 fmax f/  1.0 fmin
     1.0
   select -> state.pg
-  leg 0.3 1.0 select -> state.nz-env
+  dead 0.0 leg 0.3 1.0 select select -> state.nz-env
   -1.0  0.002 wid params.inv-sr f* f+  params.sr f*  f/ exp -> state.nz-k
   state.rng& ctx.chan 3.0 f+ rand-seed-once
   state.sl-rng& ctx.chan 11.0 f+ rand-seed-once
@@ -620,7 +673,8 @@ dsp: string-note-on | ctx:Ctx state:StringState params:StringParams -- |
 dsp: string-note-off | ctx state:StringState params -- |
   state.lift state.rub fmax -> state.rub
   ( A short note may finish before the pick reaches it. )
-  state.et 0.0 f< [ 0.0 -> state.amp ] [ ] ifte
+  state.et 0.0 f< [ 0.0 -> state.amp  0.0 -> state.fund-end ] [ ] ifte
+  state.age state.lift-lag f+ -> state.stop-at
   0.0 -> state.gate
 ;
 
@@ -724,7 +778,10 @@ dsp: string-excite | state:StringState params:StringParams -- e |
   state.tg 1.0 f>  ta tb f-  t iw st-pulse td iw st-pulse f- state.pu-g f*  select | pu |
   pl state.pg f* pu f- state.shp f* pu f+  state.amp f*
   state.rng& rand-b state.nz-env f* params.noise state.accent 0.055 f* f+ f* state.amp f*  f+
-  | raw |
+  | pick |
+  t state.fund-end f< [
+    pick state.fund-end t f- state.fund-rate st-pulse state.fund-g f* f-
+  ] [ pick ] ifte | raw |
   state.nz-env state.nz-k f* -> state.nz-env
   state.flex-a 1.0 f< [
     state.pick1 raw state.pick1 f- state.flex-a f* f+ | p1 |
@@ -789,8 +846,9 @@ dsp: st-loop | io ctx:Ctx state:StringState params:StringParams -- |
   ( loss )
   state.la | a |
   state.gate 0.5 f> | held |
-  held state.g-hi state.g-rel select | gh |
-  held state.g-dif 0.0 select | gd |
+  held t state.stop-at f< or | ringing |
+  ringing state.g-hi state.g-rel select | gh |
+  ringing state.g-dif 0.0 select | gd |
   1.0 a f- rr f*  a state.lp1 f* f+ | s |
   s -> state.lp1
   rr gh f*  s gd f* f+ | lp |
@@ -895,7 +953,7 @@ dsp: gt-cross | io ctx state:StringState params:StringParams |
     ( Recover 32% of the shelf loss at high frequencies. Keep a little
       damping at the bottom, and bound the combined gain below unity. )
     state.g-dif 0.64 f* 0.99999 high f- fmin | diff |
-    state.gate 0.5 f> x high f* lp diff f* f+ x state.g-rel f* select
+    state.gate 0.5 f> state.age 1.0 f- state.stop-at f< or x high f* lp diff f* f+ x state.g-rel f* select
       state.apc state.side-x& state.side-y& st-disperse | back |
     ( As the pick slips, its contact rolls across the string. The
       lateral force follows the normal force with a short lag. )
