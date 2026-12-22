@@ -9,12 +9,38 @@
 include "../../kernels/06-voices/string_body.fy"
 include "../lib/manifest.fy"
 
+( The host restores guitar constants before derive. High-G ukulele
+  G4 C4 E4 A4 uses ascending pitch order for fret and sympathetic
+  string selection. Body index 4 + base 3 is the small box at row 7. )
+dsp: gt-tuning | ctx state params:StringParams |
+  params.body 3.5 f> | uke |
+  uke 261.6255 params.o1 select -> params.o1
+  uke 329.6275 params.o2 select -> params.o2
+  uke 391.9954 params.o3 select -> params.o3
+  uke 440.0 params.o4 select -> params.o4
+  uke 1000000000.0 params.o5 select -> params.o5
+  uke 1000000000.0 params.o6 select -> params.o6
+  uke 4.0 params.n-str select -> params.n-str
+  uke 3.0 params.body-base select -> params.body-base
+  uke 261.6255 params.ref-hz select -> params.ref-hz
+  uke 261.6255 params.b-ref select -> params.b-ref
+  uke 0.05625 params.out-g select -> params.out-g
+;
+
+dsp: gt-voice | io ctx state params |
+  io ctx state params call: st-loop
+  io ctx state params call: gt-cross
+  io ctx state params call: st-pickup
+;
+
 : manifest
   "Fretwire Guitar" voice-sample machine*
-  "k-string-voice"       render!
+  "gt-voice" render!
+  "k-string-voice" StringParams.planes render-lite!
   "string-note-on"       note-on!
   "string-note-off"      note-off!
   "string-note-expr"     note-expr!
+  "gt-tuning" derive!
   "string-block-prepare" block-prepare!
   "string-control" 64    control!
   6 voices!
@@ -26,6 +52,7 @@ include "../lib/manifest.fy"
   FwBody.size FW-RING-BYTES + shared-size!
   "fw-body-render" 1 shared!
   StringState.tens voice-level!
+  "lateral" StringState.side-buf StringState.side-len 0.03 buffer
   "ring" StringState.buf StringState.buf-len 0.03 buffer
   ( a six-string guitar in standard tuning; HF DEC, SOFT, THUMP and B
     are stated at its low E )
@@ -57,6 +84,7 @@ include "../lib/manifest.fy"
   "PLUCK" "SHAPE"  "gt-shape"  StringParams.shape  0.0 1.0 0.4   curve-lin knob
   "PLUCK" "NOISE"  "gt-noise"  StringParams.noise  0.0 1.0 0.15  curve-pow knob
   "PLUCK" "HAND" "gt-hand"   StringParams.hand   0.0 12.0 0.0  curve-lin knob
+  "PLUCK" "FLEX" "gt-flex" StringParams.flex 0.0 1.0 0.0 curve-lin knob
   "PLUCK" 3 strip
 
   "PICKUPS" "NECK"  "gt-pickup" StringParams.pickup 0.04 0.5 0.24  curve-lin knob
@@ -77,7 +105,7 @@ include "../lib/manifest.fy"
   "WIRING" 2 strip
 
   "BODY" "BODY" "gt-body" StringParams.body 0.0 switch
-    "SOLID" 0.0 opt  "SEMI" 1.0 opt  "HOLLOW" 2.0 opt  "ACOUSTIC" 3.0 opt  as-list span-rows
+    "SOLID" 0.0 opt  "SEMI" 1.0 opt  "HOLLOW" 2.0 opt  "ACOUSTIC" 3.0 opt  "UKULELE" 4.0 opt  as-list span-rows
   "BODY" "COUPLE" "gt-couple" StringParams.couple 0.0 2.0 1.0 curve-lin knob
   "BODY" "AIR"    "gt-air"    StringParams.air    0.0 1.0 0.0 curve-pow knob
   "BODY" "PIEZO"  "gt-piezo"  StringParams.piezo  0.0 1.0 0.0 curve-pow knob
@@ -90,11 +118,14 @@ include "../lib/manifest.fy"
     "AUTO" 0.0 opt  "BEND" 1.0 opt  "SLIDE" 2.0 opt  as-list
   "FEEL" "SLIDE" "gt-slide" StringParams.slide 0.0 1.0 0.4 curve-lin knob
   "FEEL" "LEVEL" "gt-level" StringParams.level 0.0 1.0 0.5 curve-pow knob
+  "FEEL" "HUMANIZE" "gt-humanize" StringParams.humanize 0.0 1.0 0.0 curve-lin knob
   "FEEL" 3 strip
 
-  "VIBRATO" "RATE"  "gt-vibrate"  StringParams.vib-rate  2.0 9.0 5.0 curve-lin knob
-  "VIBRATO" "DEPTH" "gt-vibdepth" StringParams.vib-depth 0.0 2.0 0.8 curve-lin knob
-  "VIBRATO" 1 strip
+  "TOUCH" "VIB RATE"  "gt-vibrate"  StringParams.vib-rate  2.0 9.0 5.0 curve-lin knob
+  "TOUCH" "VIB DEP" "gt-vibdepth" StringParams.vib-depth 0.0 2.0 0.8 curve-lin knob
+  "TOUCH" "STRUM" "gt-strum" StringParams.strum -12.0 12.0 0.0 curve-lin knob
+  "TOUCH" "PLANES" "gt-planes" StringParams.planes 0.0 1.0 0.0 curve-lin knob
+  "TOUCH" 2 strip
 
   "PLAY" page
     1.0 row
@@ -102,7 +133,7 @@ include "../lib/manifest.fy"
       1.0 cell  "PLUCK" 1.0 item
     1.0 row
       1.0 cell  "FEEL" 1.0 item
-      0.5 cell  "VIBRATO" 1.0 item
+      0.75 cell  "TOUCH" 1.0 item
   "GUITAR" page
     1.0 row
       1.2 cell  "PICKUPS" 1.0 item

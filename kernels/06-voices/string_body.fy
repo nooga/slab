@@ -43,52 +43,57 @@ include "../10-physical/modal.fy"
 
 ( The bodies.  0-3 a guitar's: SOLID, SEMI [a centre block], HOLLOW [an
   archtop] and ACOUSTIC [a flat-top]; 4-6 a bass's: SOLID, HOLLOW,
-  ACOUSTIC.  Per body, 8 low modes: Hz, Q, peak coupling to the low
+  ACOUSTIC.  7 is a compact ukulele.  Per body, 8 low modes: Hz, Q, peak coupling to the low
   string [x 1e-4: the share of the string's wave the bridge passes on at
   resonance], radiation weight [x 0.01, signed: a back plate moves
   against the top].  Then the dense modes: from, to [Hz], Q, coupling,
   radiation.  The low modes follow published guitar mobility and
   radiation measurements in shape, not any one instrument. )
-table: fw-bf 56  f>i [
+table: fw-bf 64  f>i [
   148 232 330 410 520 640 790 960
   118 190 255 330 420 520 640 780
   108 175 228 296 380 470 575 700
    98 196 228 285 380 455 540 660
    98 176 262 345 430 560 720 900
    88 140 205 275 360 450 560 690
-   72 128 178 240 310 400 500 620  620 ] swap qnth i>f ;
-table: fw-bq 56  f>i [
+   72 128 178 240 310 400 500 620
+  205 358 480 583 730 910 1120 1350  1350 ] swap qnth i>f ;
+table: fw-bq 64  f>i [
   60 70 80 80 90 90 100 100
   30 35 40 40 45 45 50 50
   25 28 32 35 38 40 42 45
   18 22 30 30 35 35 40 40
   60 70 80 80 90 90 100 100
   25 28 32 35 38 40 42 45
-  16 20 26 30 32 35 38 40  40 ] swap qnth i>f ;
-table: fw-bb 56  f>i [
+  16 20 26 30 32 35 38 40
+  14 19 23 25 27 30 32 35  35 ] swap qnth i>f ;
+table: fw-bb 64  f>i [
    30  50  20  25  15  15  10  10
    60 110  80  70  60  50  40  35
   100 180 120 100  90  70  60  50
   220 400 160 140 130 110  90  80
    40  30  20  20  15  12  10  10
   120 200 120 100  80  70  60  50
-  250 400 180 150 130 110  90  80  80 ] swap qnth i>f ;
-table: fw-br 56  f>i [
+  250 400 180 150 130 110  90  80
+  190 310 170 150 110 100 85 75  75 ] swap qnth i>f ;
+table: fw-br 64  f>i [
     5   4  -3   3  -2   2  -2   2
    40  60 -35  30 -25  20 -18  15
    70  90 -50  45 -40  30 -25  20
   100 100 -40  50 -45  35 -30  25
     5   4  -3   3  -2   2  -2   2
    70  90 -50  45 -40  30 -25  20
-  100 100 -50  50 -40  35 -30  25  25 ] swap qnth i>f ;
-table: fw-bd 35  f>i [
+  100 100 -50  50 -40  35 -30  25
+  88 100 -50 53 -38 33 -28 26  26 ] swap qnth i>f ;
+table: fw-bd 40  f>i [
   1100 5000 60  6  1
    950 5000 35 25  5
    850 5000 28 40  7
    800 6000 20 60 10
   1000 4000 60  5  1
    850 4500 28 40  7
-   750 5000 20 60 10  10 ] swap qnth i>f ;
+   750 5000 20 60 10
+  1450 8100 18 42 8  8 ] swap qnth i>f ;
 ( AIR and PIEZO at 1 sit near the pickups at LEVEL's level on an
   acoustic body: the scale from the body's units to the pickups'. )
 :: AIR-K 2500.0 ;

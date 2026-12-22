@@ -6,6 +6,11 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Fretwire Guitar gains pick flex, humanize, adjustable upstrokes and
+  downstrokes, a high-G ukulele body and six electric and acoustic presets.
+  Bends now stay on the original guitar string as pitch rises. Turn up
+  PLANES for two coupled directions of string vibration on held notes.
+
 - Fretwire Bass is now Knuckle Bass. Existing songs still load.
   Velocity can switch fingerstyle to thumb slap or pop. Pops now rattle against four modeled frets.
   HUMANIZE adds small variations in touch, finger noise and a hint of
