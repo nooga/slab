@@ -276,11 +276,6 @@ pub fn draw(ui: *Ui, r_legacy: c.rl.Rectangle, device: ?*Track, track_idx: ?usiz
     const minimap = if (overflow) area.cutBottom(MINIMAP_H) else Rect{};
     const max_scroll = @max(0, content_w - area.w);
 
-    // Horizontal scroll: trackpad h-swipe, or Shift+wheel.
-    if (area.contains(ui.in.ix(), ui.in.iy())) {
-        const wheel: f32 = if (ui.in.wheel_x != 0) ui.in.wheel_x else if (ui.in.shift) ui.in.wheel_y else 0;
-        bay_scroll_x -= @intFromFloat(@round(wheel * 40));
-    }
     bay_scroll_x = std.math.clamp(bay_scroll_x, 0, max_scroll);
 
     // Frozen: its machines don't play, so they don't take edits either
@@ -401,6 +396,14 @@ pub fn draw(ui: *Ui, r_legacy: c.rl.Rectangle, device: ?*Track, track_idx: ?usiz
         menu.tip(ui, btn, "Play the machines again (right-click the track's name: Freeze again)");
     }
 
+    // Horizontal scroll: trackpad h-swipe, or Shift+wheel.
+    if (!ui.sample_pan and area.contains(ui.in.ix(), ui.in.iy())) {
+        const wheel: f32 = if (ui.in.wheel_x != 0) ui.in.wheel_x else if (ui.in.shift) ui.in.wheel_y else 0;
+        if (wheel != 0) {
+            bay_scroll_x = std.math.clamp(bay_scroll_x - @as(i32, @intFromFloat(@round(wheel * 40))), 0, max_scroll);
+            ui.animate();
+        }
+    }
     if (overflow) drawMinimap(ui, minimap, area.w, content_w, max_scroll, inst_w, t, is_bus);
     return result;
 }

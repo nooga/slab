@@ -2017,7 +2017,7 @@ fn limits(content_beats: f64, timeline_w: f32) timeline.Limits {
 fn handleWheel(zone: c.rl.Rectangle, timeline_x0: f32, content_beats: f64, timeline_w: f32, m: pane.Mouse) void {
     if (!pane.contains(zone, m.x, m.y)) return;
     if (m.y < zone.y + overviewH()) return;
-    view.wheel(timeline_x0, zone.y, m, gesture.mods(), limits(content_beats, timeline_w), c.rl.GetTime());
+    view.wheel(m, gesture.mods(), limits(content_beats, timeline_w), c.rl.GetTime());
     view.pinchZoom(timeline_x0, zone.y, m, gesture.mods(), limits(content_beats, timeline_w), c.rl.GetTime());
 }
 

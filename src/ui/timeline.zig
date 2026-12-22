@@ -26,8 +26,14 @@ pub const WHEEL_STEP: f32 = 30;
 /// the OS before the panes run.
 pub var pinch: f32 = 0;
 
-pub fn zoomFactor(w: f32) f32 {
-    return std.math.clamp(1.0 + w * 0.12, 0.5, 2.0);
+pub fn pinchFactor() f32 {
+    return std.math.clamp(1.0 + pinch, 0.5, 2.0);
+}
+
+/// Horizontal views accept either scroll axis. Ignore momentum during a pinch.
+pub fn panPixels(dx: f32, dy: f32) f32 {
+    if (pinch != 0) return 0;
+    return -(if (dx != 0) dx else dy) * WHEEL_STEP;
 }
 
 /// Zoom limits and which axes the view has.
@@ -36,7 +42,7 @@ pub const Limits = struct {
     max_ppb: f32,
     /// The view scrolls vertically (tracks, pitch rows).
     vertical: bool = true,
-    /// ⌥-wheel zooms row height within this range; null: it doesn't.
+    /// ⌥-pinch zooms row height within this range; null: it doesn't.
     rows: ?[2]f32 = null,
 };
 
@@ -99,7 +105,7 @@ pub const View = struct {
     /// over the view.
     pub fn pinchZoom(v: *View, x0: f32, y0: f32, m: pane.Mouse, md: gesture.Mods, lim: Limits, now: f64) void {
         if (pinch == 0) return;
-        const f = std.math.clamp(1.0 + pinch, 0.5, 2.0);
+        const f = pinchFactor();
         if (md.alt) {
             const rr = lim.rows orelse return;
             v.zoomRows(f, m.y - y0, rr[0], rr[1]);
@@ -109,19 +115,11 @@ pub const View = struct {
         v.last_scroll = now;
     }
 
-    /// The wheel (docs/31 §View): it scrolls; ⇧ scrolls time; ⌘ zooms
-    /// time and ⌥ zooms rows around the pointer. `x0`/`y0`: the view's
-    /// top-left on screen. The caller checks the pointer is over the view.
-    pub fn wheel(v: *View, x0: f32, y0: f32, m: pane.Mouse, md: gesture.Mods, lim: Limits, now: f64) void {
-        if (m.wheel_x == 0 and m.wheel_y == 0) return;
-        const w: f32 = if (m.wheel_y != 0) m.wheel_y else m.wheel_x;
-        if (md.cmd) {
-            v.zoomTime(zoomFactor(w), m.x - x0, lim);
-        } else if (md.alt) {
-            const rr = lim.rows orelse return;
-            v.zoomRows(zoomFactor(w), m.y - y0, rr[0], rr[1]);
-        } else if (md.shift or !lim.vertical) {
-            v.scroll_x -= (if (m.wheel_x != 0) m.wheel_x else m.wheel_y) * WHEEL_STEP;
+    /// Swipe or wheel to pan. Shift redirects a vertical wheel to time.
+    pub fn wheel(v: *View, m: pane.Mouse, md: gesture.Mods, lim: Limits, now: f64) void {
+        if (pinch != 0 or (m.wheel_x == 0 and m.wheel_y == 0)) return;
+        if (md.shift or !lim.vertical) {
+            v.scroll_x += panPixels(m.wheel_x, m.wheel_y);
         } else {
             v.scroll_x -= m.wheel_x * WHEEL_STEP;
             v.scroll_y -= m.wheel_y * WHEEL_STEP;
@@ -142,7 +140,7 @@ pub const Cursor = struct {
 
 /// The minimap's window over the whole content (docs/31 §View): drag it
 /// to pan, press outside it to jump there and keep dragging, drag its
-/// edges to zoom, wheel over it to zoom around that beat. The caller
+/// edges or pinch to zoom, swipe to pan. The caller
 /// draws the content into `inner` first.
 pub const Overview = struct {
     grab: Grab = .none,
@@ -198,13 +196,20 @@ pub const Overview = struct {
         if ((over and (on_edge_l or on_edge_r)) or o.grab == .left or o.grab == .right)
             pane.requestCursor(c.rl.MOUSE_CURSOR_RESIZE_EW, 2);
 
-        if (over and (m.wheel_x != 0 or m.wheel_y != 0) and o.grab == .none) {
-            const w: f32 = if (m.wheel_y != 0) m.wheel_y else m.wheel_x;
-            const beat = lo + (m.x - inner.x) / k;
-            v.px_per_beat = std.math.clamp(v.px_per_beat * zoomFactor(w), lim.min_ppb, @max(lim.min_ppb, lim.max_ppb));
-            v.scroll_x = beat * v.px_per_beat - (m.x - vx) / vw * view_w;
-            v.last_scroll = now;
-            return;
+        if (over and o.grab == .none) {
+            if (pinch != 0) {
+                const beat = lo + (m.x - inner.x) / k;
+                const anchor = std.math.clamp((m.x - vx) / vw, 0, 1);
+                v.px_per_beat = std.math.clamp(v.px_per_beat * pinchFactor(), lim.min_ppb, @max(lim.min_ppb, lim.max_ppb));
+                v.scroll_x = beat * v.px_per_beat - anchor * view_w;
+                v.last_scroll = now;
+                return;
+            }
+            if (m.wheel_x != 0 or m.wheel_y != 0) {
+                v.scroll_x += panPixels(m.wheel_x, m.wheel_y);
+                v.last_scroll = now;
+                return;
+            }
         }
 
         if (o.grab != .none) {
@@ -471,29 +476,35 @@ test "zoom keeps the beat under the pointer" {
     try testing.expectApproxEqAbs(before, v.xToBeat(0, 250), 1e-6);
 }
 
-test "the wheel: scroll, shift scrolls time, cmd zooms time, alt zooms rows" {
+test "swipes only pan, pinch zooms time, option pinch zooms rows" {
     const lim = Limits{ .min_ppb = 4, .max_ppb = 96, .rows = .{ 6, 24 } };
     var m = std.mem.zeroes(pane.Mouse);
     m.x = 100;
     m.y = 50;
     m.wheel_y = 1;
     var v = View{ .px_per_beat = 20, .scroll_x = 200, .scroll_y = 200, .row_h = 10 };
-    v.wheel(0, 0, m, .{}, lim, 0);
+    v.wheel(m, .{}, lim, 0);
     try testing.expectEqual(@as(f32, 200), v.scroll_x);
     try testing.expectEqual(@as(f32, 170), v.scroll_y);
-    v.wheel(0, 0, m, .{ .shift = true }, lim, 0);
+    v.wheel(m, .{ .shift = true }, lim, 0);
     try testing.expectEqual(@as(f32, 170), v.scroll_x);
-    v.wheel(0, 0, m, .{ .cmd = true }, lim, 0);
-    try testing.expect(v.px_per_beat > 20);
-    v.wheel(0, 0, m, .{ .alt = true }, lim, 0);
-    try testing.expect(v.row_h > 10);
+    v.wheel(m, .{ .cmd = true }, lim, 0);
+    try testing.expectEqual(@as(f32, 20), v.px_per_beat);
+    v.wheel(m, .{ .alt = true }, lim, 0);
+    try testing.expectEqual(@as(f32, 10), v.row_h);
     // No vertical axis: a vertical wheel scrolls time.
     var a = View{ .px_per_beat = 20, .scroll_x = 200 };
-    a.wheel(0, 0, m, .{}, .{ .min_ppb = 4, .max_ppb = 96, .vertical = false }, 0);
+    a.wheel(m, .{}, .{ .min_ppb = 4, .max_ppb = 96, .vertical = false }, 0);
     try testing.expectEqual(@as(f32, 170), a.scroll_x);
     try testing.expectEqual(@as(f32, 0), a.scroll_y);
-    // No rows: ⌥ does nothing.
-    a.wheel(0, 0, m, .{ .alt = true }, .{ .min_ppb = 4, .max_ppb = 96 }, 0);
+    pinch = 0.25;
+    defer pinch = 0;
+    v.pinchZoom(0, 0, m, .{}, lim, 0);
+    try testing.expectEqual(@as(f32, 25), v.px_per_beat);
+    v.pinchZoom(0, 0, m, .{ .alt = true }, lim, 0);
+    try testing.expectEqual(@as(f32, 12.5), v.row_h);
+    // No rows: ⌥-pinch does nothing.
+    a.pinchZoom(0, 0, m, .{ .alt = true }, .{ .min_ppb = 4, .max_ppb = 96 }, 0);
     try testing.expectEqual(@as(f32, 170), a.scroll_x);
 }
 

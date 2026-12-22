@@ -203,8 +203,8 @@ cell|1.6|HPF*4/EG*1                    # short display under a taller HPF
   machine's data: FM-86's table lives in `fm86_algo.fy`.
 
 - Sampler’s `waveform-display` shows the selected zone and its velocity
-  range. Scroll over the waveform to zoom around the pointer. Shift-scroll
-  or scroll horizontally to pan. FIT restores the full sample. ZERO snaps
+  range. Pinch over the waveform to zoom around the pointer. Scroll on
+  either axis to pan. The − and + buttons zoom around the center. FIT restores the full sample. ZERO snaps
   drags to the nearest zero crossing within 256 source frames. Drag the
   lower green handles to trim START and STOP. The upper handles set the
   loop. AUTO follows embedded points when present and shows them locked.
@@ -224,8 +224,8 @@ cell|1.6|HPF*4/EG*1                    # short display under a taller HPF
   triggered zones. Click a block to select it or step through individual
   regions with the header arrows, including takes that share a name.
   FOLLOW selects incoming hits. Editing in the map turns FOLLOW off.
-  Scroll to zoom around the pointer and Shift-scroll to pan. FIT frames
-  the mapped range again.
+  Pinch to zoom around the pointer and scroll to pan. The − and +
+  buttons zoom around the center. FIT frames the mapped range again.
   - Drag the selected block to move it and its root. Shift-drag its body
     to move all layers on that exact key range, including release samples.
     Alternating takes with the same range and root move together.

@@ -15,17 +15,17 @@ these rules.
   cursor is not in content, zoom around the playhead. If playback is not
   relevant, zoom around the viewport center.
 - **Minimap controls navigate, not edit.** Click and drag move the
-  viewport window. Wheel zooms the controlled content around the cursor
+  viewport window. Pinching zooms the controlled content around the cursor
   beat/time represented by the minimap.
-- **The wheel scrolls; ⌘ zooms.** One rule in every timeline
+- **Scroll to pan and pinch to zoom.** One rule in every timeline
   (`ui/timeline.zig`, docs/31 §View):
   - Wheel / two-finger swipe: scroll both axes. An editor with no
     vertical axis (the audio editor) scrolls time with either.
   - ⇧-wheel: scroll time (a mouse wheel's horizontal).
-  - ⌘-wheel: time zoom around the pointer.
-  - ⌥-wheel: height zoom around the pointer where rows zoom (the piano
+  - Pinch: time zoom around the pointer.
+  - ⌥-pinch: height zoom around the pointer where rows zoom (the piano
     roll's pitch rows; track height is later).
-  - Wheel over a minimap: time zoom around the beat under the pointer.
+  - Pinch over a minimap: time zoom around the beat under the pointer.
 - **Selection is cheap, editing is explicit.** A single click selects.
   Drag edits only after the drag owner is claimed. Double-click creates
   or opens. Destructive actions require an explicit key or command.
@@ -75,8 +75,7 @@ note expression) shares one grammar (`ui/gesture.zig`, docs/31
   loop; the arrangement's loop edges drag where the loop shows. Ticks and
   bar numbers come from the meter map in every editor.
 - **Minimaps** (all of them): drag the window to pan, press outside it
-  to jump there and keep dragging, drag its edges to zoom, wheel over it
-  to zoom.
+  to jump there and keep dragging, drag its edges or pinch to zoom, swipe to pan.
 
 ### Time selection
 
