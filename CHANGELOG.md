@@ -6,6 +6,10 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- New demo song **Knuckle Run Quartet** pairs the Knuckle Bass solo with
+  Fretwire Guitar, Rhodes and Session Kit. Open `songs/knuckle_run_quartet.slab`
+  to explore the arrangement and mix.
+
 - Fretwire Guitar gains pick flex, humanize, adjustable upstrokes and
   downstrokes, a high-G ukulele body and six electric and acoustic presets.
   Bends now stay on the original guitar string as pitch rises. Turn up
