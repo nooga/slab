@@ -7794,9 +7794,15 @@ fn executeEditCommand(
             changed = if (focus == .piano_roll) clip_editor.quantizeSelectedNotes(tracks, selected_clip.*, edit_snap) else false;
             if (changed) status.set("Quantized", .{});
         },
-        .humanize => {
-            changed = if (focus == .piano_roll) clip_editor.humanizeSelectedNotes(tracks, selected_clip.*, edit_snap) else false;
-            if (changed) status.set("Humanized", .{});
+        .humanize, .humanize_velocity => {
+            const velocity_only = command == .humanize_velocity;
+            changed = focus == .piano_roll and clip_editor.humanizeSelectedNotes(tracks, selected_clip.*, edit_snap, velocity_only);
+            if (changed) status.set("{s}", .{if (velocity_only) "Humanized velocity" else "Humanized"});
+        },
+        .mirror_time, .mirror_pitch => {
+            const time = command == .mirror_time;
+            changed = focus == .piano_roll and clip_editor.mirrorSelected(tracks, selected_clip.*, time);
+            if (changed) status.set("{s}", .{if (time) "Mirrored time" else "Mirrored pitch"});
         },
         .extract_groove => {
             if (selectedClipIsAudio(tracks, selected_clip.*)) {
