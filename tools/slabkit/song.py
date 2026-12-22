@@ -228,9 +228,16 @@ class Clip:
 
     # ── raw notes ────────────────────────────────────────────────────
 
-    def note(self, pitch, at, length=0.25, vel=100):
+    def note(self, pitch, at, length=0.25, vel=100, chance=100, chance_link=False):
         """One note; `at` and `length` in beats from the clip start."""
-        self.notes.append({"pitch": note(pitch), "start": float(at), "len": float(length), "vel": int(vel)})
+        if not 0 <= chance <= 100:
+            raise SlabError("note chance must be 0..100 percent")
+        event = {"pitch": note(pitch), "start": float(at), "len": float(length), "vel": int(vel)}
+        if chance != 100:
+            event["chance"] = round(chance)
+        if chance_link:
+            event["chance_link"] = True
+        self.notes.append(event)
         return self
 
     def chord(self, pitches, at, length, vel=90, strum=0.0):
@@ -528,6 +535,7 @@ class Clip:
         return {"type": "note", "name": self.name, "start": round(self.start, 6), "len": round(self.length, 6),
                 "notes": [{"pitch": n["pitch"], "start": round(n["start"], 5), "len": round(max(n["len"], 0.01), 5),
                            "vel": n["vel"],
+                           **{k: n[k] for k in ("chance", "chance_link") if k in n},
                            **({"expr": {d: [[b, v] if sh == "linear" and te == 0 else [b, v, sh, te]
                                             for b, v, sh, te in pts]
                                         for d, pts in n["expr"].items()}} if n.get("expr") else {})}

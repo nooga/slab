@@ -188,6 +188,7 @@ pub const Engine = struct {
     /// which a staged meter edit may be adopted.
     meter_last_bar: ?u32 = null,
     was_playing: bool = false,
+    chance_pass: u64 = 0,
     live_callback: bool = false,
     /// Where the last played block left the transport. Finding it elsewhere
     /// at the next block means the UI moved the playhead mid-play.
@@ -769,6 +770,7 @@ pub const Engine = struct {
         self.gate_snap = true;
         self.transport.tempo.commitImmediate();
         self.chase_pending = true;
+        self.chance_pass = 0;
         self.capture_start = start_sample;
         self.stop_released = false;
         defer self.offline_stop = null;
@@ -906,6 +908,7 @@ pub const Engine = struct {
                 self.chase_pending = true;
             }
             if (!self.was_playing) {
+                self.chance_pass = 0;
                 self.chase_pending = true;
                 // Unless tails are still ringing, mutes start where they stand.
                 if (!self.ringing) self.gate_snap = true;
@@ -1127,6 +1130,7 @@ pub const Engine = struct {
         // or past it when the playhead was seeked beyond the loop.
         self.release_pending = true;
         self.chase_pending = true;
+        self.chance_pass +%= 1;
         return next;
     }
 
@@ -1677,6 +1681,8 @@ pub const Engine = struct {
         const hand_back = !node.is_bus and !arp_on and t.note_fx.was_on;
         const id_mark = t.notes_on.next_id;
         const evs = scratch.events[lead..];
+        t.notes_on.chance_pass = self.chance_pass;
+        t.notes_on.track_index = ti;
         var n_events = lead + self.injectHeld(ti, evs, gatherEvents(snap, beat_start, beat_end, spb, frames, chase, b.jumped, t.notes_on, evs));
         t.noteSounding(scratch.events[lead..n_events]);
         const held_keys = self.heldOn(ti);
@@ -3305,6 +3311,7 @@ fn gatherEvents(
 
             var id: ?i32 = null;
             if (abs_on >= beat_start and abs_on < beat_end) {
+                if (!ledger.plays(note, abs_on)) continue;
                 // Starts here; a note shorter than a sample still gets its
                 // off after its on.
                 var on_fo = blockOffset(abs_on - beat_start, samples_per_beat, frames);
@@ -3341,7 +3348,7 @@ fn gatherEvents(
                 // it started with, up to its end, here if it ends here), or
                 // (chase) started now unless nearly over.
                 id = ledger.idOf(@intCast(si)) orelse endedId(ends[0..ledger_ends], si);
-                if (id == null and chase and (abs_off - beat_start) * samples_per_beat >= CHASE_MIN_SAMPLES and count < room) {
+                if (id == null and chase and ledger.plays(note, abs_on) and (abs_off - beat_start) * samples_per_beat >= CHASE_MIN_SAMPLES and count < room) {
                     const nid = ledger.newId();
                     if (ledger.add(.{ .on = abs_on, .off = abs_off, .id = nid, .si = @intCast(si), .ci = @intCast(ci), .pitch = note.pitch, .vel = note.velocity })) {
                         out[count] = .{
@@ -6385,4 +6392,35 @@ test "stop: a ring that never falls quiet fades at RING_MAX_S and doesn't come b
     transport.play();
     out = renderFor(eng, 0.1);
     for (out) |x| try testing.expectEqual(@as(f32, 0), x);
+}
+
+test "note chance skips complete pairs and rerolls linked attacks on wrap" {
+    var snap = makeSnap(&.{.{
+        .start = 0,
+        .len = 4,
+        .notes = &.{ .{ .start = 0, .len = 2, .pitch = 60 }, .{ .start = 0, .len = 2, .pitch = 67 } },
+    }});
+    var events: [MAX_EVENTS_PER_TRACK]machine.NoteEvent = undefined;
+    for (snap.notes[0..2]) |*note| {
+        note.chance = 50;
+        note.chance_link = true;
+    }
+    var played: usize = 0;
+    for (0..32) |pass| {
+        var ledger = note_ledger.Ledger{ .chance_pass = pass };
+        const starts = gatherEvents(&snap, 0, 1, 480, 480, false, false, &ledger, &events);
+        try std.testing.expect(starts == 0 or starts == 2);
+        played += starts;
+        try std.testing.expectEqual(starts, gatherEvents(&snap, 1, 2, 480, 480, false, false, &ledger, &events));
+        try std.testing.expectEqual(@as(usize, 0), ledger.n);
+        try std.testing.expectEqual(starts * 2, gatherEvents(&snap, 0, 2, 480, 960, false, false, &ledger, &events));
+    }
+    try std.testing.expect(played > 0 and played < 64);
+    var ledger = note_ledger.Ledger{};
+    for (snap.notes[0..2]) |*note| note.chance = 100;
+    try std.testing.expectEqual(@as(usize, 2), gatherEvents(&snap, 0, 1, 24000, 24000, false, false, &ledger, &events));
+    for (snap.notes[0..2]) |*note| note.chance = 0;
+    try std.testing.expectEqual(@as(usize, 2), gatherEvents(&snap, 0.5, 1, 24000, 12000, true, true, &ledger, &events));
+    try std.testing.expect(events[0].kind == .note_off and events[1].kind == .note_off);
+    try std.testing.expectEqual(@as(usize, 0), gatherFresh(&snap, 0.5, 1, 24000, 12000, true, &events));
 }

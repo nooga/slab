@@ -400,6 +400,8 @@ pub fn appendClip(alloc: std.mem.Allocator, out: *std.ArrayList(u8), t: *const t
         try appendFmt(alloc, out, "{{\"pitch\":{d},\"start\":{d},\"len\":{d},\"vel\":{d}", .{
             note.pitch, note.start_beat, note.length_beats, note.velocity,
         });
+        if (note.chance != 100) try appendFmt(alloc, out, ",\"chance\":{d}", .{note.chance});
+        if (note.chance_link) try out.appendSlice(alloc, ",\"chance_link\":true");
         if (note.hasExpression()) {
             try out.appendSlice(alloc, ",\"expr\":{");
             var first_dim = true;
@@ -1559,6 +1561,8 @@ fn applyClip(alloc: std.mem.Allocator, t: *track_mod.Track, co: std.json.ObjectM
                 .start_beat = if (objGet(no, "start")) |x| asF64(x) else 0,
                 .length_beats = if (objGet(no, "len")) |x| asF64(x) else 0,
                 .velocity = asU8(objGet(no, "vel") orelse continue),
+                .chance = if (objGet(no, "chance")) |v| @intFromFloat(std.math.clamp(asF64(v), 0, 100)) else 100,
+                .chance_link = if (objGet(no, "chance_link")) |v| v == .bool and v.bool else false,
             };
             if (objGet(no, "expr")) |ev| if (ev == .object) {
                 if (objGet(ev.object, "pitch")) |pv| if (pv == .array) {
@@ -1638,7 +1642,7 @@ test "project snapshot round-trips tracks clips notes and loop" {
     defer active_export = null;
     var clip = clip_mod.Clip.init("Clip A", 2.0, 4.0);
     clip.muted = true;
-    try clip.addNote(alloc, .{ .pitch = 64, .start_beat = 0.5, .length_beats = 1.25, .velocity = 91 });
+    try clip.addNote(alloc, .{ .pitch = 64, .start_beat = 0.5, .length_beats = 1.25, .velocity = 91, .chance = 37, .chance_link = true });
     try tracks[0].addClip(alloc, clip);
 
     var pool = audio_pool_mod.AudioPool.init(alloc);
@@ -1671,6 +1675,8 @@ test "project snapshot round-trips tracks clips notes and loop" {
     try std.testing.expect(loaded_buf[0].clips.items[0].muted);
     try std.testing.expectEqual(@as(usize, 1), loaded_buf[0].clips.items[0].notes().len);
     try std.testing.expectEqual(@as(u8, 64), loaded_buf[0].clips.items[0].notes()[0].pitch);
+    try std.testing.expectEqual(@as(u8, 37), loaded_buf[0].clips.items[0].notes()[0].chance);
+    try std.testing.expect(loaded_buf[0].clips.items[0].notes()[0].chance_link);
     try std.testing.expectEqual(@as(u8, 91), loaded_buf[0].clips.items[0].notes()[0].velocity);
     try std.testing.expectEqual(true, loaded_transport.loopEnabled());
     try std.testing.expectApproxEqAbs(@as(f64, 1.0), loaded_transport.loopStartBeats(), 0.0001);

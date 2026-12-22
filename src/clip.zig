@@ -81,6 +81,9 @@ pub const Note = struct {
     length_beats: f64,
     /// MIDI velocity (0..127).
     velocity: u8 = 100,
+    /// Percent chance per transport pass. Linked notes share the onset's draw.
+    chance: u8 = 100,
+    chance_link: bool = false,
     /// Transient UI flag — not persisted, not consumed by the engine.
     selected: bool = false,
     /// Pitch expression (docs/22 §Note expression): up to MAX_BEND points,
