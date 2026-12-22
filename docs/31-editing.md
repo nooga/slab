@@ -14,7 +14,7 @@ piano roll, join, insert and delete time, ⌥-drag duplicate, ⌘-drag to
 draw a clip; hearing notes as they are pressed and dragged, playing or
 not, a playable keyboard column, keys and notes lit while they sound.
 editing several note clips at once: tabs, ghosts, one song-time axis.
-docs/12 states those rules. Phase 5 (cross-clip tools, pinch) is later. docs/12 stays the interaction contract; as each phase lands,
+docs/12 states those rules. Native pinch navigation is available. docs/12 stays the interaction contract; as each phase lands,
 its rules move there and this doc keeps the plan and the reasons.
 
 ## What musicians expect (and other DAWs do)
@@ -22,8 +22,7 @@ its rules move there and this doc keeps the plan and the reasons.
 - **One grammar.** In Live, Bitwig, Logic and Reaper the arrangement and
   the editors share scroll, zoom, select, move, resize and duplicate.
   Learning one teaches the others.
-- **⌘-wheel or pinch zooms; the wheel scrolls.** Live: ⌘-scroll zooms,
-  ⌥-scroll sizes tracks; Logic: ⌘/⌥ scroll zoom; Bitwig: ⌘/pinch. Shift
+- **Pinch to zoom, scroll to pan.** Shift
   turns a mouse wheel horizontal, as macOS does everywhere. The trackpad
   pinch is built: `native_app.m` sums the OS magnify events, the app hands
   the total to `timeline.pinch` each frame and `View.pinchZoom` zooms time
@@ -91,9 +90,9 @@ note, a point, a warp marker.
 |---|---|
 | wheel / two-finger swipe | scroll both axes (an editor with no vertical axis scrolls time with either) |
 | ⇧-wheel | scroll time (a mouse wheel's horizontal) |
-| ⌘-wheel, pinch | zoom time around the pointer |
-| ⌥-wheel | zoom height around the pointer: piano-roll rows (track height later) |
-| wheel over the minimap | zoom time around the beat under the pointer |
+| pinch | zoom time around the pointer |
+| ⌥-pinch | zoom height around the pointer: piano-roll rows (track height later) |
+| minimap | pinch to zoom around a beat, scroll to pan |
 | drag the minimap's window | pan; press outside it jumps there and keeps dragging |
 | drag the minimap window's edges | zoom by setting the visible range |
 | `Z` | zoom to the selection (or the whole clip/song when nothing is) |
@@ -328,7 +327,7 @@ an empty lane draws a clip (a click makes one bar).
    notes.
 4. **Multi-clip editing** (built): tabs, ghosts, the song-time axis,
    focus by tab or ghost. Audio clips among them are later.
-5. Later: pinch zoom through a native gesture hook, cross-clip tools.
+5. Pinch zoom uses a native gesture hook.
 
 The accessibility tree (docs/32) leans on phase 1: one command table
 and one gesture layer give every element a known set of actions.

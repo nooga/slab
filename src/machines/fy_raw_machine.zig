@@ -352,6 +352,7 @@ comptime {
     std.debug.assert(gutter_key.len > keymap.NAME_MAX);
 }
 const mapping = @import("sampler_map.zig");
+const timeline = @import("../ui/timeline.zig");
 const AssetBinding = struct { ptr: usize = 0, len: usize = 0, sr: f64 = 0 };
 const AssetVersion = struct {
     bindings: [machine_desc.MAX_ASSETS]AssetBinding = @splat(.{}),
@@ -6809,6 +6810,8 @@ fn drawWaveformDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []cons
     if (edit and inner.h > 32) {
         var bar = inner.cutBottom(18);
         if (ui_ctl.button(ui, bar.cutRight(40), .{ "fit", ai }, null, .{ .label = "FIT", .flush = true })) view.* = .{};
+        if (ui_ctl.button(ui, bar.cutRight(20), "wave-plus", null, .{ .label = "+", .flush = true })) view.window(0.5, 0.5, 0, len);
+        if (ui_ctl.button(ui, bar.cutRight(20), "wave-minus", null, .{ .label = "-", .flush = true })) view.window(0.5, 2, 0, len);
         _ = ui_ctl.button(ui, bar.cutRight(48), .{ "snap", ai }, &self.wave_snap, .{ .label = "ZERO", .kind = .latch, .flush = true });
         const label = if (count > 1) "SLICE C4" else if (shot) "ONE SHOT" else if (!loop) "LOOP OFF" else if (file) "FILE LOOP" else "LOOP";
         var buf: [100]u8 = undefined;
@@ -6818,7 +6821,8 @@ fn drawWaveformDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []cons
     }
     if (edit and inner.contains(ui.in.ix(), ui.in.iy())) {
         const anchor = (ui.in.mx - @as(f32, @floatFromInt(inner.x))) / @as(f32, @floatFromInt(inner.w));
-        view.window(anchor, if (ui.in.shift) 1 else @exp2(-0.25 * ui.in.wheel_y), -0.1 * (if (ui.in.shift) ui.in.wheel_y else ui.in.wheel_x), len);
+        if (view.span < 1 or timeline.pinch != 0) ui.sample_pan = true;
+        if (!ui.in.down) view.window(anchor, 1.0 / timeline.pinchFactor(), timeline.panPixels(ui.in.wheel_x, ui.in.wheel_y) / @as(f32, @floatFromInt(inner.w)), len);
     }
     ui.clip(inner);
     defer ui.unclip();

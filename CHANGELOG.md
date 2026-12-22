@@ -6,6 +6,10 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Pinch to zoom and scroll to pan in Sampler, the arrangement, clip editors
+  and timeline minimaps. Option-pinch changes piano-roll row height. The
+  piano roll zooms in eight times further. Sampler also has − and + buttons.
+
 - Sampler’s new MAP view shows incoming hits and lets you move samples,
   edit key and velocity ranges, and set root notes. Shift-drag to move a
   stack of layers. Projects and presets keep your edits. On WAVE, drag

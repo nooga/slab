@@ -12,7 +12,7 @@
 //!   • Arrow keys         → nudge selected notes
 //!   • Shift+Up/Down     → move selected notes by octave
 //!   • Q / H / S          → quantize / humanize / snap to scale
-//!   • Wheel              → horizontal zoom around mouse
+//!   • Pinch              → horizontal zoom around mouse
 //!   • Shift+Wheel        → horizontal scroll
 //!
 //! Visuals:
@@ -216,7 +216,7 @@ fn rulerH() f32 {
 const MIN_NOTE_BEATS: f64 = 0.25;
 const MIN_FINE_NOTE_BEATS: f64 = 0.0625;
 const DEFAULT_NOTE_BEATS: f64 = 0.5;
-const PX_PER_BEAT_MAX: f32 = 96;
+const PX_PER_BEAT_MAX: f32 = 768;
 const ROW_H_MIN: f32 = 6;
 const ROW_H_MAX: f32 = 24;
 
@@ -1402,7 +1402,7 @@ fn limits(grid: c.rl.Rectangle, clip: Clip) timeline.Limits {
 
 fn handleWheel(grid: c.rl.Rectangle, clip: Clip, m: pane.Mouse) void {
     if (!pane.contains(grid, m.x, m.y)) return;
-    view.wheel(grid.x, grid.y, m, gesture.mods(), limits(grid, clip), c.rl.GetTime());
+    view.wheel(m, gesture.mods(), limits(grid, clip), c.rl.GetTime());
     view.pinchZoom(grid.x, grid.y, m, gesture.mods(), limits(grid, clip), c.rl.GetTime());
 }
 

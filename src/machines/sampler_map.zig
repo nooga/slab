@@ -87,6 +87,7 @@ pub fn remap(edits: *const Edits, old: *const keymap.Keymap, new: *const keymap.
 
 // The map uses half-open cell edges for drawing and inclusive MIDI
 // endpoints for editing. A stack of alternating takes moves together.
+const timeline = @import("../ui/timeline.zig");
 const core = @import("../ui/core.zig");
 const style = @import("../ui/style.zig");
 const ctl = @import("../ui/controls.zig");
@@ -161,6 +162,9 @@ fn assign(km: *const keymap.Keymap, edits: *Edits, i: usize, r: Range) bool {
 
 pub const Editor = struct {
     fitted: bool = false,
+    // Preserve sub-key motion between trackpad events.
+    exact_keys: f32 = 128,
+    exact_left: f32 = 0,
     left: i32 = 0,
     keys: i32 = 128,
     anchor: Range = undefined,
@@ -217,6 +221,16 @@ pub const Editor = struct {
         }
         e.keys = std.math.clamp(hi - lo + 5, 12, 128);
         e.left = std.math.clamp(@divFloor(hi + lo + 1 - e.keys, 2), 0, 128 - e.keys);
+        e.exact_left = @floatFromInt(e.left);
+        e.exact_keys = @floatFromInt(e.keys);
+    }
+
+    fn navigate(e: *Editor, anchor: f32, factor: f32, pan: f32) void {
+        const keys = std.math.clamp(e.exact_keys / factor, 8, 128);
+        e.exact_left = std.math.clamp(e.exact_left + anchor * (e.exact_keys - keys) + pan * keys, 0, 128 - keys);
+        e.exact_keys = keys;
+        e.keys = @intFromFloat(@round(keys));
+        e.left = std.math.clamp(@as(i32, @intFromFloat(@round(e.exact_left))), 0, 128 - e.keys);
     }
 
     pub fn draw(e: *Editor, ui: *Ui, area: Rect, km: *const keymap.Keymap, edits: *Edits, sel: *usize, flashes: []const f32) bool {
@@ -232,12 +246,11 @@ pub const Editor = struct {
         const mx = ui.in.ix();
         const my = ui.in.iy();
         const over = grid.contains(mx, my) or piano.contains(mx, my);
-        if (over and ui.in.wheel_y != 0 and !ui.in.down) {
-            const step: i32 = if (ui.in.wheel_y > 0) 1 else -1;
-            const keys = if (ui.in.shift) e.keys else std.math.clamp(e.keys - step * @max(1, @divFloor(e.keys, 6)), 8, 128);
-            const delta = if (ui.in.shift) step * 3 else @divFloor((mx - grid.x) * (e.keys - keys), grid.w);
-            e.left = std.math.clamp(e.left + delta, 0, 128 - keys);
-            e.keys = keys;
+        if (over and !ui.in.down) {
+            if (e.exact_keys < 128 or timeline.pinch != 0) ui.sample_pan = true;
+            const width_px: f32 = @floatFromInt(grid.w);
+            const anchor = @as(f32, @floatFromInt(mx - grid.x)) / width_px;
+            e.navigate(anchor, timeline.pinchFactor(), timeline.panPixels(ui.in.wheel_x, ui.in.wheel_y) / width_px);
         }
         var buf: [48]u8 = undefined;
         const font = &ui.fonts.legend;
@@ -249,6 +262,8 @@ pub const Editor = struct {
         const r = edits[sel.*] orelse orig;
         var dirty = false;
         if (ctl.button(ui, bar.cutRight(38), "map-fit", null, .{ .label = "FIT", .flush = true })) e.fit(km, edits);
+        if (ctl.button(ui, bar.cutRight(20), "map-plus", null, .{ .label = "+", .flush = true })) e.navigate(0.5, 1.5, 0);
+        if (ctl.button(ui, bar.cutRight(20), "map-minus", null, .{ .label = "-", .flush = true })) e.navigate(0.5, 1.0 / 1.5, 0);
         if (ctl.button(ui, bar.cutRight(48), "map-reset", null, .{ .label = "RESET", .flush = true, .touch_name = "RESTORE LAYER" })) dirty = assign(km, edits, sel.*, orig);
         const width = @divFloor(bar.w, 5);
         for ([_]Field{ .low, .high, .soft, .hard, .root }, [_][]const u8{ "LO", "HI", "V.LO", "V.HI", "ROOT" }, [_]i32{ r.low, r.high, r.soft, r.hard, r.root }, 0..) |field, label, val, i| {
@@ -413,4 +428,16 @@ test "sampler mapping fits a kit and clamps whole-layer moves" {
     try std.testing.expect(editor.keys == 18 and editor.left == 34);
     const r = changed(Range.from(zones[0]), .move, -88, 0);
     try std.testing.expect(r.low == 0 and r.high == 0 and r.root == 0);
+}
+
+test "sampler map pinch anchors pitch, pan preserves zoom and accumulates small steps" {
+    var e = Editor{};
+    e.navigate(0.75, 2, 0);
+    try std.testing.expectEqual(@as(i32, 64), e.keys);
+    try std.testing.expectEqual(@as(i32, 48), e.left);
+    for (0..10) |_| e.navigate(0, 1, 0.002);
+    try std.testing.expectEqual(@as(i32, 49), e.left);
+    try std.testing.expectEqual(@as(i32, 64), e.keys);
+    e.navigate(0.5, 0.5, 0);
+    try std.testing.expectEqual(@as(i32, 0), e.left);
 }

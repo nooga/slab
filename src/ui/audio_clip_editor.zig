@@ -1,6 +1,6 @@
 //! Audio clip editor — the clip-editor pane's view for an *audio* clip (the
 //! piano roll handles note clips). It mirrors the piano roll's navigation:
-//! a beat ruler + grid, horizontal zoom (Shift+wheel) and pan, and a minimap
+//! a beat ruler + grid, pinch zoom and scroll to pan, and a minimap
 //! overview. The whole source waveform is drawn in the track color along a
 //! beat axis (source seconds → beats at the project tempo, since playback is
 //! unwarped). The played window's start/end and the fade-in/out are editable
@@ -157,7 +157,7 @@ pub fn draw(
         view.zoomTo(0, source_beats, grid.width, limits(grid, source_beats));
     }
     if (pane.contains(grid, m.x, m.y)) {
-        view.wheel(grid.x, grid.y, m, gesture.mods(), limits(grid, source_beats), c.rl.GetTime());
+        view.wheel(m, gesture.mods(), limits(grid, source_beats), c.rl.GetTime());
         view.pinchZoom(grid.x, grid.y, m, gesture.mods(), limits(grid, source_beats), c.rl.GetTime());
     }
     clampView(grid, source_beats);
