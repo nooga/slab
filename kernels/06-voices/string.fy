@@ -87,6 +87,7 @@ ustruct: StringState
   f64 apy 16
   f64 amp       ( excitation level from velocity )
   f64 inv-w     ( 1 / excitation width in samples )
+  f64 return-g  f64 return-lp
   f64 treble  ( fretted electric register, latched before pitch expression )
   f64 edge  f64 edge-g  f64 edge-rate  ( electric pick contact )
   f64 wrist  f64 wrist-rate  ( variation in expression vibrato )
@@ -178,6 +179,7 @@ ustruct: StringParams
   f64 piezo      ( an under-saddle piezo: the bridge force, mixed in )
   f64 symp       ( the open strings ringing in sympathy, 0..1 )
   f64 planes  ( guitar: secondary transverse motion, latched per pluck )
+  f64 palm  f64 stroke  f64 feedback  ( guitar articulation )
   f64 strum  ( guitar: signed ms between adjacent strings )
   f64 humanize  f64 fretless  f64 flex  ( fretless is bass only, flex guitar only )
   f64 slap-at    ( bass only: MIDI velocity threshold, zero keeps manual SLAP )
@@ -392,12 +394,16 @@ dsp: string-tune | state:StringState params:StringParams -- |
     Retain the user's fundamental decay, lower the loss shelf knee. )
   state.treble state.wrist params.humanize fmin f* | stop |
   params.decay | t0 |
-  -6.907755278982137 t0 hz f* f/ exp | glo |
+  ( Palm pressure takes energy out on every trip. High partials
+    lose more at the bridge than the fundamental. )
+  params.palm dup f* hz f/ | pressure |
+  -6.907755278982137 t0 hz f* f/ pressure 16.0 f* f- exp | glo |
+  params.feedback 1.0 params.palm f- f* 5.0 f* hz f/ -> state.return-g
   state.accent 0.5 f> state.shp 0.5 f> and | popping |
   ( The popped wave loses energy at multiple contacts. Keep its upper
     partials alive longer in the loop between collisions. )
   params.hf-decay popping 3.3 1.0 select f* params.ref-hz hz f/ log2 params.hf-track f* exp2  f*  t0 fmin | t1 |
-  -6.907755278982137 t1 hz f* f/ exp | ghi |
+  -6.907755278982137 t1 hz f* f/ pressure 48.0 f* f- exp | ghi |
   -6.907755278982137 params.release hz f* f/ exp | grel |
   -6.283185307179586 params.knee f* 1.0 stop 2.4 f* f+ f/ hz f* sr f/ exp 0.0 0.9999 fclamp | a |
   ( the shelf at w0: H = ghi + [glo - ghi] [1-a] / [1 - a e^-jw] )
@@ -583,7 +589,10 @@ dsp: string-note-on | ctx:Ctx state:StringState params:StringParams -- |
   pop accent 0.16 POP-SOFT select accent 4.6 drift 0.38 f* f+ params.soft select select | ms |
   ms 1.0 force 0.19 f* f- f* 0.001 f* params.sr f*  params.ref-hz ctx.hz 20.0 4000.0 fclamp f/ fsqrt f*
     1.4 ctx.vel 0.8 f* f-  f*  leg 2.0 1.0 select f*  1.0 fmax | wid |
-  1.0 treble 0.65 f* f+ wid f/ 1.0 fmin -> state.inv-w
+  ( Upstrokes clear sooner and nearer the bridge. A hammer has no pick. )
+  leg 0.0 params.stroke select | stroke |
+  leg state.return-lp 0.0 select -> state.return-lp
+  1.0 treble 0.65 f* f+ 1.0 stroke 0.25 f* f- f* wid f/ 1.0 fmin -> state.inv-w
   ( A flexible pick spreads the release. Two cascaded relaxations act
     on the excitation only, so the ringing string retains its brightness.
     A harder stroke clears the edge faster. )
@@ -595,7 +604,7 @@ dsp: string-note-on | ctx:Ctx state:StringState params:StringParams -- |
   0.0 -> state.pick1  0.0 -> state.pick2
   2.0 params.soft f/ fsqrt 0.5 4.0 fclamp -> state.pu-g
   ctx.hz 20.0 4000.0 fclamp | hz |
-  accent pop 0.095 0.218 select drift 0.023 f* f+ params.pos select reach 0.018 treble 0.045 f* f+ f* f+ 0.001 fmax params hz params.hand st-fret f* 0.5 fmin  params.sr hz f/ f* -> state.pd
+  accent pop 0.095 0.218 select drift 0.023 f* f+ params.pos select reach 0.018 treble 0.045 f* f+ f* f+ stroke 0.022 f* f+ 0.001 fmax params hz params.hand st-fret f* 0.5 fmin  params.sr hz f/ f* -> state.pd
   ( a pluck with frets in reach [a pop] is as far as a finger can pull,
     counted in gaps, never more than the free pluck )
   accent manual-frets or
@@ -785,6 +794,15 @@ dsp: st-loop | io ctx:Ctx state:StringState params:StringParams -- |
   1.0 a f- rr f*  a state.lp1 f* f+ | s |
   s -> state.lp1
   rr gh f*  s gd f* f+ | lp |
+  ( Model a nearby speaker as a local return into the held string.
+    Reject DC, bound the force and ease it in after the pick transient. )
+  held state.return-g 0.0 f> and [
+    state.return-lp lp state.return-lp f- params.tens-a f* f+ | dc |
+    dc -> state.return-lp
+    lp dc f- | v |
+    v 1.0 v fabs 12.0 f* f+ f/ state.return-g f*
+      state.age params.inv-sr f* 3.0 f* 1.0 fmin f* lp f+
+  ] [ lp ] ifte | lp |
   ( dispersion )
   state.apc | c |  state.apx& | xs |  state.apy& | ys |
   lp c xs ys st-disperse | y |

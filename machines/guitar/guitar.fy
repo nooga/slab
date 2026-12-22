@@ -127,6 +127,11 @@ dsp: gt-voice | io ctx state params |
   "TOUCH" "PLANES" "gt-planes" StringParams.planes 0.0 1.0 0.0 curve-lin knob
   "TOUCH" 2 strip
 
+  "HAND" "PALM" "gt-palm" StringParams.palm 0.0 1.0 0.0 curve-lin knob
+  "HAND" "PICK" "gt-stroke" StringParams.stroke -1.0 1.0 0.0 curve-lin knob
+  "HAND" "FEEDBACK" "gt-feedback" StringParams.feedback 0.0 1.0 0.0 curve-lin knob
+  "HAND" 3 strip
+
   "PLAY" page
     1.0 row
       1.0 cell  "STRING" 1.0 item
@@ -140,6 +145,7 @@ dsp: gt-voice | io ctx state params |
       0.8 cell  "WIRING" 1.0 item
     1.0 row
       1.0 cell  "BODY" 1.0 item
+      1.0 cell  "HAND" 1.0 item
 
   machine-desc
 ;

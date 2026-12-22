@@ -12909,3 +12909,22 @@ test "Fretwire guitar adds bounded wrist motion to humanized fretted treble note
         if (i == 3) try testing.expect(peak > 5 and peak <= 23.7) else try testing.expect(peak <= 1.7);
     }
 }
+
+test "Fretwire palm damps held notes and feedback releases" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    var levels: [3]f64 = undefined;
+    for (0..3) |i| {
+        mach.reset(mach.state);
+        applyControlValue(inst, "gt-palm", if (i == 1) 1 else 0);
+        applyControlValue(inst, "gt-feedback", if (i == 2) 1 else 0);
+        var on = [_]machine.NoteEvent{keymap_test.on(59, 0.9)};
+        _ = try testEnergy(mach, &on, 150);
+        levels[i] = try testEnergy(mach, &.{}, 30);
+        var off = [_]machine.NoteEvent{keymap_test.off(59)};
+        _ = try testEnergy(mach, &off, 260);
+        try testing.expect((try testEnergy(mach, &.{}, 8)) < 0.00001);
+    }
+    try testing.expect(levels[1] < levels[0] and levels[0] < levels[2] and std.math.isFinite(levels[2]));
+}

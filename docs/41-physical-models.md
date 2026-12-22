@@ -312,6 +312,15 @@ recordings.
 
 ### Playing Fretwire Guitar
 
+On GUITAR → HAND, PALM damps the ringing string, especially the upper
+partials. PICK sets stroke direction. Negative values give a shorter
+upstroke nearer the bridge. Positive values give a broader downstroke.
+Combine it with signed STRUM for chords. FEEDBACK feeds a bounded,
+DC-filtered signal back into the held string, fading in over a third
+of a second. It models sustain locally, without routing audio from an
+insert. Palm pressure reduces it and releasing the note cuts the return.
+All three controls default to zero.
+
 PLUCK → FLEX smooths the pick release with two low-pass stages on the
 excitation. Higher velocities clear the pick faster. FEEL → HUMANIZE
 uses the same strike, winding and held-finger variation as Knuckle Bass.

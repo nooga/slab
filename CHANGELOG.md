@@ -6,6 +6,8 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Shape Fretwire Guitar notes with palm muting, pick direction and feedback on the GUITAR page.
+
 - Fretwire Guitar’s HUMANIZE now shapes the pick release, harmonic decay
   and delayed finger vibrato on high fretted electric notes.
 

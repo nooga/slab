@@ -1354,6 +1354,9 @@ Presets:
 | `gt-vibdepth` | TOUCH | VIB DEP | 0 … 2 | 0.8 | linear |
 | `gt-strum` | TOUCH | STRUM | -12 … 12 | 0 | linear |
 | `gt-planes` | TOUCH | PLANES | 0 … 1 | 0 | linear |
+| `gt-palm` | HAND | PALM | 0 … 1 | 0 | bridge damping |
+| `gt-stroke` | HAND | PICK | −1 … 1 | 0 | up to down |
+| `gt-feedback` | HAND | FEEDBACK | 0 … 1 | 0 | held string sustain |
 
 Presets:
 
