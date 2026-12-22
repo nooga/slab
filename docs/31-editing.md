@@ -331,8 +331,9 @@ an empty lane draws a clip (a click makes one bar).
   and the follow cover them all; outside the edited clip the grid is
   dimmed, not hidden, its start and end red lines. Each clip's stretch
   shows as a bar along the ruler's top.
-- Clicking a tab or a ghost note edits that clip; the view stays on the
-  same song time. Selecting, ⌘A, box select, the time selection and every
+- Only the tabs switch the edited clip, keeping the same song time.
+  Ghost notes are visual guides. Draw notes or chords and start box
+  selections directly over them. Selecting, ⌘A, box select and every
   command act in the edited clip only.
 - Tracks with their own tempo (docs/28 §Polytempo) count in their own
   beats and are edited alone.
@@ -360,7 +361,7 @@ an empty lane draws a clip (a click makes one bar).
    playing or not, the HEAR latch, the keyboard column, lit keys and
    notes.
 4. **Multi-clip editing** (built): tabs, ghosts, the song-time axis,
-   focus by tab or ghost. Audio clips among them are later.
+   focus by tab only. Audio clips among them are later.
 5. Pinch zoom uses a native gesture hook.
 
 The accessibility tree (docs/32) leans on phase 1: one command table

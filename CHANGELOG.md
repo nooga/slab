@@ -6,6 +6,8 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Switch piano-roll layers with the clip tabs. Draw notes and start box
+  selections directly over ghost notes without switching clips.
 - Set note chance in the piano roll, link chord tones, preview adjustable
   timing and velocity humanization, and edit clip automation over the grid.
 - Draw scale-aware chords, mirror selected notes in time or pitch and

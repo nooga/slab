@@ -290,9 +290,6 @@ const TAB_H: i32 = 16;
 /// note clips, by start. One unless several are selected.
 var shown: [MAX_SHOWN]ClipRef = undefined;
 var shown_n: usize = 0;
-/// This frame's tracks, and a clip a ghost click asks to edit.
-var ce_tracks: ?[]track_mod.Track = null;
-var focus_req: ?ClipRef = null;
 /// The beats the editor spans, in the edited clip's beats: the clip, or
 /// every shown clip from the first's start to the last's end.
 var view_span: [2]f64 = .{ 0, 1 };
@@ -390,22 +387,6 @@ fn drawGhosts(ui: *Ui, grid: c.rl.Rectangle, tracks: []track_mod.Track, clip: Cl
             if (nr.w > 2 and nr.h > 2) ui.rect(nr.inset(1), col.mix(ui_style.pane, 0.4));
         }
     }
-}
-
-/// The shown clip whose ghost note is under the pointer.
-fn ghostAt(grid: c.rl.Rectangle, tracks: []track_mod.Track, clip: *const Clip, x: f32, y: f32) ?ClipRef {
-    if (shown_n < 2) return null;
-    for (shown[0..shown_n]) |ref| {
-        const o = clipAt(tracks, ref);
-        if (o.notes().ptr == clip.notes().ptr and o.start_beat == clip.start_beat) continue;
-        const off = o.start_beat - clip.start_beat;
-        for (o.notes()) |n| {
-            var g = n;
-            g.start_beat += off;
-            if (pane.contains(noteRect(grid, g), x, y)) return ref;
-        }
-    }
-    return null;
 }
 
 /// Each shown clip's stretch along the ruler's top, the edited one bright.
@@ -647,7 +628,7 @@ pub const Result = struct {
     hear: u128 = 0,
     /// The ruler was ⇧-dragged: loop these song beats.
     loop: ?[2]f64 = null,
-    /// A tab or a ghost note was clicked: edit that clip.
+    /// Only a tab click changes the edited clip.
     focus: ?ClipRef = null,
 };
 
@@ -1251,8 +1232,6 @@ pub fn draw(
     }
     drawHeaderTools(ui, head.tools, resolved.track);
     cur_groove = resolved.track.groove;
-    ce_tracks = tracks;
-    focus_req = null;
     gatherShown(tracks, selected.?, resolved.clip);
     rec_here = if (musical_keys.take.target) |tg| tg[0] == selected.?.track and tg[1] == selected.?.clip else false;
     maybeResetOnClipChange(selected, resolved.clip);
@@ -1266,7 +1245,7 @@ pub fn draw(
         .close = head.close,
         .seek = pres.seek,
         .hear = pres.hear,
-        .focus = tab_focus orelse focus_req,
+        .focus = tab_focus,
         .loop = pres.loop,
         .command = if (apply_human) .humanize else pres.command,
         .command_beat = pres.command_beat,
@@ -2478,13 +2457,7 @@ fn handleInput(
         return;
     }
 
-    // A ghost note (another shown clip's): edit that clip.
-    if (m.left_pressed and !md.cmd) if (ce_tracks) |ts| if (ghostAt(grid, ts, clip, m.x, m.y)) |ref| {
-        focus_req = ref;
-        return;
-    };
-
-    // Empty grid: draw (DRAW on, or ⌘) or box select.
+    // Ghosts are visual guides. Only notes in the active clip take hits.
     if (mode != .select or md.cmd) {
         if (!pane.tryStartDrag(DRAW_KEY)) return;
         draw_active = true;
@@ -3185,6 +3158,39 @@ test "several selected note clips show together, the span covering them all" {
     try std.testing.expectEqual(@as(u32, 1), shown[0].track);
     try std.testing.expectEqual(@as(f64, -4), view_span[0]);
     try std.testing.expectEqual(@as(f64, 8), view_span[1]);
+    // B's note at song beat 9 is a guide at local beat 1 in A.
+    const active = &tracks[0].clips.items[0];
+    const other = &tracks[1].clips.items[0];
+    try other.addNote(alloc, .{ .pitch = 60, .start_beat = 5, .length_beats = 1 });
+    const saved = .{ view, mode, cursor, just_drawn, note_map, scale_idx };
+    defer {
+        cancelAllDrags();
+        pane.cancelDrag();
+        view, mode, cursor, just_drawn, note_map, scale_idx = saved;
+    }
+    note_map = &.{};
+    scale_idx = 0;
+    view = .{ .px_per_beat = 64, .row_h = 12, .scroll_y = (KEY_HI - 60) * @as(f32, 12) };
+    const grid = pane.rect(0, 0, 256, 96);
+    var ui: Ui = undefined; // Only the context menu uses UI on this path.
+    var press = std.mem.zeroes(pane.Mouse);
+    press.x = 68;
+    press.y = 6;
+    press.left_pressed = true;
+    press.left_down = true;
+    mode = .select;
+    handleInput(&ui, grid, active, alloc, .note_16, press);
+    try std.testing.expect(box.active);
+    box.cancel();
+    pane.cancelDrag();
+    mode = .draw;
+    handleInput(&ui, grid, active, alloc, .note_16, press);
+    try std.testing.expect(draw_active);
+    handleInput(&ui, grid, active, alloc, .note_16, std.mem.zeroes(pane.Mouse));
+    try std.testing.expectEqual(@as(usize, 1), active.notes().len);
+    try std.testing.expect(active.notes()[0].pitch == 60 and active.notes()[0].start_beat == 1);
+    try std.testing.expect(other.notes().len == 1 and other.notes()[0].start_beat == 5);
+
     // Alone when the other isn't selected.
     tracks[1].clips.items[0].selected = false;
     gatherShown(&tracks, .{ .track = 0, .clip = 0 }, &tracks[0].clips.items[0]);
