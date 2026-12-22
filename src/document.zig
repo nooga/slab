@@ -1908,6 +1908,11 @@ test "JSON project round-trips a sampler's loaded keymap path" {
     const inst = try reg.instantiate(idx);
     // The bundled folder, loaded as a kit: a path other than the default.
     try std.testing.expect(inst.load_asset.?(inst.state, "smp", "machines/sampler/assets"));
+    var maps = try std.json.parseFromSlice(std.json.Value, alloc,
+        \\{"default":{"map":[[45,77,32,115,55]]}}
+    , .{});
+    defer maps.deinit();
+    inst.apply_zones_json.?(inst.state, maps.value);
     var tracks = [_]track_mod.Track{
         try track_mod.Track.init(alloc, "Kit", .{ .r = 1, .g = 2, .b = 3, .a = 255 }, inst),
     };
@@ -1928,6 +1933,9 @@ test "JSON project round-trips a sampler's loaded keymap path" {
     defer got.deinit(alloc);
     try loaded_buf[0].machine.write_assets_json.?(loaded_buf[0].machine.state, &got, alloc);
     try std.testing.expectEqualStrings("{\"smp\":\"factory:machines/sampler/assets\"}", got.items);
+    got.clearRetainingCapacity();
+    try loaded_buf[0].machine.write_zones_json.?(loaded_buf[0].machine.state, &got, alloc);
+    try std.testing.expect(std.mem.indexOf(u8, got.items, "\"map\":[[45,77,32,115,55]]") != null);
 }
 
 test "JSON project round-trips an effect's loaded assets" {

@@ -210,7 +210,27 @@ cell|1.6|HPF*4/EG*1                    # short display under a taller HPF
   loop. AUTO follows embedded points when present and shows them locked.
   Choose ON for manual points. One-shots and sliced playback disable loops.
   XFADE blends the two shaded ends of the loop, up to half its length.
-  The next pass skips the head already mixed into the tail.
+  Drag the blue grip at the loop end left to increase XFADE. The readout
+  shows the effective fade in milliseconds. The next pass skips the head
+  already mixed into the tail.
+- Sampler’s MAP page opens fitted to the loaded keymap. Pitch runs left
+  to right and velocity rises from bottom to top. Green flashes show
+  triggered zones. Click a block to select it or step through individual
+  regions with the header arrows, including takes that share a name.
+  FOLLOW selects incoming hits. Editing in the map turns FOLLOW off.
+  Scroll to zoom around the pointer and Shift-scroll to pan. FIT frames
+  the mapped range again.
+  - Drag the selected block to move it and its root. Shift-drag its body
+    to move all layers on that exact key range, including release samples.
+    Alternating takes with the same range and root move together.
+  - Drag a side for the key range or a horizontal edge for velocity.
+    Adjacent velocity layers on the same keys share their split. A brighter
+    amber overlap marks competing zones. The first matching region in
+    file order plays, as before.
+  - Click or drag on the keyboard to set the root. Drag any of the five
+    values vertically for fine adjustment. AUTO uses the instrument ROOT.
+    RESET restores the selected layer’s file mapping. Map edits affect
+    subsequent triggers and leave the source files untouched.
 - `sample-heads ( ph-off end-off -- )` follows a waveform or segment
   display. Both offsets address f64 pool positions in the voice state.
   Visible panels request a snapshot of active cursors once per UI frame.
