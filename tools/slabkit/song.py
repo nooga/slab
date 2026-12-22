@@ -583,6 +583,7 @@ class AudioClip:
                 "fade_in": self.fade_in, "fade_out": self.fade_out,
                 **({"reversed": True} if self.reverse else {}),
                 **({"warp": self._warp_json()} if self.warp_bpm else {}),
+                **({"vocal_level": self.vocal_level} if getattr(self, "vocal_level", None) else {}),
                 **({"tune": self.tune} if getattr(self, "tune", None) else {}), "source": self.path}
 
     def _warp_json(self):
@@ -849,7 +850,7 @@ class Track:
               gain=1.0, fade_in=0.0, fade_out=0.0, reverse=False, name=None,
               warp=None, fit_beats=None, mode="tape", preserve="hits", gap="cut", decay=100,
               transpose=0, fine=0, grain=40, size=0.7, tune=None, scale="chromatic", speed=20,
-              humanize=0, formant=0):
+              humanize=0, formant=0, vocal_level=None, level_limit=6):
         """Place a WAV: at a section's start plus `at_bar` bars, or at
         `at_beat`. dur_sec defaults to the rest of the file. reverse=True
         plays it backwards (a swell into the downbeat: end it on the bar).
@@ -867,7 +868,8 @@ class Track:
         "mixolydian", "penta_major", "penta_minor" or "blues", speed= ms a
         correction takes (0: the hard effect), humanize= 0..100 (% of vibrato
         and slides kept), formant= -12..12 semitones (moves the voice's
-        resonances, not its pitch: up is thinner)."""
+        resonances, not its pitch: up is thinner). vocal_level=0..100 balances sung notes independently
+        of tune, with level_limit=0..12 dB maximum change per note."""
         where = f"track {self.name} audio {path}"
         if not os.path.exists(path):
             raise SlabError(f"{where}: file not found")
@@ -937,6 +939,10 @@ class Track:
         c = AudioClip(self, path, start, start_sec, dur_sec, gain, fade_in, fade_out, reverse,
                       name or os.path.splitext(os.path.basename(path))[0], warp, mode, total, beats)
         c.tune = tuned
+        if vocal_level is not None:
+            if not (0 <= vocal_level <= 100 and 0 <= level_limit <= 12):
+                raise SlabError(f"{where}: vocal_level must be 0..100 and level_limit 0..12")
+            c.vocal_level = {"amount": round(vocal_level), "limit": round(level_limit)}
         self.clips.append(c)
         return c
 

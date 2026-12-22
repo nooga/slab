@@ -2876,7 +2876,7 @@ fn mixAudioClipsEdged(
                 if (remaining < clip.fade_out_samples)
                     fade = @min(fade, @max(0.0, remaining) / clip.fade_out_samples);
             }
-            const g = clip.gain * @as(f32, @floatCast(fade * edge.gain(a, clip_start, clip_end)));
+            const g = clip.gain * clip.levelGain(src_pos) * @as(f32, @floatCast(fade * edge.gain(a, clip_start, clip_end)));
             l[i] += v[0] * g;
             r[i] += v[1] * g;
         }
@@ -2951,7 +2951,7 @@ fn mixWarped(
         const to_end = clip_end - a;
         if (fade_in > 0 and from_start < fade_in) fade = from_start / fade_in;
         if (fade_out > 0 and to_end < fade_out) fade = @min(fade, @max(0.0, to_end) / fade_out);
-        const g = clip.gain * @as(f32, @floatCast(fade * edge.gain(a, clip_start, clip_end)));
+        const g = clip.gain * clip.levelGain(pos) * @as(f32, @floatCast(fade * edge.gain(a, clip_start, clip_end)));
         l[i] += v[0] * g;
         r[i] += v[1] * g;
     }
@@ -3065,6 +3065,10 @@ fn mixStretched(
             if (fade_in > 0 and from_start < fade_in) fade = @max(0, from_start) / fade_in;
             if (fade_out > 0 and to_end < fade_out) fade = @min(fade, @max(0.0, to_end) / fade_out);
             g.* = clip.gain * @as(f32, @floatCast(fade * edge.gain(a, clip_start, clip_end)));
+            if (clip.levels.len != 0) {
+                const pos = ctx.pos(a);
+                g.* *= clip.levelGain(if (clip.reversed) @as(f64, @floatFromInt(clip.len)) - 1 - pos else pos);
+            }
         }
         st.render(src, ctx, @as(i64, @intFromFloat(block_lo)) + @as(i64, @intCast(i)), l[i..][0..n], r[i..][0..n], gains[0..n]);
         i += n;
@@ -3234,6 +3238,7 @@ const Slicer = struct {
         }
         const s = sl.s0 * c.source_rate + p;
         const pos = if (c.reversed) flen - 1 - s else s;
+        g *= c.levelGain(pos);
         const v = warp_mod.read(data, c.data_r, c.len, pos, step);
         return .{ v[0] * g, v[1] * g };
     }

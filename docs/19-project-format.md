@@ -284,6 +284,11 @@ plays that window from its end back to its start; the fades and the
 gain stay in clip time (a fade-in still fades the clip's first
 moments). A missing file keeps the clip, which then plays silent.
 
+An optional `"vocal_level": {"amount": 50, "limit": 6}` enables vocal
+leveling. Amount is 0–100 percent and limit is 0–12 dB in either direction.
+Omission leaves the original dynamics intact. Slab rebuilds the gain curve
+from the source on load. See [Vocal leveling](30-extract.md#vocal-leveling).
+
 ### File references
 
 Every file a project, preset or rack names is a reference

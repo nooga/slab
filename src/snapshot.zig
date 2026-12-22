@@ -101,7 +101,15 @@ pub const AudioClipSnap = struct {
     /// Tuned (docs/30 §Tune): the source's pitch (the pool's, read-only
     /// once found) and the clip's settings. Null plays it as it is.
     tuning: ?*const tune.Tuning = null,
+    levels: []const @import("vocal.zig").Frame = &.{},
+
     tune: tune.Settings = .{},
+    level: @import("vocal.zig").Settings = .{},
+
+    pub fn levelGain(self: *const AudioClipSnap, pos: f64) f32 {
+        if (self.levels.len == 0) return 1;
+        return @import("vocal.zig").gain(self.levels, pos / self.source_rate, self.level);
+    }
 };
 
 /// A lane resolved for the audio thread: the target machine slot and its

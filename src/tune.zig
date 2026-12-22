@@ -82,11 +82,13 @@ pub const MAX_FORMANT = 12;
 pub const Tuning = struct {
     midi: []f32 = &.{},
     held: []f32 = &.{},
+    levels: []@import("vocal.zig").Frame = &.{},
     marks: []f64 = &.{},
 
     pub fn deinit(self: *Tuning, alloc: std.mem.Allocator) void {
         alloc.free(self.midi);
         alloc.free(self.held);
+        alloc.free(self.levels);
         alloc.free(self.marks);
         self.* = .{};
     }
