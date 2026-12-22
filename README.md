@@ -151,6 +151,12 @@ Security > Open Anyway. The two commands above don't need that step.
 
 ## Compose a song
 
+Open [Knuckle Run Quartet](songs/knuckle_run_quartet.slab) for a 52-bar
+jazz-funk showcase. Listen for the handoff from Rhodes to Fretwire Guitar,
+then the Knuckle Bass solo at bar 29. The [arrangement
+script](songs/knuckle_run_quartet.py) builds the quartet around the original
+[bass study](songs/knuckle_run.slab).
+
 Follow the [composing walkthrough](docs/33-composing.md) for an editable
 sketch with jazzy chords, an arp, GEQ, shared delay and a mix/stem export.
 The [production guide](docs/21-production-guide.md) covers arrangement and
