@@ -2839,7 +2839,7 @@ fn mixAudioClipsEdged(
         if (clip.tuning != null) if (snap.stretch) |bank| {
             if (bank.get(clip.uid, @intFromFloat(@floor(clip_start)), .tune, 0)) |st| {
                 const wmap: ?warp_mod.Map = if (clip.warped) .{ .m = snap.warp_points[clip.warp_start..][0..clip.warp_count] } else null;
-                mixStretched(st, clip, wmap, data, block_lo, lo, hi, clip_start, clip_end, frames, map, sample_rate, l, r, edge);
+                mixStretched(st, clip, snap.tune_edits[clip.edit_start..][0..clip.edit_count], wmap, data, block_lo, lo, hi, clip_start, clip_end, frames, map, sample_rate, l, r, edge);
                 continue;
             }
         };
@@ -2919,14 +2919,14 @@ fn mixWarped(
         if (clip.mode == .smear) {
             const n = stretch_mod.SMEAR_SIZES[@min(clip.smear_size, stretch_mod.SMEAR_SIZES.len - 1)];
             if (bank.getSmear(clip.uid, t0, n)) |sm| {
-                mixStretched(sm, clip, @as(?warp_mod.Map, wmap), data, block_lo, lo, hi, clip_start, clip_end, frames, map, sample_rate, l, r, edge);
+                mixStretched(sm, clip, &.{}, @as(?warp_mod.Map, wmap), data, block_lo, lo, hi, clip_start, clip_end, frames, map, sample_rate, l, r, edge);
                 return;
             }
         } else {
             const kind: stretch_mod.Kind = if (clip.mode == .voice) .voice else .mix;
             const grain: i64 = @intFromFloat(@as(f64, @floatFromInt(clip.grain_ms)) * @as(f64, @floatFromInt(sample_rate)) / 1000);
             if (bank.get(clip.uid, t0, kind, grain)) |st| {
-                mixStretched(st, clip, @as(?warp_mod.Map, wmap), data, block_lo, lo, hi, clip_start, clip_end, frames, map, sample_rate, l, r, edge);
+                mixStretched(st, clip, &.{}, @as(?warp_mod.Map, wmap), data, block_lo, lo, hi, clip_start, clip_end, frames, map, sample_rate, l, r, edge);
                 return;
             }
         }
@@ -2970,6 +2970,7 @@ fn mixWarped(
 fn mixStretched(
     st: anytype,
     clip: snap_mod.AudioClipSnap,
+    edits: []const tune_mod.Edit,
     wmap: ?warp_mod.Map,
     data: [*]const f64,
     block_lo: f64,
@@ -2986,6 +2987,7 @@ fn mixStretched(
 ) void {
     const engine_rate: f64 = @floatFromInt(sample_rate);
     const Ctx = struct {
+        note_edits: []const tune_mod.Edit,
         clip: snap_mod.AudioClipSnap,
         wmap: ?warp_mod.Map,
         map: *const tempo.TempoMap,
@@ -3019,7 +3021,7 @@ fn mixStretched(
             const m = tn.midi[k];
             if (m == 0) return unsung;
             const period = rate / (440 * std.math.pow(f64, 2, (@as(f64, m) - 69) / 12));
-            const c = tune_mod.correction(tn, k, self.clip.tune);
+            const c = tune_mod.editedCorrection(tn, k, self.clip.tune, self.note_edits);
             const beta = std.math.pow(f64, 2, @as(f64, c) / 12) * self.clip.pitch;
             // The nearest mark, if it is one of this period's.
             var lo_i: usize = 0;
@@ -3054,7 +3056,7 @@ fn mixStretched(
             return lo_i < xs.len and xs[lo_i] <= s1;
         }
     };
-    const ctx = Ctx{ .clip = clip, .wmap = wmap, .map = map, .sr = sample_rate, .step = clip.source_rate / engine_rate * clip.pitch, .base = clip.source_rate / engine_rate, .clip_start = clip_start , .formant = clip.tune.formantRatio() };
+    const ctx = Ctx{ .note_edits = edits, .clip = clip, .wmap = wmap, .map = map, .sr = sample_rate, .step = clip.source_rate / engine_rate * clip.pitch, .base = clip.source_rate / engine_rate, .clip_start = clip_start, .formant = clip.tune.formantRatio() };
     const src = stretch_mod.Source{ .l = data, .r = clip.data_r, .len = clip.len, .reversed = clip.reversed, .rate = clip.source_rate };
     const fade_in = clip.fade_in_samples / clip.source_rate * engine_rate;
     const fade_out = clip.fade_out_samples / clip.source_rate * engine_rate;
@@ -3071,6 +3073,7 @@ fn mixStretched(
             if (fade_in > 0 and from_start < fade_in) fade = @max(0, from_start) / fade_in;
             if (fade_out > 0 and to_end < fade_out) fade = @min(fade, @max(0.0, to_end) / fade_out);
             g.* = clip.gain * @as(f32, @floatCast(fade * edge.gain(a, clip_start, clip_end)));
+            if (edits.len != 0) g.* *= tune_mod.editGain(edits, ctx.pos(a) / clip.source_rate);
             if (clip.levels.len != 0) {
                 const pos = ctx.pos(a);
                 g.* *= clip.levelGain(if (clip.reversed) @as(f64, @floatFromInt(clip.len)) - 1 - pos else pos);

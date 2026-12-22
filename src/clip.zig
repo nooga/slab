@@ -253,6 +253,8 @@ pub const Clip = struct {
     /// move and copy with the clip and override the track's lane for the
     /// same target while the clip plays.
     lanes: std.ArrayList(automation.Lane) = .empty,
+    /// Pitch and gain edits indexed by source frame.
+    tune_edits: std.ArrayList(tune.Edit) = .empty,
     /// A warped audio clip's map (docs/29): source seconds pinned to
     /// content beats, strictly increasing, two or more.
     warp_markers: std.ArrayList(warp.Marker) = .empty,
@@ -290,6 +292,7 @@ pub const Clip = struct {
 
     pub fn deinit(self: *Clip, alloc: std.mem.Allocator) void {
         self.note_storage.deinit(alloc);
+        self.tune_edits.deinit(alloc);
         self.warp_markers.deinit(alloc);
         for (self.lanes.items) |*l| l.deinit(alloc);
         self.lanes.deinit(alloc);
@@ -305,6 +308,7 @@ pub const Clip = struct {
         errdefer c.deinit(alloc);
         try c.note_storage.appendSlice(alloc, self.note_storage.items);
         c.note_revision = self.note_revision;
+        try c.tune_edits.appendSlice(alloc, self.tune_edits.items);
         try c.warp_markers.appendSlice(alloc, self.warp_markers.items);
         for (self.lanes.items) |*l| {
             var lc = try l.clone(alloc);

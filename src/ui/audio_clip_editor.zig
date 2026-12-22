@@ -123,6 +123,9 @@ pub fn draw(
     const sec_per_beat = 60.0 / tmap.bpmAt(clip.start_beat);
     // Warped: the axis is content beats from `axis0` (the source's start
     // or the clip's, whichever is first).
+    hint_len = 0;
+    const voice_key = pane.keyFromIds(0xB0CA1, @intFromPtr(clip), clip.uid);
+    moveVoice(voice_key, m, clip, alloc, tmap, source_sec, edit_snap);
     const wmap: ?warp_mod.Map = if (clip.audio.warp and warp_mod.valid(clip.warp_markers.items)) .{ .m = clip.warp_markers.items } else null;
     const axis0: f64 = if (wmap) |wm| @min(wm.beatAt(0), clip.audio.offset_beats) else 0;
     const source_beats: f64 = if (wmap) |wm|
@@ -142,15 +145,22 @@ pub fn draw(
     const strip_h: f32 = if (wmap != null) MARK_H else 0;
     const strip = pane.rect(body.x, ruler_rect.y + ruler_rect.height, body.width, strip_h);
     const grid_y = strip.y + strip_h;
-    const grid = pane.rect(body.x, grid_y, body.width, @max(8, ctrl_rect.y - grid_y));
+    const rolling = tuned and show_roll and src.tuning() != null and body.width > 160;
+    const gutter: f32 = if (rolling) 36 else 0;
+    const grid = pane.rect(body.x + gutter, grid_y, body.width - gutter, @max(8, ctrl_rect.y - grid_y));
     grid0 = if (wmap != null) clip.audio.offset_beats - clip.start_beat - axis0 else 0;
 
     // Refit zoom/scroll when the edited clip (or its source) changes.
-    const key = @intFromPtr(clip) ^ (@as(u64, clip.audio.source) << 1);
+    const key = @intFromPtr(clip) ^ (@as(u64, clip.audio.source) << 1) ^ @as(u64, @intFromBool(rolling));
     if (key != view_key) {
         view_key = key;
         view.px_per_beat = fitPx(grid, source_beats);
         view.scroll_x = 0;
+        if (rolling) {
+            const start = if (wmap != null) clip.audio.offset_beats - axis0 else clip.audio.start_sec / sec_per_beat;
+            const size = if (wmap != null) clip.length_beats else clip.audio.dur_sec / sec_per_beat;
+            view.zoomTo(start, start + size, grid.width, limits(grid, source_beats));
+        }
         view.follow.reset();
     }
     if (zoom_req) {
@@ -201,12 +211,12 @@ pub fn draw(
 
     // ── Grid + waveform ──────────────────────────────────────────────
     ui.rect(bridge.fromRl(grid), ui_style.pane);
-    ui.clip(bridge.fromRl(grid));
+    ui.clip(bridge.fromRl(pane.rect(body.x, grid.y, body.width, grid.height)));
     timeline.gridLines(ui, grid, axis(grid), edit_snap);
 
     // Waveform across the source's beat extent, clipped to the visible grid
     // so a long/zoomed clip doesn't walk thousands of off-screen columns.
-    {
+    if (!rolling) {
         const src_x0 = beatToX(grid, 0);
         const src_x1 = beatToX(grid, source_beats);
         const vx0 = @max(src_x0, grid.x);
@@ -251,7 +261,9 @@ pub fn draw(
     };
 
     // Tuned: the sung pitch, and where Tune puts it.
-    if (tuned) if (src.tuning()) |tn| drawPitch(ui, grid, tn, clip, wmap, axis0, sec_per_beat);
+    if (rolling) {
+        drawRoll(ui, grid, src, clip, .{ .grid = grid, .wm = wmap, .zero = axis0, .spb = sec_per_beat }, m, alloc, voice_key, track_color);
+    } else if (tuned) if (src.tuning()) |tn| drawPitch(ui, grid, tn, clip, wmap, axis0, sec_per_beat);
 
     // Dim the trimmed-off regions (outside the played window).
     const dimcol = ui_style.chassis.alpha(160);
@@ -325,6 +337,7 @@ pub fn draw(
     if (tuned) {
         var trow = ui.plate(ctrl_all.cutTop(@intFromFloat(ctrlH())), .{});
         tuneTools(ui, &trow, clip, src);
+        if (trow.w >= 190 and src.tuning() != null) rollTools(ui, &trow);
     }
     if (level.on) {
         var lr = ui.plate(ctrl_all.cutTop(@intFromFloat(ctrlH())), .{});
@@ -549,8 +562,8 @@ fn drawPitch(ui: *Ui, grid: c.rl.Rectangle, tn: *const tune_mod.Tuning, clip: *c
         const x0 = xOf(grid, wmap, axis0, sec_per_beat, k);
         const x1 = xOf(grid, wmap, axis0, sec_per_beat, j);
         ui.line(x0, yOf(grid, lo, hi, tn.midi[k]), x1, yOf(grid, lo, hi, tn.midi[j]), ui_style.text_dim);
-        const ck = tn.midi[k] + tune_mod.correction(tn, k, set);
-        const cj = tn.midi[j] + tune_mod.correction(tn, j, set);
+        const ck = tn.midi[k] + tune_mod.editedCorrection(tn, k, set, clip.tune_edits.items);
+        const cj = tn.midi[j] + tune_mod.editedCorrection(tn, j, set, clip.tune_edits.items);
         ui.line(x0, yOf(grid, lo, hi, ck), x1, yOf(grid, lo, hi, cj), ui_style.vfd_hi);
     }
 }
@@ -940,4 +953,210 @@ fn resolveAudioClip(tracks: []track_mod.Track, selected: ?ClipRef) ?Resolved {
     const clip = &t.clips.items[s.clip];
     if (!clip.isAudio()) return null;
     return .{ .clip = clip, .color = t.color };
+}
+
+const VoiceTool = enum { pitch, gain, time };
+var voice_tool: VoiceTool = .pitch;
+var show_roll = true;
+const VoiceDrag = struct {
+    key: u64,
+    tool: VoiceTool,
+    start: tune_mod.Edit,
+    pitch: u8,
+    mx: f32,
+    my: f32,
+    step: f32,
+    sec: f64,
+    beat: f64,
+    other: f64,
+    anchor: f64,
+    original: u8,
+    moved: bool = false,
+};
+var voice_drag: ?VoiceDrag = null;
+var roll_hint: [100]u8 = undefined;
+var hint_len: usize = 0;
+fn rollTools(ui: *Ui, row: *Rect) void {
+    _ = row.cutLeft(6);
+    const toggle = row.cutLeft(46);
+    _ = ctl.button(ui, toggle, "roll", &show_roll, .{ .kind = .latch, .label = "ROLL", .led = ui_style.accent, .flush = true });
+    menu.tip(ui, toggle, "Show detected notes on piano keys or inspect the pitch trace");
+    if (!show_roll) return;
+    inline for (.{ VoiceTool.pitch, VoiceTool.gain, VoiceTool.time }, .{ "PITCH", "DB", "TIME" }, .{ 52, 34, 46 }) |tool, label, width| {
+        var on = voice_tool == tool;
+        const r = row.cutLeft(width);
+        if (ctl.button(ui, r, label, &on, .{ .kind = .latch, .label = label, .led = ui_style.accent, .flush = true })) voice_tool = tool;
+        menu.tip(ui, r, switch (tool) {
+            .pitch => "Drag a note up or down. Shift-drag for gain. Double-click to reset pitch and gain.",
+            .gain => "Drag up or down to adjust one note from -24 to +12 dB",
+            .time => "Drag the near end of a note in time. Enables Warp. Option bypasses snap.",
+        });
+    }
+    if (row.w > 80) {
+        _ = row.cutLeft(6);
+        ui.textIn(&ui.fonts.legend, row.*, if (hint_len > 0) roll_hint[0..hint_len] else switch (voice_tool) {
+            .pitch => "DRAG PITCH    SHIFT GAIN",
+            .time => "DRAG EITHER EDGE",
+            .gain => "DRAG NOTE GAIN",
+        }, ui_style.text_dim, .left, true);
+    }
+}
+fn moveVoice(ui_key: u64, m: pane.Mouse, clip: *clip_mod.Clip, alloc: std.mem.Allocator, tmap: *const tempo_mod.TempoMap, seconds: f64, edit_snap: snap_mod.Setting) void {
+    const d = if (voice_drag) |*drag| drag else return;
+    if (d.key != ui_key or !pane.isDraggingKey(d.key) or !m.left_down or !show_roll or !clip.audio.tune.on) {
+        if (pane.isDraggingKey(d.key)) pane.cancelDrag();
+        voice_drag = null;
+        return;
+    }
+    const dy = d.my - m.y;
+    if (d.tool == .time) {
+        if (!d.moved and @abs(m.x - d.mx) < 3) return;
+        if (!clip.audio.warp) {
+            warp_mod.warpOn(alloc, clip, tmap, seconds, null) catch return;
+            clip.audio.mode = .voice;
+        }
+        if (!warp_mod.valid(clip.warp_markers.items)) return;
+        if (!d.moved) {
+            const idx = (warp_mod.pinNoteEdge(alloc, clip, d.sec, d.other, d.anchor) catch return) orelse return;
+            d.sec = clip.warp_markers.items[idx].sec;
+            d.beat = clip.warp_markers.items[idx].beat;
+            d.moved = true;
+        }
+        const idx = markerIndex(clip, d.sec) orelse return;
+        const b = snapContent(clip, d.beat + @as(f64, (m.x - d.mx) / view.px_per_beat), edit_snap);
+        warp_mod.moveMarker(clip, idx, b);
+        return;
+    }
+    if (@abs(dy) < 2 and !d.moved) return;
+    d.moved = true;
+    var e = d.start;
+    if (d.tool == .gain) {
+        e.db = @intFromFloat(std.math.clamp(@as(f32, @floatFromInt(e.db)) + @round(dy / 4), -24, 12));
+    } else {
+        const delta = @round(dy / d.step);
+        if (delta != 0) {
+            const base: f32 = @floatFromInt(d.original);
+            e.target = @intFromFloat(std.math.clamp(@as(f32, @floatFromInt(d.pitch)) + delta, @max(1, base - 12), @min(127, base + 12)));
+        }
+    }
+    tune_mod.put(alloc, &clip.tune_edits, e) catch return;
+}
+
+const VoiceAxis = struct {
+    grid: c.rl.Rectangle,
+    wm: ?warp_mod.Map,
+    zero: f64,
+    spb: f64,
+    fn x(self: VoiceAxis, s: f64) f32 {
+        return beatToX(self.grid, if (self.wm) |wm| wm.beatAt(s) - self.zero else s / self.spb);
+    }
+    fn sec(self: VoiceAxis, px: f32) f64 {
+        const b = xToBeat(self.grid, px);
+        return if (self.wm) |wm| wm.secAt(b + self.zero) else b * self.spb;
+    }
+};
+fn drawRoll(ui: *Ui, g: c.rl.Rectangle, src: *const audio_pool_mod.Source, clip: *clip_mod.Clip, ax: VoiceAxis, m: pane.Mouse, alloc: std.mem.Allocator, key: u64, col: ui_style.Color) void {
+    const tn = src.tuning() orelse return;
+    const notes = tn.regions.notes;
+    const xmin = g.x;
+    const xmax = xmin + g.width;
+    const from = ax.sec(xmin);
+    const to = ax.sec(xmax);
+    var a: usize = 0;
+    var b = notes.len;
+    while (a < b) {
+        const j = (a + b) / 2;
+        if (notes[j].end <= from) a = j + 1 else b = j;
+    }
+    var lo: i32 = 128;
+    var hi: i32 = 0;
+    for (notes[a..]) |n| {
+        if (n.sec >= to) break;
+        if (tune_mod.editAt(clip.tune_edits.items, tune_mod.Edit.fromNote(n).start)) |e| if (e.target != 0) {
+            lo = @min(lo, e.target);
+            hi = @max(hi, e.target);
+        };
+        lo = @min(lo, n.pitch);
+        hi = @max(hi, n.pitch);
+    }
+    if (lo > hi) {
+        ui.textIn(&ui.fonts.legend, bridge.fromRl(g), "NO VOICED NOTES", ui_style.text_dim, .center, true);
+        return;
+    }
+    const span = @max(13, hi - lo + 5);
+    lo -= @divFloor(span - (hi - lo + 1), 2);
+    const step = g.height / @as(f32, @floatFromInt(span));
+    const set = clip.audio.tune;
+    var k: i32 = 0;
+    while (k < span) : (k += 1) {
+        const p = lo + k;
+        if (p < 0 or p > 127) continue;
+        const y = g.y + g.height - @as(f32, @floatFromInt(k + 1)) * step;
+        const black = clip_editor.isBlackKey(@intCast(p));
+        const pc: u4 = @intCast(@mod(p - @as(i32, set.key), 12));
+        const in_scale = (set.scale.mask() & (@as(u12, 1) << pc)) != 0;
+        if (black or !in_scale) ui.rect(frect(xmin, y, g.width, step), ui_style.well.alpha(if (in_scale) 72 else 125));
+        if (pc == 0) ui.rect(frect(xmin, y + step - 1, g.width, 1), ui_style.text_dim.alpha(72));
+        ui.rect(frect(xmin - 36, y, 35, @max(1, step - 1)), if (black) ui_style.well else ui_style.face_hi);
+        if (step >= 11 or @mod(p, 12) == 0) {
+            var buf: [8]u8 = undefined;
+            ui.textIn(&ui.fonts.legend, frect(xmin - 36, y, 35, step), clip_editor.keyName(&buf, @intCast(p)), if (in_scale) ui_style.text else ui_style.text_mute, .center, true);
+        }
+    }
+    const rate = src.sample.sample_rate;
+    const cache = src.waves().mid;
+    for (notes[a..], a..) |n, ni| {
+        if (n.sec >= to) break;
+        const x0 = ax.x(n.sec);
+        const x1 = ax.x(n.end);
+        const left = @max(xmin, x0);
+        const right = @min(xmax, x1);
+        if (right <= left) continue;
+        const region = tune_mod.Edit.fromNote(n);
+        const e = tune_mod.editAt(clip.tune_edits.items, region.start) orelse region;
+        const target: u8 = if (e.target != 0) e.target else @intFromFloat(std.math.clamp(tune_mod.snap(@floatFromInt(n.pitch), set.key, set.scale.mask()), 1, 127));
+        const top = g.y + g.height - @as(f32, @floatFromInt(@as(i32, target) - lo + 1)) * step;
+        const h = @max(2, step - 1);
+        const y = std.math.clamp(top, g.y, g.y + @max(0, g.height - h));
+        const hot = m.x >= left and m.x < right and m.y >= y and m.y < y + h;
+        const active = if (voice_drag) |d| d.key == key and d.start.start == region.start else false;
+        const ink = if (active) ui_style.accent else if (hot) ui_style.text else col;
+        const width = @max(1, right - left - 1);
+        ui.rect(frect(left, y, width, h), ui_style.well.mix(ink, if (e.target != 0 or e.db != 0) 0.5 else 0.32));
+        ui.rect(frect(left, y, width, 1), ink);
+        const center = y + h * 0.5;
+        var px = left;
+        const amp = @exp2(@as(f32, @floatFromInt(e.db)) / 6.0206);
+        while (px < left + width) : (px += 1) {
+            const s0 = @max(0, ax.sec(px) * rate);
+            const s1 = @max(s0 + 1, ax.sec(px + 1) * rate);
+            const peak = cache.rangePeak(s0, s1, s1 - s0);
+            const sh = @min(h * 0.44, h * 0.61 * amp * @as(f32, @floatCast(@max(@abs(peak.min), @abs(peak.max)))));
+            ui.rect(frect(px, center - sh, 1, @max(1, 2 * sh)), ink.alpha(170));
+        }
+        // The source pitch stays visible behind a manual correction.
+        if (e.target != 0 and e.target != n.pitch) {
+            const orig_y = g.y + g.height - (@as(f32, @floatFromInt(@as(i32, n.pitch) - lo)) + 0.5) * step;
+            ui.rect(frect(left, orig_y, width, 1), col.alpha(120));
+            ui.rect(frect(left, @min(center, orig_y), 1, @abs(center - orig_y)), col.alpha(120));
+        }
+        if (voice_tool == .time and width > 9) {
+            ui.rect(frect(left, y, 2, h), ink);
+            ui.rect(frect(left + width - 2, y, 2, h), ink);
+        }
+        if (hot or active) {
+            var buf: [8]u8 = undefined;
+            hint_len = (std.fmt.bufPrint(&roll_hint, "{s}   {d} dB   {d:.0} ms", .{ clip_editor.keyName(&buf, target), e.db, (x1 - x0) / view.px_per_beat * @as(f32, @floatCast(ax.spb)) * 1000 }) catch unreachable).len;
+            pane.requestCursor(if (voice_tool == .time) c.rl.MOUSE_CURSOR_RESIZE_EW else c.rl.MOUSE_CURSOR_RESIZE_NS, 3);
+        }
+        if (hot and m.double_clicked and voice_tool != .time) {
+            tune_mod.put(alloc, &clip.tune_edits, region) catch {};
+            if (pane.isDraggingKey(key)) pane.cancelDrag();
+            voice_drag = null;
+        } else if (hot and m.left_pressed and !pane.hasActiveDrag() and pane.tryStartDrag(key)) {
+            const first = m.x < (x0 + x1) * 0.5;
+            const anchor = if (first) (if (ni == 0) 0 else notes[ni - 1].sec) else (if (ni + 1 < notes.len) notes[ni + 1].end else src.seconds());
+            voice_drag = .{ .key = key, .start = e, .anchor = anchor, .original = n.pitch, .pitch = target, .mx = m.x, .my = m.y, .step = @max(3, step), .tool = if (gesture.mods().shift) .gain else voice_tool, .sec = if (first) n.sec else n.end, .other = if (first) n.end else n.sec, .beat = 0 };
+        }
+    }
 }

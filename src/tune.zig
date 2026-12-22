@@ -80,12 +80,14 @@ pub const MAX_FORMANT = 12;
 /// MIDI pitch and held pitch (0: unvoiced), and the pitch marks in
 /// source samples, increasing. Read-only once made.
 pub const Tuning = struct {
+    regions: pitch.Notes = .{},
     midi: []f32 = &.{},
     held: []f32 = &.{},
     levels: []@import("vocal.zig").Frame = &.{},
     marks: []f64 = &.{},
 
     pub fn deinit(self: *Tuning, alloc: std.mem.Allocator) void {
+        self.regions.deinit(alloc);
         alloc.free(self.midi);
         alloc.free(self.held);
         alloc.free(self.levels);
@@ -99,11 +101,10 @@ const GATE: f32 = 0.00316;
 
 pub fn prepare(alloc: std.mem.Allocator, tr: *const pitch.Track, l: []const f64, r: ?[]const f64, rate: f64) !Tuning {
     const n = tr.len();
-    var t = Tuning{
-        .midi = try alloc.alloc(f32, n),
-        .held = try alloc.alloc(f32, n),
-    };
+    var t = Tuning{};
     errdefer t.deinit(alloc);
+    t.midi = try alloc.alloc(f32, n);
+    t.held = try alloc.alloc(f32, n);
     for (t.midi, 0..) |*m, k| m.* = if (tr.f0[k] > 0 and tr.rms[k] >= GATE) @floatCast(69 + 12 * std.math.log2(@as(f64, tr.f0[k]) / 440)) else 0;
     // The held pitch: a median over five frames, voiced ones only.
     for (t.held, 0..) |*h, k| {
@@ -526,4 +527,72 @@ test "marks: a formant stronger than the fundamental doesn't pull them a lobe of
             try testing.expect(@abs(off) < 1);
         }
     }
+}
+
+/// Sparse per-clip edits on the source's 10 ms pitch clock. Pitch 0 follows Tune.
+pub const Edit = struct {
+    start: u32,
+    end: u32,
+    target: u8 = 0,
+    db: i8 = 0,
+    pub fn fromNote(n: pitch.Note) Edit {
+        return .{ .start = @intFromFloat(@round(n.sec / pitch.HOP_SEC)), .end = @intFromFloat(@round(n.end / pitch.HOP_SEC)) };
+    }
+};
+pub fn lowerBound(edits: []const Edit, k: usize) usize {
+    var a: usize = 0;
+    var b = edits.len;
+    while (a < b) {
+        const pivot = (a + b) / 2;
+        if (edits[pivot].end <= k) a = pivot + 1 else b = pivot;
+    }
+    return a;
+}
+pub fn editAt(edits: []const Edit, k: usize) ?Edit {
+    const i = lowerBound(edits, k);
+    return if (i < edits.len and edits[i].start <= k) edits[i] else null;
+}
+pub fn put(alloc: std.mem.Allocator, edits: *std.ArrayList(Edit), e: Edit) !void {
+    if (e.end <= e.start) return;
+    const i = lowerBound(edits.items, e.start);
+    if (i < edits.items.len and edits.items[i].start < e.end) {
+        if (edits.items[i].start != e.start or edits.items[i].end != e.end) return;
+        if (e.target == 0 and e.db == 0) {
+            _ = edits.orderedRemove(i);
+        } else edits.items[i] = e;
+    } else if (e.db != 0 or e.target != 0) try edits.insert(alloc, i, e);
+}
+pub fn editedCorrection(t: *const Tuning, k: usize, set: Settings, edits: []const Edit) f32 {
+    if (k >= t.midi.len or t.midi[k] == 0) return 0;
+    if (editAt(edits, k)) |e| if (e.target != 0) {
+        const off = @as(f32, @floatFromInt(e.target)) - t.midi[k];
+        return off;
+    };
+    return correction(t, k, set);
+}
+pub fn editGain(edits: []const Edit, sec: f64) f32 {
+    if (edits.len == 0 or sec < 0) return 1;
+    const x = sec / pitch.HOP_SEC;
+    const e = editAt(edits, @intFromFloat(x)) orelse return 1;
+    if (e.db == 0) return 1;
+    const fade = @min(1.0, 2 * (x - @as(f64, @floatFromInt(e.start))), 2 * (@as(f64, @floatFromInt(e.end)) - x));
+    return @exp2(@as(f32, @floatCast(fade)) * @as(f32, @floatFromInt(e.db)) / 6.0206);
+}
+
+test "audio roll: sparse edits, boundaries, reset and gain ramps" {
+    const a = std.testing.allocator;
+    var list: std.ArrayList(Edit) = .empty;
+    defer list.deinit(a);
+    try put(a, &list, .{ .start = 20, .end = 30, .target = 65 });
+    try put(a, &list, .{ .start = 0, .end = 20, .db = 6, .target = 60 });
+    try std.testing.expectEqual(@as(u8, 65), editAt(list.items, 20).?.target);
+    try std.testing.expect(editAt(list.items, 30) == null);
+    try std.testing.expectApproxEqAbs(@as(f32, 1.995), editGain(list.items, 0.1), 0.002);
+    try std.testing.expectEqual(@as(f32, 1), editGain(list.items, 0));
+    var hz = [_]f32{ 58.5, 0 };
+    const t = Tuning{ .midi = &hz, .held = &hz };
+    try std.testing.expectEqual(@as(f32, 1.5), editedCorrection(&t, 0, .{}, list.items));
+    try std.testing.expectEqual(@as(f32, 0), editedCorrection(&t, 1, .{}, list.items));
+    try put(a, &list, .{ .start = 0, .end = 20 });
+    try std.testing.expectEqual(@as(usize, 1), list.items.len);
 }

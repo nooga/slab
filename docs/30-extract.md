@@ -503,11 +503,40 @@ Measured on rendered songs (slabkit, `slab --render`):
   - SPEED 120 with HUMAN 60% puts them within 3 cents and keeps ±16 of
     the vibrato.
 
+### Audio piano roll
+
+Open a forward audio clip and switch on **TUNE**. After pitch analysis,
+**ROLL** shows detected notes on piano keys, with the waveform inside
+each note. The overview keeps the full signal visible, including breaths.
+Pinch to zoom and scroll to pan. Switch **ROLL** off for the pitch trace.
+For a vocal, record a single dry voice. Overlapping singers or strong
+room reflections can lead to incorrect note boundaries.
+
+- **PITCH** moves a note vertically in semitones, up to an octave from
+  its detected pitch. A line marks the original row. A manual target
+  holds that pitch on voiced frames, overriding the scale, speed and
+  humanize settings there. The engine limits the shift to one octave.
+- **DB** or Shift-drag adjusts the note from −24 to +12 dB in 1 dB
+  steps, with 5 ms ramps at the boundaries. This multiplies the clip
+  gain and any automatic LEVEL correction. Double-click in PITCH or DB
+  to clear both manual values for that note.
+- **TIME** moves the nearer end of the note horizontally. Drag the left
+  half for its onset or the right half for its end. The first drag
+  enables Warp if needed. The opposite end and the neighboring note's
+  far edge are pinned. The two sides of the moved boundary stretch
+  together. Option bypasses grid snap. Use the marker strip to move or
+  remove the resulting anchors.
+
+Pitch and gain edits follow source time through Warp. Switching TUNE
+off bypasses them and keeps the edits. Timing belongs to Warp and
+continues to apply. Copying or splitting a clip keeps independent
+edits. The source recording is untouched. The playback snapshot holds
+up to 4096 edited ranges per track across its active tuned clips.
+
 Later:
 
-- **Per-note editing** (Melodyne-style): the notes from *Audio to notes*
-  drawn over the waveform, each draggable in pitch, with drift and
-  vibrato amount per note.
+- Split or join detected notes, follow a MIDI guide, and control pitch
+  drift and vibrato on individual notes.
 - A **live** tune effect on an input, as a separate machine. It needs
   pitch detection inside a `dsp:` kernel, and that waits.
 - A reversed clip can't be tuned.

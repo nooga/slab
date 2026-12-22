@@ -286,6 +286,15 @@ An **audio clip**:
  "gain": 1.0, "start_sec": 0.0, "dur_sec": 7.5, "fade_in": 0.01, "fade_out": 0.2}
 ```
 
+An audio clip can include `"tune_edits":[[100,225,55,-8]]`. Each
+entry is a source interval in 10 ms frames (start inclusive, end
+exclusive), a MIDI target (1–127, or 0 for automatic Tune), and integer
+gain in dB (−24 to +12). Intervals are sorted and disjoint. The example
+sets G3 and −8 dB from 1.00 to 2.25 seconds into the recording.
+Absent or empty means automatic behavior. Edits are saved even when
+Tune is off. TIME uses ordinary warp markers. See [Audio piano
+roll](30-extract.md#audio-piano-roll).
+
 `source` is the WAV, as a reference (§File references). `start_sec` is where in the file playback begins, `dur_sec`
 is how much plays, and the fades are in seconds. `"reversed": true`
 plays that window from its end back to its start; the fades and the

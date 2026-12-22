@@ -102,6 +102,8 @@ pub const AudioClipSnap = struct {
     smear_size: u8 = 1,
     /// Tuned (docs/30 §Tune): the source's pitch (the pool's, read-only
     /// once found) and the clip's settings. Null plays it as it is.
+    edit_start: u16 = 0,
+    edit_count: u16 = 0,
     tuning: ?*const tune.Tuning = null,
     levels: []const @import("vocal.zig").Frame = &.{},
 
@@ -236,6 +238,8 @@ pub const TrackSnapshot = struct {
     auto_point_count: u32 = 0,
     expr_points: [MAX_EXPR_POINTS_PER_TRACK]automation.Point = undefined,
     expr_point_count: u32 = 0,
+    tune_edits: [4096]tune.Edit = undefined,
+    tune_edit_count: u16 = 0,
     warp_points: [MAX_WARP_POINTS_PER_TRACK]warp.Marker = undefined,
     warp_point_count: u32 = 0,
     /// The track's stretchers (MIX), when it has warped clips that need

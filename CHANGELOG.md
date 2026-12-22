@@ -6,6 +6,10 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Open TUNE on a monophonic audio clip to edit detected notes on piano
+  keys. Drag notes in pitch, Shift-drag for gain, or choose TIME to move
+  a note boundary. Switch ROLL off to inspect the pitch trace.
+
 - Choose CHORD → COMP to harmonize against the other piano-roll tabs.
   Audition eight alternatives, choose a register and draw the voicing
   into the active clip.

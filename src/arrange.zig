@@ -63,6 +63,7 @@ pub fn splitOff(alloc: std.mem.Allocator, clip: *Clip, beat: f64, tmap: *const t
         right.selected = clip.selected;
         right.muted = clip.muted;
         right.audio = clip.audio;
+        try right.tune_edits.appendSlice(alloc, clip.tune_edits.items);
         right.audio.offset_beats += local;
         right.audio.fade_in_sec = 0;
         try right.warp_markers.appendSlice(alloc, clip.warp_markers.items);
@@ -75,7 +76,10 @@ pub fn splitOff(alloc: std.mem.Allocator, clip: *Clip, beat: f64, tmap: *const t
         var right = Clip.initAudio(clip.name(), beat, clip.start_beat + clip.length_beats - beat, clip.audio.source);
         right.selected = clip.selected;
         right.muted = clip.muted;
-        right.audio.gain = clip.audio.gain;
+        errdefer right.deinit(alloc);
+        right.audio = clip.audio;
+        right.audio.fade_in_sec = 0;
+        try right.tune_edits.appendSlice(alloc, clip.tune_edits.items);
         right.audio.reversed = clip.audio.reversed;
         right.audio.dur_sec = @max(0.0, clip.audio.dur_sec - split_sec);
         right.audio.fade_out_sec = clip.audio.fade_out_sec;
@@ -737,6 +741,23 @@ const Fixture = struct {
         return n;
     }
 };
+
+test "audio roll: split a take and edit its copy independently" {
+    const alloc = std.testing.allocator;
+    const tm = tempo_mod.TempoMap.constant(120);
+    var c = Clip.initAudio("Take", 0, 8, 0);
+    defer c.deinit(alloc);
+    c.audio.dur_sec = 4;
+    c.audio.tune.on = true;
+    c.audio.level.on = true;
+    try c.tune_edits.append(alloc, .{ .start = 210, .end = 300, .target = 62, .db = -3 });
+    var r = (try splitOff(alloc, &c, 4, &tm)).?;
+    defer r.deinit(alloc);
+    try std.testing.expect(r.audio.tune.on and r.audio.level.on);
+    try std.testing.expectEqual(@as(f64, 2), r.audio.start_sec);
+    r.tune_edits.items[0].db = 4;
+    try std.testing.expectEqual(@as(i8, -3), c.tune_edits.items[0].db);
+}
 
 test "delete a section: its notes, bars, meter and tempo go, the rest moves up" {
     const alloc = testing.allocator;

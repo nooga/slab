@@ -3205,13 +3205,13 @@ fn defaultNoteBeats(edit_snap: snap_mod.Setting) f64 {
     return @max(edit_snap.beats() orelse DEFAULT_NOTE_BEATS, MIN_NOTE_BEATS);
 }
 
-fn keyName(buf: []u8, pitch: u8) []const u8 {
+pub fn keyName(buf: []u8, pitch: u8) []const u8 {
     const names = [_][]const u8{ "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
     const octave = @as(i32, @intCast(pitch / 12)) - 1;
     return std.fmt.bufPrint(buf, "{s}{d}", .{ names[pitch % 12], octave }) catch "";
 }
 
-fn isBlackKey(pitch: u8) bool {
+pub fn isBlackKey(pitch: u8) bool {
     return switch (pitch % 12) {
         1, 3, 6, 8, 10 => true,
         else => false,

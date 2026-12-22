@@ -49,6 +49,7 @@ pub const PitchJob = struct {
     fn run(self: *PitchJob, alloc: std.mem.Allocator, l: []const f64, r: ?[]const f64, rate: f64) void {
         self.track = pitch_mod.track(alloc, l, r, rate, .any) catch .{};
         self.tuning = tune_mod.prepare(alloc, &self.track, l, r, rate) catch .{};
+        self.tuning.regions = pitch_mod.notes(alloc, &self.track, null, null, true) catch .{};
         self.tuning.levels = @import("vocal.zig").analyze(alloc, &self.track, l, r, rate) catch &.{};
         self.ready.store(true, .release);
     }
