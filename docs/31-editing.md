@@ -160,7 +160,7 @@ greyed in its menu and its key does nothing there.
 | ⌘I, ⌘⇧⌫ | insert time, delete time (the time selection's, song-wide) |
 | ↩ | rename |
 | 0 | mute the selection |
-| ⇧H | humanize velocity alone by up to 14 steps |
+| ⇧H | humanize velocity alone using the current VEL amount |
 | ⇧T / ⇧P | mirror selected notes in time / pitch |
 | Q H S | quantize, humanize, snap to scale (notes; audio: quantize hits) |
 | E | expression mode (notes) |
@@ -254,6 +254,26 @@ the drag starts frees it), Escape takes the copies back; **⌘-drag** on
 an empty lane draws a clip (a click makes one bar).
 
 ## Note editing (phase 3, built)
+
+- Click **VEL** to switch the stems to **%**. Drag to set chance for
+  one note or the selection. Shift-drag for single steps. The small
+  line at the bottom of a note shows a chance below 100%. Hover the
+  note or stem for its exact value. **LK** links the draws of selected
+  notes with matching start times. Give a chord one percentage and
+  turn LK on to have it play or skip as a unit.
+- **HUMAN** previews selected notes as white outlines, with a white
+  marker in the velocity lane. TIME sets the maximum shift either side
+  of the original attack in percent of one snap step (a quarter beat
+  when snap is off). VEL sets the maximum change in MIDI velocity.
+  Drag either value vertically or double-click to reset. CHORDS keeps
+  simultaneous attacks together. RESEED changes the preview. CANCEL
+  discards it. APPLY writes the changes in one edit. The preview is
+  visual and playback uses the original notes until Apply.
+- **H** uses the current amounts (initially 25% and 14). **Shift-H**
+  leaves timing untouched. Both take a fresh draw on repeated use.
+- **ENV** chooses a clip automation lane. **OVR** puts it on the note
+  grid for editing. Press OVR again to return to the strip.
+
 
 - **Left edge** (built in phase 1): drag moves the start, keeps the end;
   on every selected note.

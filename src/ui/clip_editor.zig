@@ -542,6 +542,12 @@ fn envLaneH() f32 {
     return 44;
 }
 var env_lane: usize = 0;
+var overlay = false;
+var chance_lane = false;
+
+fn overlayActive(clip: *const Clip) bool {
+    return overlay and !expr_mode and clip.lanes.items.len > 0;
+}
 const ENV_MENU_KEY: u64 = 0xE7E1_0FE5_0000_0001;
 
 // Draw-mode in-progress note.
@@ -582,6 +588,7 @@ var resize_snaps: std.ArrayList(ResizeSnap) = .empty;
 const VelocityDragMode = enum { none, one, selected };
 var velocity_active: bool = false;
 var velocity_drag_idx: usize = 0;
+var fine_stem: ?struct { y: f32, start: f32 } = null;
 var velocity_drag_mode: VelocityDragMode = .none;
 
 
@@ -835,11 +842,6 @@ pub fn quantizeSelectedNotes(tracks: []track_mod.Track, selected: ?ClipRef, edit
     return changed;
 }
 
-// ── Humanize: subtle random timing + velocity jitter ─────────────────
-
-var humanize_rng: std.Random.DefaultPrng = std.Random.DefaultPrng.init(0x5eed_1234);
-var humanize_seed_bump: u64 = 0;
-
 pub fn mirrorSelected(tracks: []track_mod.Track, selected: ?ClipRef, time: bool) bool {
     const resolved = resolveClip(tracks, selected) orelse return false;
     return mirror(resolved.clip.editNotes(), time);
@@ -875,27 +877,94 @@ fn mirror(notes: []Note, time: bool) bool {
     return changed;
 }
 
+// A visual preview and Apply use the same seed and unchanged source notes.
+const Humanize = struct {
+    timing: f32 = 25,
+    velocity: f32 = 14,
+    together: bool = false,
+    seed: u64 = 0x5eed_1234,
+
+    const Change = struct { start: f64, velocity: u8 };
+
+    fn change(self: Humanize, n: *const Note, idx: usize, step: f64, velocity_only: bool) Change {
+        const key = [_]u64{ @bitCast(n.start_beat), if (self.together) 0 else idx };
+        const roll = std.hash.Wyhash.hash(self.seed, std.mem.asBytes(&key));
+        const dt = @as(f64, @floatFromInt(roll & 65535)) / 32767.5 - 1;
+        const vel_roll = std.hash.Wyhash.hash(self.seed +% 1, std.mem.asBytes(&idx));
+        const dv = @as(f32, @floatFromInt(vel_roll & 65535)) / 32767.5 - 1;
+        const v = @as(f32, @floatFromInt(n.velocity)) + @round(dv * @round(self.velocity));
+        return .{
+            .start = if (velocity_only or @round(self.timing) == 0) n.start_beat else @max(0, n.start_beat + dt * step * @round(self.timing) / 100),
+            .velocity = if (@round(self.velocity) == 0) n.velocity else @intFromFloat(std.math.clamp(v, 1, 127)),
+        };
+    }
+
+    fn reseed(self: *Humanize) void {
+        self.seed +%= 0x9E37_79B9_7F4A_7C15;
+    }
+};
+
+var human = Humanize{};
+var human_panel = false;
+
 pub fn humanizeSelectedNotes(tracks: []track_mod.Track, selected: ?ClipRef, edit_snap: snap_mod.Setting, velocity_only: bool) bool {
     const resolved = resolveClip(tracks, selected) orelse return false;
-    // Re-seed each call so repeated humanize keeps shuffling.
-    humanize_seed_bump +%= 0x9E37_79B9_7F4A_7C15;
-    humanize_rng.seed(0x5eed_1234 ^ humanize_seed_bump);
-    const rnd = humanize_rng.random();
-    // Timing spread: a fraction of the grid step (fallback 1/16 beat).
     const step = snap_mod.activeStep(edit_snap, false) orelse 0.25;
-    const time_amt = step * 0.25; // up to ±25% of a grid step
     var changed = false;
-    for (resolved.clip.editNotes()) |*note| {
+    for (resolved.clip.editNotes(), 0..) |*note, i| {
         if (!note.selected) continue;
-        const dt = (rnd.float(f64) * 2.0 - 1.0) * time_amt;
-        const start = if (velocity_only) note.start_beat else @max(0.0, note.start_beat + dt);
-        const dv: i32 = @intFromFloat(@round((rnd.float(f32) * 2.0 - 1.0) * 14.0));
-        const vel: u8 = @intCast(std.math.clamp(@as(i32, note.velocity) + dv, 1, 127));
-        if (start != note.start_beat or vel != note.velocity) changed = true;
-        note.start_beat = start;
-        note.velocity = vel;
+        const edit = human.change(note, i, step, velocity_only);
+        if (edit.start != note.start_beat or edit.velocity != note.velocity) changed = true;
+        note.start_beat = edit.start;
+        note.velocity = edit.velocity;
     }
+    human.reseed();
+    human_panel = false;
     return changed;
+}
+
+fn humanField(ui: *Ui, row: *Rect, label: []const u8, value: *f32, initial: f32, limit: f32, unit: []const u8, tip: []const u8) void {
+    ui.textIn(&ui.fonts.legend, row.cutLeft(44), label, ui_style.text_dim, .center, true);
+    const field = row.cutLeft(48);
+    const id = ui.id(label);
+    const b = ui.behavior(id, field, false);
+    if (b.double) value.* = initial else if (b.held) value.* = std.math.clamp(value.* - ui.in.dy * ui.renderer.zoom * 0.5, 0, limit);
+    var buf: [16]u8 = undefined;
+    const text = std.fmt.bufPrint(&buf, "{d:.0}{s}", .{ value.*, unit }) catch "";
+    ctl.display(ui, field, text, .{ .align_ = .right, .flush = true, .color = if (b.held) ui_style.vfd_hi else ui_style.vfd });
+    if (ui.isHot(id)) ui.requestCursor(c.rl.MOUSE_CURSOR_RESIZE_NS, 1);
+    menu.tip(ui, field, tip);
+}
+
+fn humanTools(ui: *Ui, rect: Rect, clip: *Clip) bool {
+    ui.pushId("humanize");
+    defer ui.popId();
+    var row = ui.plate(rect, .{});
+    humanField(ui, &row, "TIME", &human.timing, 25, 100, "%", "Maximum shift in either direction as a percentage of one grid step");
+    humanField(ui, &row, "VEL", &human.velocity, 14, 127, "", "Maximum velocity change in either direction");
+    const link = row.cutLeft(72);
+    _ = ctl.button(ui, link, "together", &human.together, .{ .kind = .latch, .label = "CHORDS", .led = ui_style.accent, .flush = true });
+    menu.tip(ui, link, "Keep simultaneous notes together while varying their individual velocities");
+    if (ctl.button(ui, row.cutLeft(60), "seed", null, .{ .label = "RESEED", .flush = true })) human.reseed();
+    if (ctl.button(ui, row.cutLeft(60), "cancel", null, .{ .label = "CANCEL", .flush = true })) human_panel = false;
+    const selected = clip.selectedCount() > 0;
+    const apply = ctl.button(ui, row.cutLeft(56), "apply", null, .{ .label = "APPLY", .flush = true, .disabled = !selected });
+    ui.textIn(&ui.fonts.legend, row, if (selected) "  PREVIEW" else "  SELECT NOTES", ui_style.text_dim, .left, true);
+    return apply;
+}
+
+fn humanPreview(ui: *Ui, grid: c.rl.Rectangle, clip: *const Clip, edit_snap: snap_mod.Setting) void {
+    const step = snap_mod.activeStep(edit_snap, false) orelse 0.25;
+    for (clip.notes(), 0..) |*n, i| {
+        if (!n.selected) continue;
+        const edit = human.change(n, i, step, false);
+        var ghost = n.*;
+        ghost.start_beat = edit.start;
+        const rect = frectRl(noteRect(grid, ghost));
+        ui.bevel(rect, ui_style.text, ui_style.text);
+        const h = @max(1, @divFloor(rect.h * @as(i32, edit.velocity), 127));
+        ui.rect(Rect.xywh(rect.x, rect.bottom() - h, 2, h), ui_style.text);
+    }
 }
 
 // ── Snap selected notes' pitches to the active scale ─────────────────
@@ -949,9 +1018,10 @@ pub fn paneHead(ui: *Ui, r: Rect, kind: []const u8, name: []const u8, color: ?ui
         for ([_]Mode{ .select, .draw, .chord }, [_][]const u8{ "SELECT", "DRAW", "CHORD" }) |tool, label| {
             if (tool == .chord and note_map.len != 0) continue;
             const tile = bar.cutLeft(56);
-            var active = mode == tool and !expr_mode;
+            var active = mode == tool and !expr_mode and !overlay;
             if (ctl.button(ui, tile, label, &active, .{ .kind = .latch, .label = label, .led = ui_style.accent, .flush = true })) {
                 mode = tool;
+                overlay = false;
                 expr_mode = false;
                 cancelAllDrags();
             }
@@ -967,6 +1037,15 @@ pub fn paneHead(ui: *Ui, r: Rect, kind: []const u8, name: []const u8, color: ?ui
             _ = ctl.displaySelectEx(ui, plate.insetXY(2, @divFloor(plate.h - ctl.displayHeight(false), 2)), "shape", &shape, &shapes, "CHORD", .{ .align_ = .left });
             menu.tip(ui, cr, "AUTO stacks thirds in the chosen scale, or major with scale off");
         }
+        const hr = bar.cutLeft(60);
+        if (ctl.button(ui, hr, "human", &human_panel, .{ .kind = .latch, .label = "HUMAN", .led = ui_style.accent, .flush = true })) {
+            if (human_panel) {
+                overlay = false;
+                expr_mode = false;
+                cancelAllDrags();
+            }
+        }
+        menu.tip(ui, hr, "Preview humanization on selected notes. H applies both amounts, Shift-H only velocity");
         const fr = bar.cutLeft(72);
         const label = if (follow_paused) "RESUME" else switch (follow_mode) {
             .off => "FOLLOW OFF",
@@ -1151,6 +1230,7 @@ pub fn draw(
 
     const clip_opt = resolveClip(tracks, selected);
     if (clip_opt) |res| {
+        if (res.clip.lanes.items.len == 0) overlay = false;
         setNoteMap(res.note_labels, res.clip);
         if (mode == .chord and note_map.len > 0) mode = .draw;
     }
@@ -1177,6 +1257,7 @@ pub fn draw(
     rec_here = if (musical_keys.take.target) |tg| tg[0] == selected.?.track and tg[1] == selected.?.clip else false;
     maybeResetOnClipChange(selected, resolved.clip);
     var body = head.body;
+    const apply_human = human_panel and humanTools(ui, body.cutTop(HEAD_H), resolved.clip);
     const tab_focus = if (shown_n > 1) drawTabs(ui, body.cutTop(TAB_H), tracks, selected.?) else null;
     const pres = drawPianoRoll(ui, bridge.toRl(body), tracks, resolved.clip, resolved.track, resolved.color, alloc, edit_snap, can_paste_notes, play_beat, m);
 
@@ -1187,7 +1268,7 @@ pub fn draw(
         .hear = pres.hear,
         .focus = tab_focus orelse focus_req,
         .loop = pres.loop,
-        .command = pres.command,
+        .command = if (apply_human) .humanize else pres.command,
         .command_beat = pres.command_beat,
         .command_pitch = pres.command_pitch,
         .rename_rect = bridge.toRl(head.title),
@@ -1225,6 +1306,8 @@ fn maybeResetOnClipChange(selected: ?ClipRef, clip: *Clip) void {
         note_range = null;
         clip.deselectAll();
         env_lane = 0;
+        overlay = false;
+        human_panel = false;
         // Focus moving among clips shown together: the view stays on the
         // same song time (its origin moves with the edited clip's start).
         if (selected != null and wasShown(selected.?) and shown_n > 1) {
@@ -1283,6 +1366,7 @@ fn drawPianoRoll(
 
     const grid_top = ruler_rect.y + rulerH();
     const vel_h = @round(@min(velocityLaneH(), @max(28, r.height * 0.22)));
+    const over_notes = overlayActive(clip);
     const env_h = envLaneH();
     const grid_h = @max(48, r.height - overviewH() - rulerH() - vel_h - env_h);
     const kbd_rect = pane.rect(r.x, grid_top, keyboardW(), grid_h);
@@ -1290,7 +1374,7 @@ fn drawPianoRoll(
     const vel_rect = pane.rect(grid_rect.x, grid_rect.y + grid_rect.height, grid_rect.width, vel_h);
     const env_rect = pane.rect(grid_rect.x, vel_rect.y + vel_h, grid_rect.width, env_h);
     // A press on the notes clears lane points and vice versa.
-    if (m.left_pressed and pane.contains(grid_rect, m.x, m.y)) {
+    if (!over_notes and m.left_pressed and pane.contains(grid_rect, m.x, m.y)) {
         for (clip.lanes.items) |*l| l.deselectAll();
     }
 
@@ -1344,7 +1428,7 @@ fn drawPianoRoll(
     // The keys pressed now (column, computer keyboard, a note being
     // drawn) and the note the pointer would add echo in every octave.
     const in_expr_now = expr_mode and !collapsed();
-    const hover = if (in_expr_now) null else hoverGhost(grid_rect, clip.*, edit_snap, m);
+    const hover = if (in_expr_now or over_notes) null else hoverGhost(grid_rect, clip.*, edit_snap, m);
     var pressed: u128 = musical_keys.sounding();
     if (kbd_pitch) |kp| pressed |= @as(u128, 1) << @intCast(kp);
     if (draw_active) pressed |= voicing(draw_pitch).mask();
@@ -1388,6 +1472,7 @@ fn drawPianoRoll(
             ui.bevel(nr, track_color.mix(ui_style.text, 0.4), track_color);
         }
     }
+    if (human_panel) humanPreview(ui, grid_rect, clip, edit_snap);
     drawNoteRange(ui, grid_rect);
     box.draw(ui, m);
     ui.unclip();
@@ -1395,19 +1480,19 @@ fn drawPianoRoll(
     // Lazy vertical scrollbar (over the grid).
     drawAndHandleScrollbar(ui, grid_rect, m);
     const velocity_consumed = handleVelocityLane(vel_rect, grid_rect, clip, m);
-    drawVelocityLane(ui, pane.rect(r.x, vel_rect.y, keyboardW(), vel_h), vel_rect, grid_rect, clip.*, track_color);
-    drawEnvelopeStrip(ui, alloc, pane.rect(r.x, env_rect.y, keyboardW(), env_h), env_rect, clip, track, edit_snap, track_color, m);
+    drawVelocityLane(ui, pane.rect(r.x, vel_rect.y, keyboardW(), vel_h), vel_rect, grid_rect, clip, track_color, edit_snap);
+    drawEnvelopeStrip(ui, alloc, pane.rect(r.x, env_rect.y, keyboardW(), env_h), env_rect, grid_rect, clip, track, edit_snap, track_color, m);
 
     drawOverview(ui, overview_rect, grid_rect, clip.*, track_color, if (in_clip) local_play else null, m);
     if (play_beat) |b| drawPlayhead(ui, grid_rect, ruler_rect.y, env_rect.y + env_h, (b - clip.start_beat) * cur_rate, view_span);
 
     const in_expr = in_expr_now;
     if (in_expr and !velocity_consumed) handleExpression(ui, grid_rect, clip, edit_snap, m);
-    if (!velocity_consumed and !in_expr) handleInput(ui, grid_rect, clip, alloc, edit_snap, m);
+    if (!velocity_consumed and !in_expr and !over_notes) handleInput(ui, grid_rect, clip, alloc, edit_snap, m);
     var result = PianoRollResult{ .seek = seek, .loop = loop };
     result.hear = if (in_expr) (if (kbd_pitch) |kp| @as(u128, 1) << @intCast(kp) else 0) else hearSet(clip);
     exprMenuTick(clip);
-    if (!in_expr) _ = menu.openContext(ui, PR_CONTEXT_KEY, bridge.fromRl(grid_rect));
+    if (!in_expr and !over_notes) _ = menu.openContext(ui, PR_CONTEXT_KEY, bridge.fromRl(grid_rect));
     const has_selection = clip.selectedCount() > 0;
     const has_notes = clip.notes().len > 0;
     // The shared order (docs/31 §Menus): edit, the notes' own, selection,
@@ -1835,6 +1920,15 @@ fn drawExistingNotes(ui: *Ui, grid: c.rl.Rectangle, clip: Clip, col: ui_style.Co
             ui.rect(Rect.xywh(nr.x + 1, nr.y + 1, nr.w - 2, 1), fill.mix(ui_style.text, 0.35));
         }
         if (note.selected) ui.bevel(nr, ui_style.accent, ui_style.accent);
+        if (note.chance < 100 and nr.w > 2 and nr.h > 3) {
+            const w = @max(1, @divFloor((nr.w - 2) * @as(i32, note.chance), 100));
+            ui.rect(Rect.xywh(nr.x + 1, nr.bottom() - 3, nr.w - 2, 2), ui_style.chassis);
+            if (note.chance > 0) ui.rect(Rect.xywh(nr.x + 1, nr.bottom() - 3, w, 2), ui_style.text);
+            if (!overlayActive(&clip) and nr.contains(ui.in.ix(), ui.in.iy())) {
+                var tip: [48]u8 = undefined;
+                menu.tip(ui, nr, std.fmt.bufPrint(&tip, "Chance {d}%{s}", .{ note.chance, if (note.chance_link) " linked" else "" }) catch "");
+            }
+        }
         // Where the groove plays it, when that isn't where it's written.
         if (cur_rate == 1) if (groove_mod.active) |cx| {
             const on = clip.start_beat + note.start_beat;
@@ -1854,9 +1948,28 @@ var cur_groove: groove_mod.TrackGroove = .{};
 /// Velocity lane: a faceplate label tile under the keyboard, then a 3px
 /// stem per note (height = velocity) with a lit cap over flat glass;
 /// selected stems carry an amber cap.
-fn drawVelocityLane(ui: *Ui, label_r: c.rl.Rectangle, r: c.rl.Rectangle, grid: c.rl.Rectangle, clip: Clip, col: ui_style.Color) void {
-    const lr = ui.plate(bridge.fromRl(label_r), .{});
-    _ = ui.engraved(&ui.fonts.legend, lr.x + 3, lr.y + 1, "VEL", ui_style.text_dim);
+fn drawVelocityLane(ui: *Ui, label_r: c.rl.Rectangle, r: c.rl.Rectangle, grid: c.rl.Rectangle, clip: *Clip, col: ui_style.Color, edit_snap: snap_mod.Setting) void {
+    var lr = bridge.fromRl(label_r);
+    const toggle = lr.cutTop(if (chance_lane) @divFloor(lr.h, 2) else lr.h);
+    if (ctl.button(ui, toggle, "stemMode", null, .{ .label = if (chance_lane) "%" else "VEL", .flush = true })) {
+        chance_lane = !chance_lane;
+    }
+    menu.tip(ui, toggle, "Switch velocity and chance (%). Shift-drag a stem for fine control");
+    if (chance_lane and !lr.empty()) {
+        var linked = true;
+        var any = false;
+        for (clip.notes()) |n| if (n.selected) {
+            any = true;
+            linked = linked and n.chance_link;
+        };
+        linked = linked and any;
+        if (ctl.button(ui, lr, "linkChance", &linked, .{ .kind = .latch, .label = "LK", .flush = true, .disabled = !any, .led = ui_style.accent })) {
+            for (clip.editNotes()) |*n| if (n.selected) {
+                n.chance_link = linked;
+            };
+        }
+        menu.tip(ui, lr, "Link the chance rolls of selected notes with the same attack");
+    }
     const vr = bridge.fromRl(r);
     ui.rect(vr, ui_style.pane);
     ui.rect(Rect.xywh(vr.x, vr.y, vr.w, 1), ui_style.edge);
@@ -1865,14 +1978,29 @@ fn drawVelocityLane(ui: *Ui, label_r: c.rl.Rectangle, r: c.rl.Rectangle, grid: c
 
     const base_y = r.y + r.height - velBottomPad();
     const max_h = base_y - (r.y + velTopPad());
+    const n = layoutStems(r, grid, clip.*);
+    const hot: ?usize = if (velocity_active) velocity_drag_idx else if (pane.contains(r, ui.in.mx, ui.in.my)) nearestStem(r, clip.*, ui.in.mx, ui.in.my, n) else null;
     ui.rect(frect(r.x, base_y, r.width, 1), ui_style.grid_bar);
-    const n = layoutStems(r, grid, clip);
     for (stems[0..n]) |st| {
         const note = clip.notes()[st.idx];
         const stem = frect(st.x, base_y - stemHeight(note, max_h), STEM_W, stemHeight(note, max_h));
+        if (human_panel and note.selected and !chance_lane) {
+            const edit = human.change(&note, st.idx, snap_mod.activeStep(edit_snap, false) orelse 0.25, false);
+            const x = st.x + @as(f32, @floatCast(edit.start - note.start_beat)) * view.px_per_beat;
+            const y = base_y - max_h * @as(f32, @floatFromInt(edit.velocity)) / 127;
+            ui.rect(frect(x - 1, y, STEM_W + 2, 2), ui_style.text);
+        }
         ui.rect(stem, if (note.selected) col else col.mix(ui_style.pane, 0.5));
         ui.rect(Rect.xywh(stem.x, stem.y, STEM_W, 2), if (note.selected) ui_style.accent else col);
     }
+    if (hot) |idx| if (idx < clip.notes().len and (velocity_active or pane.contains(r, ui.in.mx, ui.in.my))) {
+        const note = clip.notes()[idx];
+        var buf: [16]u8 = undefined;
+        const text = if (chance_lane) std.fmt.bufPrint(&buf, "{d}%", .{note.chance}) catch "" else std.fmt.bufPrint(&buf, "{d}", .{note.velocity}) catch "";
+        const tag = Rect.xywh(std.math.clamp(ui.in.ix() + 6, vr.x, @max(vr.x, vr.right() - 36)), vr.y + 2, 36, 14);
+        ui.rect(tag, ui_style.well);
+        ui.textIn(&ui.fonts.legend, tag, text, ui_style.accent, .center, true);
+    };
 }
 
 const STEM_W: i32 = 3;
@@ -1884,7 +2012,8 @@ const Stem = struct { idx: u32, x: f32 };
 var stems: [MAX_STEMS]Stem = undefined;
 
 fn stemHeight(note: Note, max_h: f32) f32 {
-    return @max(2, (@as(f32, @floatFromInt(note.velocity)) / 127.0) * max_h);
+    const ratio = if (chance_lane) @as(f32, @floatFromInt(note.chance)) / 100 else @as(f32, @floatFromInt(note.velocity)) / 127;
+    return @max(2, ratio * max_h);
 }
 
 /// Where each visible note's stem stands, into `stems` (draw order). Notes
@@ -1923,7 +2052,7 @@ fn layoutStems(r: c.rl.Rectangle, grid: c.rl.Rectangle, clip: Clip) usize {
                 // Tallest first, so the shorter ones stay in front.
                 std.sort.insertion(Stem, stems[i..j], notes, struct {
                     fn before(ns: []const Note, a: Stem, b: Stem) bool {
-                        return ns[a.idx].velocity > ns[b.idx].velocity;
+                        return if (chance_lane) ns[a.idx].chance > ns[b.idx].chance else ns[a.idx].velocity > ns[b.idx].velocity;
                     }
                 }.before);
             }
@@ -1940,7 +2069,8 @@ fn drawEnvelopeStrip(
     ui: *Ui,
     alloc: std.mem.Allocator,
     label_r: c.rl.Rectangle,
-    r: c.rl.Rectangle,
+    strip: c.rl.Rectangle,
+    grid: c.rl.Rectangle,
     clip: *Clip,
     track: *track_mod.Track,
     edit_snap: snap_mod.Setting,
@@ -1952,12 +2082,20 @@ fn drawEnvelopeStrip(
     // Expression mode with notes selected: the strip edits their pressure,
     // slide or gain curve instead (docs/22 §Note expression).
     if (expr_mode and !collapsed() and clip.selectedCount() > 0) {
-        drawNoteDimStrip(ui, alloc, label_r, r, clip, edit_snap, col, m);
+        drawNoteDimStrip(ui, alloc, label_r, strip, clip, edit_snap, col, m);
         return;
     }
     const has_lane = clip.lanes.items.len > 0;
     if (env_lane >= clip.lanes.items.len) env_lane = 0;
-    const label = bridge.fromRl(label_r);
+    const over = overlayActive(clip);
+    const r = if (over) grid else strip;
+    var labels = bridge.fromRl(label_r);
+    const label = labels.cutTop(@divFloor(labels.h, 2));
+    if (ctl.button(ui, labels, "overlay", &overlay, .{ .kind = .latch, .label = "OVR", .led = ui_style.accent, .flush = true, .disabled = !has_lane or expr_mode })) {
+        human_panel = false;
+        cancelAllDrags();
+    }
+    menu.tip(ui, labels, "Edit this automation lane over the notes. Click again to return");
     if (ctl.button(ui, label, "pick", null, .{ .label = "ENV", .flush = true })) lane_targets.open(ENV_MENU_KEY, label);
     menu.tip(ui, label, "Pick the clip automation to show, or add one");
 
@@ -1971,13 +2109,20 @@ fn drawEnvelopeStrip(
         const lane = &clip.lanes.items[env_lane];
         var nb: [64]u8 = undefined;
         const info = lane_targets.laneInfo(&nb, track, lane);
+        if (over) {
+            const panel = ui.plate(bridge.fromRl(strip), .{});
+            var buf: [160]u8 = undefined;
+            const msg = std.fmt.bufPrint(&buf, "OVERLAY   {s}     DOUBLE-CLICK TO ADD A POINT     OVR TO RETURN", .{info.name}) catch info.name;
+            ui.textIn(&ui.fonts.legend, panel.inset(4), msg, ui_style.text_dim, .left, true);
+        }
         const res = auto_lane.draw(ui, alloc, lane, .{
             .rect = r,
             .timeline_x0 = r.x,
             .scroll_x = view.scroll_x,
             .px_per_beat = view.px_per_beat,
             .edit_snap = edit_snap,
-            .color = col,
+            .color = if (over) ui_style.auto else col,
+            .overlay = over,
             .lo = info.lo,
             .hi = info.hi,
             .key = pane.keyFromIds(0xE7E1_1A4E_0000_0001, @intFromPtr(clip), env_lane),
@@ -1997,6 +2142,7 @@ fn drawEnvelopeStrip(
     switch (picked) {
         .remove => if (has_lane) {
             clip.removeLane(alloc, env_lane);
+            if (clip.lanes.items.len == 0) overlay = false;
             env_lane = 0;
         },
         .target => |pk| {
@@ -2179,6 +2325,8 @@ fn handleVelocityLane(r: c.rl.Rectangle, grid: c.rl.Rectangle, clip: *Clip, m: p
     if (!pane.tryStartDrag(VELOCITY_KEY)) return true;
     velocity_active = true;
     velocity_drag_idx = idx;
+    const original = clip.notes()[idx];
+    fine_stem = if (gesture.mods().shift) .{ .y = m.y, .start = @floatFromInt(if (chance_lane) original.chance else original.velocity) } else null;
     if (clip.notes()[idx].selected) {
         velocity_drag_mode = .selected;
     } else {
@@ -2194,24 +2342,25 @@ fn applyVelocityAt(r: c.rl.Rectangle, clip: *Clip, y: f32) void {
     const top = r.y + velTopPad();
     const bottom = r.y + r.height - velBottomPad();
     const norm = 1.0 - std.math.clamp((y - top) / @max(1, bottom - top), 0.0, 1.0);
-    const velocity: u8 = @intFromFloat(std.math.clamp(@round(norm * 127.0), 1, 127));
-    switch (velocity_drag_mode) {
-        .none => {},
-        .one => if (velocity_drag_idx < clip.notes().len) {
-            clip.editNotes()[velocity_drag_idx].velocity = velocity;
-        },
-        .selected => for (clip.editNotes()) |*note| {
-            if (note.selected) note.velocity = velocity;
-        },
+    const fine: ?f32 = if (fine_stem) |drag| @round(drag.start + (drag.y - y) * 0.5) else null;
+    const velocity: u8 = @intFromFloat(std.math.clamp(fine orelse @round(norm * 127.0), 1, 127));
+    if (velocity_drag_mode == .none) return;
+    const chance: u8 = @intFromFloat(std.math.clamp(fine orelse @round(norm * 100), 0, 100));
+    for (clip.editNotes(), 0..) |*note, i| {
+        if (if (velocity_drag_mode == .one) i != velocity_drag_idx else !note.selected) continue;
+        if (chance_lane) note.chance = chance else note.velocity = velocity;
     }
 }
 
 /// The stem under x, and among stems stacked there the one whose cap is
 /// nearest the pointer's height `y`.
 fn findVelocityBarAt(r: c.rl.Rectangle, grid: c.rl.Rectangle, clip: Clip, x: f32, y: f32) ?usize {
+    return nearestStem(r, clip, x, y, layoutStems(r, grid, clip));
+}
+
+fn nearestStem(r: c.rl.Rectangle, clip: Clip, x: f32, y: f32, n: usize) ?usize {
     const base_y = r.y + r.height - velBottomPad();
     const max_h = base_y - (r.y + velTopPad());
-    const n = layoutStems(r, grid, clip);
     var best: ?usize = null;
     var best_d: f32 = std.math.inf(f32);
     for (stems[0..n]) |st| {
@@ -2631,6 +2780,8 @@ const CONVERGE_TENSION: f32 = -0.3;
 
 /// E, or the EXPR latch: the piano roll edits pitch curves instead of notes.
 pub fn toggleExpressionMode() void {
+    overlay = false;
+    human_panel = false;
     expr_mode = !expr_mode;
     cancelAllDrags();
 }
@@ -3191,4 +3342,37 @@ test "roll tools velocity-only humanization keeps timing and unselected notes" {
     try std.testing.expect(humanizeSelectedNotes(&tracks, .{ .track = 0, .clip = 0 }, .note_16, true));
     try std.testing.expectEqual(@as(u8, 100), clip.notes()[0].velocity);
     for (clip.notes()) |n| try std.testing.expect(n.start_beat == 0.125 and n.length_beats == 0.5 and n.velocity >= 86 and n.velocity <= 114);
+}
+
+test "roll humanize preview is stable and simultaneous starts can stay together" {
+    const n = Note{ .pitch = 60, .start_beat = 2, .length_beats = 0.5 };
+    var opts = Humanize{ .together = true, .velocity = 0, .timing = 40 };
+    const first = opts.change(&n, 0, 0.25, false);
+    try std.testing.expectEqual(first, opts.change(&n, 0, 0.25, false));
+    try std.testing.expectEqual(first.start, opts.change(&n, 1, 0.25, false).start);
+    try std.testing.expect(first.velocity == n.velocity and @abs(first.start - n.start_beat) <= 0.1);
+    opts.reseed();
+    try std.testing.expect(first.start != opts.change(&n, 0, 0.25, false).start);
+    try std.testing.expectEqual(n.start_beat, opts.change(&n, 0, 0.25, true).start);
+}
+
+test "roll chance stems change selected probabilities independently of velocity" {
+    const saved = .{ chance_lane, velocity_drag_mode, fine_stem };
+    defer {
+        chance_lane, velocity_drag_mode, fine_stem = saved;
+    }
+    const alloc = std.testing.allocator;
+    var clip = Clip.init("chance", 0, 4);
+    defer clip.deinit(alloc);
+    for (0..3) |i| try clip.addNote(alloc, .{ .pitch = 60, .start_beat = @floatFromInt(i), .length_beats = 0.5, .selected = i < 2 });
+    chance_lane = true;
+    velocity_drag_mode = .selected;
+    const lane = pane.rect(0, 0, 200, 48);
+    fine_stem = null;
+    applyVelocityAt(lane, &clip, 48);
+    try std.testing.expect(clip.notes()[0].chance == 0 and clip.notes()[1].chance == 0);
+    fine_stem = .{ .start = 50, .y = 24 };
+    applyVelocityAt(lane, &clip, 22);
+    try std.testing.expect(clip.notes()[0].chance == 51 and clip.notes()[1].velocity == 100);
+    try std.testing.expectEqual(@as(u8, 100), clip.notes()[2].chance);
 }

@@ -227,6 +227,12 @@ Clicking a lit LED does the same as **Show automation**.
 
 ## Editing curves
 
+In the piano roll choose a clip target with **ENV**, then press **OVR**
+to edit its curve directly on the note grid. Beat positions follow the
+same pan, pinch zoom and snap as notes. Grid gestures now edit the curve.
+Press **OVR** again or pick a note tool to return to the separate lane.
+The overlay uses the same points and parameter units as the strip.
+
 The same gestures apply in all three layers, so learning one teaches
 all of them. They follow the piano roll's conventions (docs/12
 §Piano roll).

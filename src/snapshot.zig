@@ -26,6 +26,8 @@ pub const NoteSnap = struct {
     length_beats: f64,
     pitch: u8,
     velocity: u8,
+    chance: u8 = 100,
+    chance_link: bool = false,
     /// Pitch bend points in `expr_points` (beats from the note's start,
     /// semitones), docs/22 §Note expression.
     expr_count: u8 = 0,

@@ -247,6 +247,14 @@ A **note clip**:
   A note plays at `clip.start + note.start`. Only notes inside
   `[0, len)` play.
 - `pitch` is MIDI (C4 = 60) and `vel` is 1–127.
+- `chance` is an optional integer from 0 to 100 (default 100). A fresh
+  play or offline render starts on pass zero. Each transport loop wrap
+  advances the pass. Each draw depends on pass, track index, played
+  onset in beats and pitch. With `"chance_link": true` (default false),
+  the draw omits pitch, so linked notes starting together share it.
+  Different percentages still use their own thresholds. Editing chance
+  on a sounding note leaves its scheduled release intact. In slabkit
+  use `clip.note("D4", 0, chance=60, chance_link=True)`.
 - `expr` (optional): per-note expression, one point list per
   dimension, at most 8 points each, beats from the note's start, point
   shapes as in automation. After the note ends each holds its last

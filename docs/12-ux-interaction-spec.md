@@ -165,7 +165,7 @@ pane can't use does nothing there.
 | ⌘E | split at the time selection's edges, else the selected clips at the playhead (arrangement) |
 | ⌘J | join the selected note clips on each track |
 | ⌘I / ⌘⇧⌫ | insert / delete the time selection's time, song-wide |
-| ⇧H | humanize velocity alone by up to 14 steps |
+| ⇧H | humanize velocity alone using the current VEL amount |
 | ⇧T / ⇧P | mirror selected notes in time / pitch |
 | Q H S | quantize, humanize, snap to scale (notes) |
 | E | expression mode (notes) |

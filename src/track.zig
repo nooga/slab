@@ -810,6 +810,8 @@ pub const Track = struct {
                     .length_beats = note.length_beats,
                     .pitch = note.pitch,
                     .velocity = note.velocity,
+                    .chance = note.chance,
+                    .chance_link = note.chance_link,
                 };
                 // A tempo ratio: the clip's content, in the track's beats from
                 // its start, plays at p/q (docs/28 §Polymeter and polytempo).

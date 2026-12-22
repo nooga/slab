@@ -49,6 +49,7 @@ pub const View = struct {
     name: []const u8 = "",
     fmt: ?Formatter = null,
     selected: bool = false,
+    overlay: bool = false,
 };
 
 pub const Result = struct {
@@ -516,7 +517,7 @@ pub fn draw(ui: *Ui, alloc: std.mem.Allocator, lane: *Lane, v: View, m: pane.Mou
 
     // ── Draw ──
     ui.clip(ri);
-    ui.rect(ri, if (v.selected) ui_style.pane_alt.shade(-3) else ui_style.pane.shade(-3));
+    ui.rect(ri, if (v.overlay) ui_style.chassis.alpha(145) else if (v.selected) ui_style.pane_alt.shade(-3) else ui_style.pane.shade(-3));
     ui.rect(Rect.xywh(ri.x, ri.bottom() - 1, ri.w, 1), ui_style.chassis);
     if (v.name.len > 0) _ = ui.text(&ui.fonts.legend, ri.x + 4, ri.y + 2, v.name, ui_style.text_mute);
     const col = v.color;
