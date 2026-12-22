@@ -36,6 +36,7 @@ project or preset stores (docs/19): real units for knobs, the option
 | [`chorus2`](#chorus2) | Chorus | effect | — | `chorus-` |
 | [`comp2`](#comp2) | Comp | effect | — | `comp-` |
 | [`convo`](#convo) | CONVO | effect | — | `convo-` |
+| [`deesser`](#deesser) | De-Esser | effect | — | `ess-` |
 | [`delay2`](#delay2) | Delay | effect | — | `delay-` |
 | [`echo2`](#echo2) | Tape Echo | effect | — | `echo-` |
 | [`eq2`](#eq2) | EQ | effect | — | `eq-` |
@@ -2350,6 +2351,23 @@ Presets:
 
 - `bowed-cymbal` — A bowed cymbal as the room: every note swells through it
 - `hall` — The synthetic stereo hall
+
+## deesser
+
+**De-Esser**, stereo insert effect.
+
+| param | section | label | range | default | notes |
+|---|---|---|---|---|---|
+| `ess-freq` | VOICE | FREQ | 2500 … 10000 | 5000 | exp |
+| `ess-thresh` | VOICE | THRESH | -30 … -2 | -12 | linear |
+| `ess-range` | VOICE | RANGE | 0 … 18 | 8 | linear |
+| `ess-rel` | VOICE | REL | 0.005 … 0.15 | 0.035 | exp |
+| `ess-listen` | VOICE | LISTEN | 0 OUT / 1 DIFF | 0 | switch |
+
+Presets:
+
+- `low-sh` — Lower split for broad sh and ch sounds
+- `soft-air` — Gentle top end control for close vocals
 
 ## delay2
 

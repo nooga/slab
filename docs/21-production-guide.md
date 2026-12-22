@@ -401,6 +401,17 @@ Try `after-hours/rewind` for a reversed orchestral swell.
 
 ## 8. Mixing
 
+### Vocal dynamics
+
+Use [LEVEL](30-extract.md#vocal-leveling) on a dry solo clip before
+compression. For sharp consonants, insert **De-Esser** and set LISTEN
+to DIFF. Sweep FREQ until you hear the offending S or SH. THRESH
+compares high-frequency energy with the full voice, so lowering it
+catches more consonants. If you hear whole vowels, raise THRESH or
+shorten REL. Switch back to OUT and reduce RANGE until articulation
+sounds natural. RANGE limits the high-band cut in dB. The stereo
+channels share one detector and the low end passes through.
+
 ### Gain structure in Slab
 
 - The floating-point mix has headroom, but instruments and effects can

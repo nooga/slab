@@ -9407,6 +9407,41 @@ test "raw DSP2 reverb machine: wide decorrelated tail" {
     try testing.expect(lr_diff > 0.1 * tail_l); // channels are decorrelated
 }
 
+test "deesser leaves low tones and links high-band attenuation" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/deesser/deesser.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const block = 512;
+    var left: [block]f32 = undefined;
+    var right: [block]f32 = undefined;
+    const inputs = [_][*]const f32{ &left, &right };
+    var ctx = std.mem.zeroes(machine.MachineCtx);
+    ctx.sample_rate = 48_000;
+    ctx.block_size = block;
+    ctx.audio_in = @ptrCast(&inputs[0]);
+    ctx.audio_in_count = 2;
+    var l: [block]f32 = undefined;
+    var r: [block]f32 = undefined;
+    for ([_]f64{ 375, 12000 }) |freq| {
+        for (0..block) |i| {
+            left[i] = @floatCast(0.25 * @sin(2 * std.math.pi * freq * @as(f64, @floatFromInt(i)) / 48000));
+            right[i] = left[i] * 0.125;
+        }
+        for (0..6) |_| testRender(mach, &ctx, &l, &r);
+        var energy: f64 = 0;
+        for (l, r) |x, y| {
+            try testing.expectApproxEqAbs(x * 0.125, y, 0.00001);
+            energy += x * x;
+        }
+        const ratio = @sqrt(energy / (block * 0.25 * 0.25 / 2));
+        if (freq < 1000) {
+            try testing.expectApproxEqAbs(@as(f64, 1), ratio, 0.001);
+        } else {
+            try testing.expect(ratio > 0.35 and ratio < 0.65);
+        }
+    }
+}
+
 test "raw DSP2 compressor machine: stereo-linked gain" {
     const inst = try FyRawMachine.create(testing.allocator, "machines/comp2/comp2.fy");
     const mach = inst.machineInterface();

@@ -92,6 +92,7 @@ pub const builtin_machines = [_][]const u8{
     "machines/echo2/echo2.fy",
     "machines/organ/organ.fy",
     "machines/rotary/rotary.fy",
+    "machines/deesser/deesser.fy",
 };
 
 // Soft cap used to size UI-side menu arrays; the registry itself is a
