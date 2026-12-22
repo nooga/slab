@@ -142,11 +142,29 @@ pub const Keymap = struct {
         self.* = .{};
     }
 
-    /// Whether every zone sits on one key: a kit, whose keys get names.
+    /// One-key regions can also be a fully sampled melodic instrument.
+    /// Use the source pitches so remapping an individual key does not
+    /// change the editor layout. Sample libraries differ on octave names.
+    pub fn pitchedNames(self: *const Keymap) bool {
+        if (self.names.len != self.count) return false;
+        var pitches: std.StaticBitSet(128) = .empty;
+        for (self.zones[0..self.count], self.names) |z, nm| {
+            if (z.trigger != 0) continue;
+            if (z.loop_mode == LOOP_ONESHOT) return false;
+            // Keep numbered sample banks in named lanes.
+            if (std.fmt.parseInt(u8, nm.slice(), 10)) |_| return false else |_| {}
+            const pitch = noteFromName(nm.slice()) orelse return false;
+            if (@mod(z.lo_key - pitch, 12) != 0) return false;
+            pitches.set(@intFromFloat(pitch));
+        }
+        // Avoid inferring an instrument from a single tuned hit or pair.
+        return pitches.count() >= 3;
+    }
+
     pub fn isKit(self: *const Keymap) bool {
         if (self.count == 0) return false;
         for (self.zones[0..self.count]) |z| if (z.lo_key != z.hi_key) return false;
-        return true;
+        return !self.pitchedNames();
     }
 
     /// The zone's samples, without guards.

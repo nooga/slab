@@ -350,6 +350,13 @@ project is.
   ignore note-off. A kit's keys are named after its zones in the piano
   roll; a preset that carries `assets` can carry `zones` too.
 
+  Sampler stores the optional roll display override under
+  `instrument.zones["slab.sampler.piano-roll.gutter-mode"]` as `"piano"`
+  or `"names"`. This key exceeds the 31-byte zone name limit. Missing or
+  unknown values mean automatic selection. Single-key maps use named
+  lanes unless their non-release samples are gated and the names identify
+  at least three pitches matching the keys modulo octaves.
+
   Sampler stores optional range overrides per region under the sound
   name in `instrument.zones`. For example, `"map":[null,[48,60,64,127,55]]`
   keeps the first region of that name unchanged and remaps the second.

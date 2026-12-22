@@ -103,6 +103,7 @@ fn lanesFor(which: Fold, map: []const machine_mod.NoteLabel, notes: []const Note
 }
 
 fn setNoteMap(map: []const machine_mod.NoteLabel, clip: ?*const Clip) void {
+    if ((note_map.len == 0) != (map.len == 0)) refit_rows = true;
     note_map = map;
     if (map.len == 0) {
         collapsed_count = 0;
@@ -462,6 +463,7 @@ fn selectedSpan(clip: Clip) ?[2]f64 {
     return if (hi > lo) .{ lo, hi } else null;
 }
 var initialized_scroll: bool = false;
+var refit_rows: bool = false;
 // Live meter map + the edited clip's absolute start beat, captured per
 // frame so the grid draws bars in project (absolute) beat space.
 var ce_default_meter_pts = [_]meter_mod.MeterPoint{.{ .start_bar = 0, .numerator = 4, .denominator = 4 }};
@@ -1303,11 +1305,16 @@ fn drawPianoRoll(
 }
 
 fn initScrollIfNeeded(grid: c.rl.Rectangle, clip: Clip) void {
-    if (initialized_scroll) return;
-    view.follow.reset();
+    if (initialized_scroll and !refit_rows) return;
+    // Changing the sampler gutter can fold or expand pitch lanes.
+    // Keep the time zoom, position and follow state on the same clip.
+    refit_rows = false;
+    if (!initialized_scroll) {
+        view.follow.reset();
+        view.px_per_beat = minPxPerBeat(grid, clip);
+        view.scroll_x = @as(f32, @floatCast(view_span[0])) * view.px_per_beat;
+    }
     const rows = @as(f32, @floatFromInt(rowCount()));
-    view.px_per_beat = minPxPerBeat(grid, clip);
-    view.scroll_x = @as(f32, @floatCast(view_span[0])) * view.px_per_beat;
     if (collapsed()) {
         // Folded drum lanes: fit them all, top down.
         view.row_h = std.math.clamp(grid.height / rows, ROW_H_MIN, ROW_H_MAX);
@@ -2948,4 +2955,42 @@ test "CLIP lanes are the keys with notes; the kit's when there are none" {
     try std.testing.expectEqual(@as(usize, 4), lanesFor(.kit, &map, &notes, &out));
     // An empty clip falls back to the kit.
     try std.testing.expectEqual(@as(usize, 3), lanesFor(.clip, &map, &.{}, &out));
+}
+
+test "sampler gutter change refits lanes without losing horizontal zoom or scroll" {
+    const saved = view;
+    const span = view_span;
+    const was_initialized = initialized_scroll;
+    const was_refit = refit_rows;
+    const labels = note_map;
+    const old_fold = fold;
+    const old_count = collapsed_count;
+    const old_rows = collapsed_pitches;
+    defer {
+        view = saved;
+        view_span = span;
+        initialized_scroll = was_initialized;
+        refit_rows = was_refit;
+        note_map = labels;
+        fold = old_fold;
+        collapsed_count = old_count;
+        collapsed_pitches = old_rows;
+    }
+    const grid = pane.rect(0, 0, 400, 300);
+    var clip = Clip.init("sax", 0, 32);
+    defer clip.deinit(std.testing.allocator);
+    view_span = .{ 0, 32 };
+    view = .{ .px_per_beat = 72, .scroll_x = 240, .row_h = 14 };
+    initialized_scroll = true;
+    fold = .kit;
+    note_map = &.{};
+    setNoteMap(&.{.{ .pitch = 60 }}, &clip);
+    initScrollIfNeeded(grid, clip);
+    try std.testing.expect(collapsed());
+    setNoteMap(&.{}, &clip);
+    initScrollIfNeeded(grid, clip);
+    try std.testing.expect(!collapsed());
+    try std.testing.expectEqual(@as(f32, 72), view.px_per_beat);
+    try std.testing.expectEqual(@as(f32, 240), view.scroll_x);
+    try std.testing.expect(view.scroll_y > 0);
 }
