@@ -151,6 +151,8 @@ Security > Open Anyway. The two commands above don't need that step.
 
 ## Compose a song
 
+[Writing a natural band performance](docs/54-playing-a-band.md) walks through both demos.
+
 Try [Loose Change](songs/loose_change.slab) for sixteenth-note funk with
 Fretwire, Knuckle Bass, Rhodes and Session Kit. The intro exposes the
 muted strokes before the band enters. [Riptide Motel](songs/riptide_motel.slab)

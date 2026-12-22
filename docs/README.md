@@ -9,6 +9,8 @@ musical brief through a runnable sketch, GEQ, routing, automation and export.
 [21-production-guide.md](21-production-guide.md) covers arrangement and mixing
 in more depth; [slabkit](../tools/slabkit/README.md) is the Python API cheat sheet.
 
+For worked funk and surf parts, see [Writing a natural band performance](54-playing-a-band.md).
+
 **Current releases:** [CHANGELOG.md](../CHANGELOG.md). The working beta has
 20 instruments and 28 effects (plus Rack and FX Rack), 64 tracks including
 buses, shared sends, sidechains, clip automation, per-note expression,
@@ -161,6 +163,7 @@ status and the source before assuming a feature is absent or complete.
     Speaker (two rotors with inertia, Doppler, two microphones)
 
 54. [53-ampstack.md](53-ampstack.md) — amp and cabinet listening study and proposed measurements
+55. [54-playing-a-band.md](54-playing-a-band.md) — rhythm, articulation and mixing in two demos
 
 ## Terminology crib sheet
 
