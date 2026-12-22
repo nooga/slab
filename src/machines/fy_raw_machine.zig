@@ -8542,6 +8542,7 @@ test "Fretwire ukulele strums high G first and cancels early releases" {
     const mach = inst.machineInterface();
     defer mach.deinit.?(mach.state, testing.allocator);
     applyControlValue(inst, "gt-body", 4);
+    applyControlValue(inst, "gt-fund", 0.6);
     applyControlValue(inst, "gt-strum", 10);
     var a = [_]machine.NoteEvent{keymap_test.on(69, 0.9)};
     var off = [_]machine.NoteEvent{keymap_test.off(69)};
@@ -12907,5 +12908,156 @@ test "Fretwire guitar adds bounded wrist motion to humanized fretted treble note
             peak = @max(peak, @abs(inst.readStateF64(voice, bend)));
         }
         if (i == 3) try testing.expect(peak > 5 and peak <= 23.7) else try testing.expect(peak <= 1.7);
+    }
+}
+
+test "Fretwire palm damps held notes and feedback releases" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    var levels: [3]f64 = undefined;
+    for (0..3) |i| {
+        mach.reset(mach.state);
+        applyControlValue(inst, "gt-palm", if (i == 1) 1 else 0);
+        applyControlValue(inst, "gt-feedback", if (i == 2) 1 else 0);
+        var on = [_]machine.NoteEvent{keymap_test.on(59, 0.9)};
+        _ = try testEnergy(mach, &on, 150);
+        levels[i] = try testEnergy(mach, &.{}, 30);
+        var off = [_]machine.NoteEvent{keymap_test.off(59)};
+        _ = try testEnergy(mach, &off, 260);
+        try testing.expect((try testEnergy(mach, &.{}, 8)) < 0.00001);
+    }
+    try testing.expect(levels[1] < levels[0] and levels[0] < levels[2] and std.math.isFinite(levels[2]));
+}
+
+test "Fretwire whammy moves held and released strings together and returns to pitch" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const delay = try fyFieldOffset(inst, "StringState.dl");
+    applyControlValue(inst, "gt-release", 2);
+    var chord = [_]machine.NoteEvent{ keymap_test.on(52, 0.9), keymap_test.on(64, 0.85) };
+    _ = try testEnergy(mach, &chord, 20);
+    var voices: [2]usize = undefined;
+    var count: usize = 0;
+    for (0..inst.regionCount()) |v| {
+        if (!inst.voice_gate[v]) continue;
+        try testing.expect(count < voices.len);
+        voices[count] = v;
+        count += 1;
+    }
+    try testing.expectEqual(voices.len, count);
+    var off = [_]machine.NoteEvent{keymap_test.off(52)};
+    _ = try testEnergy(mach, &off, 3);
+    try testing.expect(inst.voice_gate[voices[0]] != inst.voice_gate[voices[1]]);
+    var initial: [2]f64 = undefined;
+    for (voices, &initial) |v, *d| d.* = inst.readStateF64(v, delay);
+    for ([_]f64{ -3, 2, 0 }) |bar| {
+        applyControlValue(inst, "gt-whammy", bar);
+        try testing.expect(try testEnergy(mach, &.{}, 20) > 0);
+        for (voices, initial) |v, d| {
+            const ratio = inst.readStateF64(v, delay) / d;
+            try testing.expectApproxEqAbs(@exp2(-bar / 12), ratio, @as(f64, if (bar == 0) 0.001 else 0.025));
+        }
+    }
+}
+
+test "Fretwire dead velocity latches damping at the split for the whole stroke" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const choke = try fyFieldOffset(inst, "StringState.choke");
+    var levels: [3]f64 = undefined;
+    for ([_]f64{ 0, 64, 63 }, 0..) |limit, i| {
+        mach.reset(mach.state);
+        applyControlValue(inst, "gt-dead-vel", limit);
+        var on = [_]machine.NoteEvent{keymap_test.on(59, 64.0 / 127.0)};
+        try testing.expect(try testEnergy(mach, &on, 4) > 0);
+        applyControlValue(inst, "gt-dead-vel", 0);
+        _ = try testEnergy(mach, &.{}, 16);
+        levels[i] = try testEnergy(mach, &.{}, 5);
+        for (0..inst.regionCount()) |v| {
+            if (inst.voice_gate[v]) try testing.expectEqual(i == 1, inst.readStateF64(v, choke) > 0);
+        }
+    }
+    try testing.expect(levels[1] < levels[0] * 0.1);
+    try testing.expect(levels[2] > levels[0] * 0.9);
+}
+
+test "Fretwire finger lift staggers a chord only with humanize" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const lag = try fyFieldOffset(inst, "StringState.lift-lag");
+    const loss = try fyFieldOffset(inst, "StringState.lift-loss");
+    const stop = try fyFieldOffset(inst, "StringState.stop-at");
+    for ([_]f64{ 0, 1 }) |amount| {
+        mach.reset(mach.state);
+        applyControlValue(inst, "gt-humanize", amount);
+        var chord = [_]machine.NoteEvent{ keymap_test.on(55, 0.8), keymap_test.on(59, 0.8), keymap_test.on(64, 0.8) };
+        _ = try testEnergy(mach, &chord, 20);
+        var off = [_]machine.NoteEvent{ keymap_test.off(55), keymap_test.off(59), keymap_test.off(64) };
+        _ = try testEnergy(mach, &off, 1);
+        var first: f64 = 1e9;
+        var last: f64 = 0;
+        var count: usize = 0;
+        for (0..inst.regionCount()) |v| {
+            const contact = inst.readStateF64(v, stop);
+            if (contact <= 0) continue;
+            const delay = inst.readStateF64(v, lag);
+            const rate = inst.readStateF64(v, loss);
+            try testing.expect(delay >= 0 and delay <= 0.023 * 48000 * amount);
+            try testing.expect(@abs(rate - 1) <= 0.361 * amount);
+            first = @min(first, contact);
+            last = @max(last, contact);
+            count += 1;
+        }
+        try testing.expectEqual(@as(usize, 3), count);
+        try testing.expectEqual(amount > 0, last > first);
+    }
+}
+
+test "Fretwire fundamental reinforces a fresh pluck and skips dead strokes" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const end = try fyFieldOffset(inst, "StringState.fund-end");
+    for ([_]f64{ 0, 0.5, 0.5 }, 0..) |amount, i| {
+        mach.reset(mach.state);
+        applyControlValue(inst, "gt-fund", amount);
+        applyControlValue(inst, "gt-dead-vel", if (i == 2) 100 else 0);
+        var on = [_]machine.NoteEvent{keymap_test.on(64, 0.7)};
+        try testing.expect(try testEnergy(mach, &on, 4) > 0);
+        const v = for (0..inst.regionCount()) |voice| {
+            if (inst.voice_gate[voice]) break voice;
+        } else return error.NoActiveVoice;
+        const samples = inst.readStateF64(v, end);
+        if (i == 1) try testing.expect(samples > 145 and samples < 220) else try testing.expectEqual(@as(f64, 0), samples);
+    }
+}
+
+test "Fretwire humanized sweep keeps string order and endpoints in either direction" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const et = try fyFieldOffset(inst, "StringState.et");
+    const si = try fyFieldOffset(inst, "StringState.si");
+    for ([_]f64{ 10, -10 }) |strum| {
+        mach.reset(mach.state);
+        applyControlValue(inst, "gt-humanize", 1);
+        applyControlValue(inst, "gt-strum", strum);
+        var chord: [6]machine.NoteEvent = undefined;
+        for (&chord, [_]u8{ 40, 45, 50, 55, 59, 64 }) |*ev, key| ev.* = keymap_test.on(key, 0.8);
+        _ = try testEnergy(mach, &chord, 1);
+        var delays: [6]f64 = @splat(-1);
+        for (0..inst.regionCount()) |v| {
+            if (!inst.voice_gate[v]) continue;
+            const index: usize = @intFromFloat(inst.readStateF64(v, si));
+            delays[if (strum > 0) index else 5 - index] = 256 - inst.readStateF64(v, et);
+        }
+        try testing.expectEqual(@as(f64, 0), delays[0]);
+        try testing.expectEqual(@as(f64, 2400), delays[5]);
+        for (1..6) |i| try testing.expect(delays[i] > delays[i - 1]);
+        try testing.expect(delays[1] > 480 and delays[4] > 1920);
     }
 }

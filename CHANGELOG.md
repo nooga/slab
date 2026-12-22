@@ -6,6 +6,18 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Open two new Fretwire demos in songs, Loose Change (funk) and Riptide Motel (surf rock).
+
+- Explore seven Fretwire Guitar presets with humanized pick contact, fretting and strum timing.
+
+- Bring out the fundamental of ringing Fretwire chords with FUND, as in the Pocket preset. HUMANIZE now varies how each string stops.
+
+- Play dead strokes and ringing chords on one Fretwire Guitar patch with DEAD VEL.
+
+- Automate Fretwire Guitar’s WHAMMY bar across a chord, even as the strings ring out after release.
+
+- Shape Fretwire Guitar notes with palm muting, pick direction and feedback on the GUITAR page.
+
 - Fretwire Guitar’s HUMANIZE now shapes the pick release, harmonic decay
   and delayed finger vibrato on high fretted electric notes.
 

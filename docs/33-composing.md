@@ -1,5 +1,8 @@
 # 33 — Composing with Slab
 
+For a two-bar funk exercise and a surf guitar walkthrough, see
+[Writing a natural band performance](54-playing-a-band.md).
+
 Build a small musical idea, listen to it, then expand it into a song.
 This walkthrough uses Slab's native machines and Python `slabkit` to
 make an eight-bar sketch with extended chords, an octave bass, an arp,
