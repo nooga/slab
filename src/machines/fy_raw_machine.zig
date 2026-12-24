@@ -8432,6 +8432,33 @@ test "Session Kit maps the complete factory kit and alternates snare strikes" {
     }
 }
 
+test "Session Kit switches between brush takes and the stage snare" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/kit/kit.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const km = &inst.asset_keymap[0];
+    const stage_count = km.count;
+    for ([_][]const u8{ "night-brushes", "jazz" }, [_]usize{ 3, 2 }) |name, takes| {
+        const idx = for (inst.presets.names[0..inst.presets.count], 0..) |*pn, i| {
+            if (std.mem.eql(u8, pn.slice(), name)) break i;
+        } else return error.PresetMissing;
+        applyPresetImpl(inst, @intCast(idx));
+        for (1..128) |vel| {
+            const v: f64 = @floatFromInt(vel);
+            var positions = [_]bool{ false, false, false };
+            for (km.zones[0..km.count]) |z| {
+                if (z.lo_key != 38 or v < z.lo_vel or v > z.hi_vel) continue;
+                try testing.expectEqual(@as(f64, @floatFromInt(takes)), z.rr_len);
+                const rr: usize = @intFromFloat(z.rr_pos);
+                try testing.expect(rr < takes and !positions[rr]);
+                positions[rr] = true;
+            }
+            for (positions[0..takes]) |found| try testing.expect(found);
+        }
+    }
+    try testing.expectEqual(stage_count, km.count);
+}
+
 test "Session Kit pedal chokes a ringing open hat" {
     const inst = try FyRawMachine.create(testing.allocator, "machines/kit/kit.fy");
     const mach = inst.machineInterface();
