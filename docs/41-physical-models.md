@@ -177,6 +177,12 @@ instrument applies velocity and mix levels. The map uses two takes per
 layer where available. The snare has five wires-on layers and four
 wires-off layers. Each articulation advances its own take counter.
 
+The [Night Brushes map](../machines/kit/assets/night-brushes.sfz)
+replaces the wires-on snare with 12 recorded brush taps. MIDI 38 and
+40 share four velocity layers with three takes each. Keep WIRES at
+maximum for brushes alone or lower it to blend in the dry stage snare.
+Selecting another factory kit restores the stage map.
+
 The voice selects its layers at note-on and uses Sampler's band-limited
 reader. STICK biases velocity selection and shapes attack brightness.
 WIRES crossfades the recorded snare takes. The ride combines a suspended

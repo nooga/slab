@@ -79,6 +79,14 @@ via machines/kit/assets/stage.sfz. Factory sounds made from VCSL recordings are 
 assets' notes.
 
 ------------------------------------------------------------------------
+Brushes on Drum Kit Sample Set by Srirachasocks
+https://freesound.org/people/Srirachasocks/sounds/843460/
+CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+The 12 snare taps in machines/kit/assets/night-brushes/ were cut from
+the public high-quality MP3 preview, converted to mono, trimmed, faded
+and gain matched. Other Night Brushes sounds use the VCSL files above.
+
+------------------------------------------------------------------------
 Ambika (Mutable Instruments)
 https://github.com/pichenettes/ambika
 Copyright 2012 Emilie Gillet

@@ -6,6 +6,12 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Play four velocity layers of recorded snare taps with Night Brushes
+  in Session Kit. Each layer cycles through three takes.
+- Try Pryzmat on Ju-Know, Horyzont on Juniper-8, Zenit on C-Beam and
+  Turbina on SM-24 for glassy pulses, wide strings, an expressive lead
+  and filtered wind.
+
 ## 0.0.26 — 2026-12-24
 
 - Open two new Fretwire demos in songs, Loose Change (funk) and Riptide Motel (surf rock).
