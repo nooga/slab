@@ -6,6 +6,8 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+## 0.0.26 — 2026-12-24
+
 - Open two new Fretwire demos in songs, Loose Change (funk) and Riptide Motel (surf rock).
 
 - Explore seven Fretwire Guitar presets with humanized pick contact, fretting and strum timing.
