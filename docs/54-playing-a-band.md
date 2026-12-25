@@ -66,11 +66,12 @@ crescendo on snare and toms with one cymbal accent at the destination.
 | High, middle and low tom | 48, 45, 41 |
 | Crash, ride and bell | 49, 51, 53 |
 
-The current ride has one recording in each of four velocity layers.
-Small velocity changes can repeat the same attack. Compare **Upstairs**
-(bars 13–20) with **After hours** (29–36) in Loose Change. Change the
-pattern, leave gaps and switch surfaces before reaching for more jitter.
-The kit map and recordings are unchanged in these demos.
+Play the ride bow on 51 and save 53 for deliberate bell accents.
+Try `funk-dry` for a defined attack or `jazz` for a lighter shimmer.
+Both use the same crash and hi-hats. Compare **Upstairs** (bars 13–20)
+with **After hours** (29–36) in Loose Change. Change the pattern,
+leave gaps and switch surfaces before reaching for more jitter.
+See [Session Kit](41-physical-models.md#session-kit) for sample credits.
 
 ## Give the guitar a physical gesture
 

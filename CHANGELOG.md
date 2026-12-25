@@ -6,6 +6,11 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Session Kit pairs a Wilkinson ride for funk or a DRSKit ride for jazz
+  with a Muldjord crash and the original hi-hats. Play 53 for the bell.
+  These cymbals require attribution under CC BY 4.0 (see NOTICE). Choose
+  the new `vcsl` preset for the all-CC0 recordings.
+
 ## 0.0.26 — 2026-12-24
 
 - Open two new Fretwire demos in songs, Loose Change (funk) and Riptide Motel (surf rock).
