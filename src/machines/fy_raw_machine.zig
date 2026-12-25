@@ -8393,27 +8393,58 @@ test "Session Kit display follows simultaneous mapped hits and expires" {
     try testing.expectEqual(@as(u16, 0), inst.display().kit_hits);
 }
 
+fn checkSessionMap(inst: *FyRawMachine, expected: usize) !void {
+    const km = &inst.asset_keymap[0];
+    try testing.expectEqual(expected, km.count);
+    for ([_]u8{ 36, 37, 38, 40, 41, 42, 44, 45, 46, 48, 49, 51, 53 }) |key| {
+        for (1..128) |vel| {
+            var positions: u8 = 0;
+            var takes: u8 = 0;
+            for (km.zones[0..km.count]) |z| {
+                const v: f64 = @floatFromInt(vel);
+                if (z.lo_key != @as(f64, @floatFromInt(key)) or z.lo_vel > v or v > z.hi_vel) continue;
+                if (takes == 0) takes = @intFromFloat(z.rr_len);
+                try testing.expectEqual(@as(f64, @floatFromInt(takes)), z.rr_len);
+                try testing.expect(z.rr_pos >= 0 and z.rr_pos < z.rr_len and takes <= 5);
+                const bit = @as(u8, 1) << @as(u3, @intFromFloat(z.rr_pos));
+                try testing.expect(positions & bit == 0);
+                positions |= bit;
+            }
+            try testing.expect(takes > 0);
+            try testing.expectEqual(takes, @as(u8, @popCount(positions)));
+        }
+    }
+}
+
+test "Session Kit switches cymbal maps with the preset and restores the funk ride" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/kit/kit.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const Case = struct { preset: []const u8, map: []const u8, count: usize };
+    for ([_]Case{
+        .{ .preset = "jazz", .map = "jazz.sfz", .count = 88 },
+        .{ .preset = "vcsl", .map = "stage.sfz", .count = 73 },
+        .{ .preset = "funk-dry", .map = "funk.sfz", .count = 87 },
+    }) |case| {
+        const index = for (inst.presets.names[0..inst.presets.count], 0..) |*pn, i| {
+            if (std.mem.eql(u8, pn.slice(), case.preset)) break i;
+        } else return error.MissingPreset;
+        mach.apply_preset.?(mach.state, @intCast(index));
+        try testing.expect(std.mem.endsWith(u8, inst.assetPath(0), case.map));
+        try checkSessionMap(inst, case.count);
+        var on = [_]machine.NoteEvent{.{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = 1, .pitch = 51, .velocity = 0.75 }};
+        try testing.expect(try testEnergy(mach, &on, 4) > 0.1);
+    }
+}
+
 test "Session Kit maps the complete factory kit and alternates snare strikes" {
     const inst = try FyRawMachine.create(testing.allocator, "machines/kit/kit.fy");
     const mach = inst.machineInterface();
     defer mach.deinit.?(mach.state, testing.allocator);
     const km = &inst.asset_keymap[0];
-    try testing.expectEqual(@as(usize, 73), km.count);
+    try checkSessionMap(inst, 87);
     try testing.expectEqual(@as(usize, 12), mach.noteLabels().len);
     try testing.expectEqualStrings("SNARE", mach.noteLabels()[1].labelSlice());
-    for ([_]u8{ 36, 37, 38, 40, 41, 42, 44, 45, 46, 48, 49, 51, 53 }) |key| {
-        for (1..128) |vel| {
-            for (0..2) |rr| {
-                var found: usize = 0;
-                for (km.zones[0..km.count]) |z| {
-                    const v: f64 = @floatFromInt(vel);
-                    if (z.lo_key == @as(f64, @floatFromInt(key)) and z.lo_vel <= v and v <= z.hi_vel and
-                        (z.rr_len == 1 or z.rr_pos == @as(f64, @floatFromInt(rr)))) found += 1;
-                }
-                try testing.expectEqual(@as(usize, 1), found);
-            }
-        }
-    }
     // The pair is level matched. Check the actual sample boundaries
     // selected on successive hits, independent of fine tuning or gain.
     const end = try fyFieldOffset(inst, "KitState.main") + try fyFieldOffset(inst, "KitHead.end");

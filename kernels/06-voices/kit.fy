@@ -1,6 +1,6 @@
-( Session Kit: velocity-layered acoustic strikes from the bundled VCSL set.
+( Session Kit: velocity-layered acoustic strikes from the factory map.
   Reuse Sampler's zone selection, octave copies and band-limited reader.
-  A second head blends wire-off snare or adds definition to the ride. )
+  A second head blends wire-off snare. )
 
 include "sampler.fy"
 include "../00-primitives/rand.fy"
@@ -113,7 +113,6 @@ dsp: kit-note-on | ctx:Ctx st:KitState pr:KitParams -- |
   ctx.vel 0.0 1.0 fclamp | v |
   v 127.0 f* pr.stick 14.0 f* f+ 1.0 127.0 fclamp 0.5 f+ floor | vel |
   p 0.5 f> p 1.5 f< and | snare |
-  p 9.5 f> p 10.5 f< and | ride |
   p 5.5 f> | metal |
   p pr.kick-tune pr.snare-tune pr.snare-tune pr.tom-tune pr.tom-tune pr.tom-tune
     pr.hat-tune pr.hat-tune pr.hat-tune pr.crash-tune pr.ride-tune pr.ride-tune sel12
@@ -127,14 +126,13 @@ dsp: kit-note-on | ctx:Ctx st:KitState pr:KitParams -- |
   p pr.kick-decay pr.snare-decay pr.snare-decay pr.tom-decay pr.tom-decay pr.tom-decay
     pr.hat-decay pr.hat-decay pr.hat-decay pr.crash-decay pr.ride-decay pr.ride-decay sel12 | dk |
   ( Pre-roll of the mid microphone in seconds. )
-  p 0.0 0.0077 0.007 0.008 0.008 0.008 0.0065 0.009 0.007 0.0 0.0 0.0 sel12
-    ride vel 63.5 f> and mask>f 0.009 f* f+ | skip |
+  p 0.0 0.0077 0.007 0.008 0.008 0.008 0.0065 0.009 0.007 0.0 0.0 0.0 sel12 | skip |
   ( Equal-power pair biased toward the wires-on take at the default. )
   1.0 pr.wires f- | dry |
   st.main& pr key vel count ratio skip amp snare 1.0 dry dry f* f- fsqrt 1.0 select f* skin-open
-  snare ride or [
-    st.extra& pr snare 40.0 53.0 select vel count ratio ride 1.17 1.0 select f* snare 0.0077 0.0 select
-      amp snare dry 0.46 select f* skin-open
+  ( The ride bow and bell are independent recordings on keys 51 and 53. )
+  snare [
+    st.extra& pr 40.0 vel count ratio 0.0077 amp dry f* skin-open
   ] [ st.extra& skin-clear ] ifte
   p -6.4 -4.8 -17.0 -4.0 -4.5 -4.8 -8.0 -13.0 -4.0 -0.75 -1.25 -2.8 sel12
     pr.inv-sr f* dk f/ exp -> st.decay

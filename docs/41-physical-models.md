@@ -168,19 +168,29 @@ Notes outside 35–59 fold by octave. The lower note of each tom pair and
 the alternate kick play 2.6 semitones lower. A closed or pedal strike
 quickly damps ringing open hats. Note length does not cut a drum short.
 
-The [stage map](../machines/kit/assets/stage.sfz) points to 73 existing
-mono FLAC recordings from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL)
-(CC0) under `machines/sampler/assets/vcsl`. Keep both factory kit folders
-when packaging Slab. Each region has a gain trim aimed at 0.174 RMS over
-the first 6,000 frames from onset, capped at 0.94 peak before the
-instrument applies velocity and mix levels. The map uses two takes per
-layer where available. The snare has five wires-on layers and four
-wires-off layers. Each articulation advances its own take counter.
+The maps share VCSL drums and hi-hats. Each articulation advances
+its own take counter. Each preset selects a complete map, so switching
+from jazz back to funk changes the samples along with the controls.
+
+| Presets | Ride and bell | Crash |
+|---|---|---|
+| [default, funk-dry, rock, gong-wash](../machines/kit/assets/funk.sfz) | Wilkinson Naked Drums, five takes per layer | Muldjord left overhead |
+| [jazz](../machines/kit/assets/jazz.sfz) | DRSKit tip, five dynamics with up to three bow takes | Muldjord left overhead |
+| [vcsl](../machines/kit/assets/stage.sfz) | Original VCSL | Original VCSL |
+
+The new rides, bells and crash are CC BY 4.0. See [NOTICE](../NOTICE)
+for credits. The `vcsl` map uses only CC0 recordings. Keep the sampler
+VCSL folders and kit assets together when packaging Slab.
+
+Projects with an explicit map keep it, including the original
+`stage.sfz`. Without a map, Session Kit starts on `funk.sfz`. Reload
+the jazz preset to switch an older part to the new jazz recordings.
+All maps now play the ride bow and bell independently. A bow strike no
+longer adds a pitched bell or skips the first 9 ms at high velocities.
 
 The voice selects its layers at note-on and uses Sampler's band-limited
 reader. STICK biases velocity selection and shapes attack brightness.
-WIRES crossfades the recorded snare takes. The ride combines a suspended
-cymbal with a quieter, pitched-up bell. BLOOM shapes cymbal sustain
+WIRES crossfades the recorded snare takes. BLOOM shapes cymbal sustain
 relative to the stick strike. GLIDE controls the initial pitch drop of
 heads, and WIDTH spreads the kit from mono to a drummer's perspective.
 TUNE changes playback speed and DECAY controls damping within the

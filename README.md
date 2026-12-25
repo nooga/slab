@@ -109,7 +109,8 @@ parallel, eight macro knobs, and rigs saved as presets.
   harpsichord, an FM piano, marimba, kalimba and ocarina; violin, viola
   and cello sections, pizzicato contrabass, trumpet and trombone; two
   electric basses, an electric guitar and an alto sax; and three drum
-  kits. All CC0: use them in any music, no credit owed.
+  kits. Session Kit also includes [CC BY cymbals](NOTICE). Its
+  `vcsl` preset uses only CC0 recordings.
 - **More sounds when you want them.** Download the Versilian Community
   Sample Library (6 GB), the Versilian Chamber Orchestra, Karoryfer's
   instruments or classic drum machine packs from inside the app, all
@@ -236,8 +237,9 @@ first; the CLA bot asks you to sign the
 
 Slab is free software: [GPL-3.0-or-later](LICENSE), with the Slab Machine
 Exception, which lets people share the machines, presets, projects and
-packs they make under terms of their choice. Factory presets, sounds and
-demos are [CC0](LICENSES/CC0-1.0.txt). The name "Slab", the wordmark and
+packs they make under terms of their choice. Most factory sounds are
+[CC0](LICENSES/CC0-1.0.txt). See [COPYING.md](COPYING.md) for exceptions,
+including Session Kit’s CC BY cymbals. The name "Slab", the wordmark and
 the icon are not licensed; a fork needs its own.
 [COPYING.md](COPYING.md) has the details and [NOTICE](NOTICE) the
 third-party credits.
