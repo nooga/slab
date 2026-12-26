@@ -137,8 +137,9 @@ zig build test    # the unit tests
 zig build bench -- machines/fm86   # render a machine headless, with a report
 ```
 
-An [experimental ARM64 Linux desktop](docs/55-portability.md) runs the
-X11 interface with live audio, including inside a local Lima VM on a Mac.
+The [experimental Linux desktops](docs/55-portability.md) run the X11
+interface with live audio on ARM64 and x86-64. On Apple Silicon the
+x86-64 build runs through Rosetta in a local Lima VM.
 The separate Linux headless builds for ARM64 and x86-64 can render
 saved songs and individual machines. Cross-compile on a Mac with
 `zig build headless -Dtarget=aarch64-linux-musl --prefix zig-out/linux`.

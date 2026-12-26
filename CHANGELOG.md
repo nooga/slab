@@ -6,6 +6,9 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- The x86-64 Linux desktop can now run the X11 interface and play live
+  stereo audio in a Rosetta-enabled Lima guest on Apple Silicon.
+
 - Experimental x86-64 Linux support adds native fy code generation for
   headless machine benchmarks and saved-song rendering. Requires SSE4.1,
   AVX and FMA3.

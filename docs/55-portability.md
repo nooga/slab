@@ -1,9 +1,9 @@
 # 55 — Porting Slab from an Apple Silicon Mac
 
-Linux ARM64 has an experimental X11 desktop with live miniaudio playback
-and a separate static build for offline work. Both run fy's ARM64 JIT.
-Linux x86-64 has an experimental headless build with native fy code
-generation. Its minimum CPU features are SSE4.1, AVX and FMA3.
+Linux ARM64 and x86-64 have experimental X11 desktops with live miniaudio
+playback and separate static builds for offline work. Both run fy code
+generated for their own architecture. The x86-64 build needs SSE4.1,
+AVX and FMA3.
 
 ## Run the Linux desktop on this Mac
 
@@ -17,6 +17,31 @@ SLAB_OPTIMIZE=ReleaseFast tools/linux_desktop.sh build
 tools/linux_desktop.sh run songs/organ_demo.slab
 ```
 
+To run the **x86-64 desktop via Rosetta** in the same ARM64 VM,
+select the architecture for both build and run. Use the x86-64 setup
+below first on a new guest. The two builds live in separate directories.
+
+```sh
+export SLAB_ARCH=x86_64
+SLAB_OPTIMIZE=ReleaseFast tools/linux_desktop.sh build
+tools/linux_desktop.sh test
+tools/linux_desktop.sh run songs/organ_demo.slab
+```
+
+Use `unset SLAB_ARCH` to return to ARM64. The x86-64 launcher checks
+that Rosetta is enabled and verifies the ELF architecture. The test
+also checks the running interpreter against Linux's Rosetta registration.
+Slab, its JIT, Mesa and the ALSA client are x86-64. The display server,
+window manager and PulseAudio services stay native ARM64.
+
+The local VM has six virtual CPUs and 3 GiB RAM. With three CPUs the
+organ demo showed repeated audio gaps under load. For x86-64 the launcher
+uses one lower-priority llvmpipe worker and a private ALSA configuration.
+Slab writes 48 kHz stereo float samples through a named pipe to native
+ARM64 `pacat`, which requests 64 ms buffering. The pipe and host playback
+add latency. This routing is private to the VM session and disappears
+when Slab closes. Native Linux launches use normal device discovery.
+
 Open `vnc://127.0.0.1:5918` in macOS Screen Sharing and enter the
 one-session password printed in the terminal. The viewer connects to an
 isolated Xvfb desktop via Lima's localhost forwarding. X11 itself does
@@ -29,16 +54,19 @@ the viewer alone leaves it running. Stop the VM with `limactl stop slab-arm`.
 
 The checkout is mounted read-only. Save As into a writable guest folder
 such as `~/Music/Slab/Projects` and keep that VM if you store work in it.
-The Mac build stays in its own prefix. On an ARM64 Ubuntu desktop with
-X11 or XWayland and Mesa, run `zig-out/linux-desktop/bin/slab` directly
-from the repository root. This build targets glibc 2.39 and links raylib
+The Mac build stays in its own prefix. On an Ubuntu desktop with X11
+or XWayland and Mesa,
+run `zig-out/linux-desktop/bin/slab` for ARM64 or
+`zig-out/linux-desktop-x86_64/bin/slab` for x86-64 from the repository root.
+Each build targets glibc 2.39 and links raylib
 statically. It needs libX11, a working OpenGL driver and a miniaudio
 backend at runtime. Zenity handles file panels and GIO handles file actions.
 
 Run `tools/linux_desktop.sh test` to play a short **audible** check.
 It opens the organ demo, waits for the framebuffer, starts playback with
 Space, clicks Stop, measures both channels of the PulseAudio output monitor
-at each stage and closes the window. It also checks the stream received
+at each stage and closes the window. It fails on 1024 consecutive silent
+stereo frames during the sustained chord. It also checks the stream received
 on the Mac for signal and clipping. It does not record a microphone
 or measure speaker output or end-to-end latency.
 
@@ -50,17 +78,27 @@ Run these commands from the Slab checkout on the Mac.
 
 ```sh
 limactl start --name=slab-arm --tty=false --vm-type=vz \
-  --cpus=3 --memory=3 --disk=20 --mount-only="$PWD" \
+  --cpus=6 --memory=3 --disk=20 --mount-only="$PWD" \
   --set='.containerd.system = false | .containerd.user = false' template:ubuntu-24.04
 limactl shell slab-arm sh tools/setup_linux_desktop.sh
 limactl stop slab-arm
 limactl start slab-arm
 ```
 
+For x86-64 on Apple Silicon use `--rosetta` when creating the VM, or
+enable it on an existing stopped VZ instance as described below. Run
+this once per dedicated Ubuntu 24.04 guest. It enables Ubuntu amd64
+packages alongside arm64, installs x86-64 graphics and audio libraries
+and builds a separate raylib archive with the cross compiler.
+
+```sh
+limactl shell slab-arm sh tools/setup_linux_desktop.sh x86_64
+```
+
 The build script copies the Linux raylib 6 header, archive and X11 shared
 library into a temporary directory, then invokes Zig on the Mac. Use
-`-Dlinux-raylib=<directory>` with `-Dtarget=aarch64-linux-gnu.2.39` to
-supply these three files directly.
+`-Dlinux-raylib=<directory>` with `-Dtarget=aarch64-linux-gnu.2.39` or
+`-Dtarget=x86_64-linux-gnu.2.39` to supply the matching files directly.
 
 ### Current limits
 
@@ -134,8 +172,8 @@ multiply-add. It rejects unsupported CPUs during fy initialization.
 
 This first implementation favors parity over speed. The register file
 adds memory traffic and code size. Compiler reports count the input
-instructions, so use a native profiler for x86 performance. No x86-64
-desktop, real-time scheduling or Windows ABI support has been verified.
+instructions, so use a native profiler for x86 performance. Native x86-64 hardware timing, real-time scheduling and the Windows ABI
+remain unverified.
 
 ## Compare with macOS
 
@@ -184,7 +222,7 @@ and safe retirement after readers finish.
    Verify duplex recording and hotplug, then add ALSA MIDI, diagnostics
    and desktop packaging.
 2. **x86-64 Linux** — Expand the machine corpus, measure native performance,
-   reduce register spills, then test the X11 and miniaudio paths.
+   reduce register spills and verify desktop playback on native hardware.
 3. **x86-64 Windows** — Reuse the instruction emitter with Win64 calling
    conventions, shadow space and nonvolatile registers. Add VirtualAlloc,
    VirtualProtect and FlushInstructionCache, Windows paths, DLL loading,
