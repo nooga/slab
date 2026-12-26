@@ -270,6 +270,7 @@ pub const Catalog = struct {
     /// Run pack `p`'s importer (which downloads, for a download pack).
     /// Returns a reason when it can't start.
     pub fn startImport(self: *Catalog, p: *Pack) ?[]const u8 {
+    if (@import("builtin").os.tag == .linux) return "IMPORTER REQUIRES MACOS";
         const cmd = command(p.m.import) orelse return "NO IMPORTER FOR THIS PACK";
         if (p.m.id.len > 64) return "PACK ID TOO LONG";
         const j = self.jobFor(p.m.id) orelse blk: {
@@ -334,7 +335,7 @@ pub const Catalog = struct {
         if (posix_spawn_file_actions_init(&fa) != 0) return "COULDN'T START THE IMPORTER";
         defer _ = posix_spawn_file_actions_destroy(&fa);
         var log_z: [storage.MAX_PATH:0]u8 = undefined;
-        _ = posix_spawn_file_actions_addopen(&fa, 1, z(&log_z, log), O_WRONLY | O_CREAT | O_TRUNC, 0o644);
+        _ = posix_spawn_file_actions_addopen(&fa, 1, z(&log_z, log), @import("platform.zig").output_flags, 0o644);
         _ = posix_spawn_file_actions_adddup2(&fa, 1, 2);
         var pid: c_int = 0;
         if (posix_spawn(&pid, argv[0].?, &fa, null, &argv, &env_buf) != 0) return "COULDN'T START THE IMPORTER";
@@ -524,21 +525,11 @@ extern fn close(fd: c_int) c_int;
 
 const WNOHANG: c_int = 1;
 const SIGTERM: c_int = 15;
-const O_WRONLY: c_int = 0x1;
-const O_CREAT: c_int = 0x200;
-const O_TRUNC: c_int = 0x400;
 const SEEK_SET: c_int = 0;
 const SEEK_END: c_int = 2;
 
 const DIR = opaque {};
-const Dirent = extern struct {
-    d_ino: u64,
-    d_seekoff: u64,
-    d_reclen: u16,
-    d_namlen: u16,
-    d_type: u8,
-    d_name: [1024]u8,
-};
+const Dirent = std.c.dirent;
 extern fn opendir(path: [*:0]const u8) ?*DIR;
 extern fn readdir(dir: *DIR) ?*Dirent;
 extern fn closedir(dir: *DIR) c_int;
@@ -556,9 +547,9 @@ const Dir = struct {
 
     fn next(self: *Dir) ?Entry {
         while (readdir(self.d)) |e| {
-            const name = e.d_name[0..e.d_namlen];
+            const name = std.mem.sliceTo(&e.name, 0);
             if (name.len == 0) continue;
-            return .{ .name = name, .dir = e.d_type == 4 };
+            return .{ .name = name, .dir = e.type == 4 };
         }
         return null;
     }

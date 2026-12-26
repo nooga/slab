@@ -4,12 +4,8 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    // Pass no options through — fy's build.zig registers its own `target`
-    // and `optimize` via standard*Option, and zig surfaces a warning
-    // when we forward them. Our exe module takes the locally-resolved
-    // target/optimize anyway; fy just needs to compile to the same ABI,
-    // which matches since both default to the host.
-    const fy_dep = b.dependency("fy", .{});
+    const linux_raylib = b.option([]const u8, "linux-raylib", "Linux desktop: directory containing raylib.h, libraylib.a and libX11.so.6");
+    const fy_dep = b.dependency("fy", .{ .target = target });
     const fy_mod = fy_dep.module("fy");
 
     const exe_mod = b.createModule(.{
@@ -22,6 +18,7 @@ pub fn build(b: *std.Build) void {
     // The version About shows, from build.zig.zon.
     const options = b.addOptions();
     options.addOption([]const u8, "version", @import("build.zig.zon").version);
+    options.addOption(bool, "desktop", target.result.os.tag == .macos or linux_raylib != null);
     exe_mod.addOptions("build_options", options);
 
     const exe = b.addExecutable(.{
@@ -29,7 +26,7 @@ pub fn build(b: *std.Build) void {
         .root_module = exe_mod,
     });
 
-    configureNativeDeps(b, exe_mod, target, optimize);
+    configureNativeDeps(b, exe_mod, target, optimize, linux_raylib);
 
     const kernel_probe_mod = b.createModule(.{
         .root_source_file = b.path("src/kernel_probe.zig"),
@@ -37,13 +34,15 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     kernel_probe_mod.addImport("fy", fy_mod);
-    configureNativeDeps(b, kernel_probe_mod, target, optimize);
+    kernel_probe_mod.link_libc = true;
 
     const kernel_probe = b.addExecutable(.{
         .name = "kernel-probe",
         .root_module = kernel_probe_mod,
     });
 
+    const probe_install = b.step("kernel-probe-build", "Install the standalone DSP probe without running it");
+    probe_install.dependOn(&b.addInstallArtifact(kernel_probe, .{}).step);
     const kernel_probe_cmd = b.addRunArtifact(kernel_probe);
     kernel_probe_cmd.addPassthruArgs();
     const kernel_probe_step = b.step("kernel-probe", "Run a testable Fy DSP kernel fixture");
@@ -56,7 +55,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     bench_mod.addImport("fy", fy_mod);
-    configureNativeDeps(b, bench_mod, target, optimize);
+    configureNativeDeps(b, bench_mod, target, optimize, null);
     const bench = b.addExecutable(.{
         .name = "bench",
         .root_module = bench_mod,
@@ -66,17 +65,23 @@ pub fn build(b: *std.Build) void {
     const bench_step = b.step("bench", "Render machines headless: sheets, reports, goldens");
     bench_step.dependOn(&bench_cmd.step);
 
+    const headless = b.step("headless", "Install the machine bench and song renderer");
+    headless.dependOn(&b.addInstallArtifact(bench, .{}).step);
+
     const install = b.addInstallArtifact(exe, .{});
     b.getInstallStep().dependOn(&install.step);
+    headless.dependOn(&install.step);
 
     // macOS ad-hoc codesign with JIT entitlements so fy's MAP_JIT pages
     // execute. Signs the installed binary in place, gated on install.
-    const codesign = b.addSystemCommand(&[_][]const u8{
-        "codesign", "-s", "-", "--force", "--entitlements", "entitlements.plist", "--options", "runtime",
-    });
-    codesign.addFileArg(.{ .relative = .{ .base = .install_bin, .sub_path = exe.out_filename } });
-    codesign.step.dependOn(&install.step);
-    b.getInstallStep().dependOn(&codesign.step);
+    if (target.result.os.tag == .macos) {
+        const codesign = b.addSystemCommand(&[_][]const u8{
+            "codesign", "-s", "-", "--force", "--entitlements", "entitlements.plist", "--options", "runtime",
+        });
+        codesign.addFileArg(.{ .relative = .{ .base = .install_bin, .sub_path = exe.out_filename } });
+        codesign.step.dependOn(&install.step);
+        b.getInstallStep().dependOn(&codesign.step);
+    }
 
     const run_cmd = b.addRunArtifact(exe);
     run_cmd.step.dependOn(b.getInstallStep());
@@ -97,15 +102,32 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(bench_tests).step);
 }
 
-fn configureNativeDeps(b: *std.Build, mod: *std.Build.Module, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) void {
+fn configureNativeDeps(b: *std.Build, mod: *std.Build.Module, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, linux_raylib: ?[]const u8) void {
     // C headers become modules src/c.zig imports (zig 0.17 has no @cImport).
-    const rl_c = b.addTranslateC(.{ .root_source_file = b.path("src/c_raylib.h"), .target = target, .optimize = optimize });
-    rl_c.addIncludePath(.{ .cwd_relative = "/opt/homebrew/include" });
-    mod.addImport("raylib_c", rl_c.createModule());
     const ma_c = b.addTranslateC(.{ .root_source_file = b.path("src/c_miniaudio.h"), .target = target, .optimize = optimize });
     ma_c.addIncludePath(b.path("vendor"));
     mod.addImport("miniaudio_c", ma_c.createModule());
 
+    // miniaudio — vendored single-header, single-TU.
+    mod.addCSourceFile(.{
+        .file = b.path("vendor/miniaudio.c"),
+        .flags = &.{"-fno-sanitize=undefined"},
+    });
+    mod.link_libc = true;
+    if (target.result.os.tag == .linux) {
+        const dir = linux_raylib orelse return;
+        const rl = b.addTranslateC(.{ .root_source_file = b.path("src/c_raylib.h"), .target = target, .optimize = optimize });
+        rl.addIncludePath(.{ .cwd_relative = dir });
+        mod.addImport("raylib_c", rl.createModule());
+        mod.addObjectFile(.{ .cwd_relative = b.pathJoin(&.{ dir, "libraylib.a" }) });
+        mod.addObjectFile(.{ .cwd_relative = b.pathJoin(&.{ dir, "libX11.so.6" }) });
+        mod.addCSourceFile(.{ .file = b.path("src/native_linux.c") });
+        return;
+    }
+
+    const rl_c = b.addTranslateC(.{ .root_source_file = b.path("src/c_raylib.h"), .target = target, .optimize = optimize });
+    rl_c.addIncludePath(.{ .cwd_relative = "/opt/homebrew/include" });
+    mod.addImport("raylib_c", rl_c.createModule());
     // raylib via homebrew.
     mod.addIncludePath(.{ .cwd_relative = "/opt/homebrew/include" });
     mod.addLibraryPath(.{ .cwd_relative = "/opt/homebrew/lib" });
@@ -113,11 +135,12 @@ fn configureNativeDeps(b: *std.Build, mod: *std.Build.Module, target: std.Build.
     // LAME for MP3 export, static: the installed app needs no Homebrew.
     mod.addObjectFile(.{ .cwd_relative = "/opt/homebrew/lib/libmp3lame.a" });
 
-    // miniaudio — vendored single-header, single-TU.
-    mod.addCSourceFile(.{
-        .file = b.path("vendor/miniaudio.c"),
-        .flags = &.{"-fno-sanitize=undefined"},
-    });
+    // Recent Homebrew LAME archives delegate decoding to mpg123.
+    const mpg123 = "/opt/homebrew/lib/libmpg123.a";
+    if (std.Io.Dir.accessAbsolute(b.graph.io, mpg123, .{})) {
+        mod.addObjectFile(.{ .cwd_relative = mpg123 });
+    } else |_| {}
+
     mod.addCSourceFile(.{
         .file = b.path("src/native_dialog.m"),
         .flags = &.{"-fobjc-arc"},
@@ -145,5 +168,4 @@ fn configureNativeDeps(b: *std.Build, mod: *std.Build.Module, target: std.Build.
     mod.linkFramework("OpenGL", .{});
     // The extractors' models (docs/30 §Stems).
     mod.linkFramework("CoreML", .{});
-    mod.link_libc = true;
 }

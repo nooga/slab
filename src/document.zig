@@ -27,11 +27,8 @@ const export_settings = @import("export_settings.zig");
 
 extern fn close(fd: c_int) c_int;
 extern fn open(path: [*:0]const u8, flags: c_int, ...) c_int;
-extern fn fstat(fd: c_int, sb: *std.c.Stat) c_int;
+extern fn lseek(fd: c_int, offset: i64, whence: c_int) i64;
 const O_RDONLY: c_int = 0;
-const O_WRONLY: c_int = 1;
-const O_CREAT: c_int = 0x200;
-const O_TRUNC: c_int = 0x400;
 
 pub const SAVE_PATH = "slab-project.slab";
 
@@ -130,9 +127,9 @@ pub fn readFile(alloc: std.mem.Allocator, given: []const u8) ![]u8 {
     if (fd < 0) return error.FileOpenFailed;
     defer _ = close(fd);
 
-    var st: std.c.Stat = undefined;
-    if (fstat(fd, &st) != 0) return error.StatFailed;
-    const sz: usize = @intCast(st.size);
+    const end = lseek(fd, 0, 2);
+    if (end < 0 or lseek(fd, 0, 0) != 0) return error.StatFailed;
+    const sz: usize = @intCast(end);
     const buf = try alloc.alloc(u8, sz);
     errdefer alloc.free(buf);
 
@@ -149,7 +146,7 @@ pub fn readFile(alloc: std.mem.Allocator, given: []const u8) ![]u8 {
 pub fn writeFile(alloc: std.mem.Allocator, path: []const u8, data: []const u8) !void {
     const z = try alloc.dupeSentinel(u8, path, 0);
     defer alloc.free(z);
-    const fd = open(z, O_WRONLY | O_CREAT | O_TRUNC, @as(c_int, 0o644));
+    const fd = open(z, @import("platform.zig").output_flags, @as(c_int, 0o644));
     if (fd < 0) return error.FileOpenFailed;
     defer _ = close(fd);
 

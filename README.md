@@ -137,6 +137,12 @@ zig build test    # the unit tests
 zig build bench -- machines/fm86   # render a machine headless, with a report
 ```
 
+An [experimental ARM64 Linux desktop](docs/55-portability.md) runs the
+X11 interface with live audio, including inside a local Lima VM on a Mac.
+The separate ARM64 Linux headless build can render
+saved songs and individual machines. Cross-compile it on a Mac with
+`zig build headless -Dtarget=aarch64-linux-musl --prefix zig-out/linux`.
+
 `tools/package_app.sh` builds `Slab.app` (and `--dmg`, `--zip`);
 `tools/release.sh` publishes a release and updates the Homebrew cask.
 

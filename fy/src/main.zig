@@ -15,6 +15,35 @@ const Dsp2 = @import("dsp2.zig");
 
 extern fn __clear_cache(start: usize, end: usize) callconv(.c) void;
 
+// On Linux ARM64, complete the instruction invalidations with a second
+// DSB before any core fetches the new code. Do the maintenance explicitly
+// even in guests that advertise cache coherence through CTR_EL0.
+fn publishCode(start: usize, end: usize) void {
+    if (builtin.os.tag != .linux) return __clear_cache(start, end);
+    const ctr = asm volatile ("mrs %[ctr], ctr_el0"
+        : [ctr] "=r" (-> usize),
+    );
+    const dc = @as(usize, 4) << @intCast((ctr >> 16) & 15);
+    const ic = @as(usize, 4) << @intCast(ctr & 15);
+    var addr = start & ~(dc - 1);
+    while (addr < end) : (addr += dc) {
+        asm volatile ("dc cvau, %[addr]"
+            :
+            : [addr] "r" (addr),
+            : .{ .memory = true });
+    }
+    asm volatile ("dsb ish" ::: .{ .memory = true });
+    addr = start & ~(ic - 1);
+    while (addr < end) : (addr += ic) {
+        asm volatile ("ic ivau, %[addr]"
+            :
+            : [addr] "r" (addr),
+            : .{ .memory = true });
+    }
+    asm volatile ("dsb ish" ::: .{ .memory = true });
+    asm volatile ("isb" ::: .{ .memory = true });
+}
+
 /// Blocking lock for control-side coordination (hot-patch servers, caches).
 /// Zig 0.16 removed `std.Thread.Mutex` in favour of `std.Io.Mutex`, which
 /// needs an Io instance. On macOS this is `os_unfair_lock`: waiters sleep in
@@ -271,111 +300,31 @@ pub const Fy = struct {
         }
     }
 
+    const StackPtr = [*]align(std.heap.page_size_min) u8;
+
+    fn guardedStack(pages: usize, top: *usize) StackPtr {
+        const page = std.heap.pageSize();
+        const usable = pages * page;
+        const raw = c_headers.mmap(null, usable + 2 * page, c_headers.PROT_NONE, c_headers.MAP_PRIVATE | c_headers.MAP_ANON, -1, 0);
+        if (raw == c_headers.MAP_FAILED) @panic("failed to allocate fy stack");
+        const ptr: StackPtr = @ptrCast(@alignCast(raw));
+        if (c_headers.mprotect(@ptrCast(ptr + page), usable, c_headers.PROT_READ | c_headers.PROT_WRITE) != 0)
+            @panic("failed to protect fy stack");
+        top.* = @intFromPtr(ptr) + page + usable;
+        return ptr;
+    }
+
     fn initStacks(self: *Fy) void {
-        const page = std.heap.page_size_min;
-        // Data stack: [guard page][usable pages][guard page]
-        {
-            const usable = DATA_STACK_PAGES * page;
-            const total = usable + 2 * page;
-            if (darwin) {
-                const raw = darwin_c.mmap(null, total, darwin_c.PROT_NONE, darwin_c.MAP_PRIVATE | darwin_c.MAP_ANON, -1, 0);
-                if (raw == darwin_c.MAP_FAILED) @panic("failed to allocate data stack");
-                const ptr: [*]align(page) u8 = @ptrCast(@alignCast(raw));
-                if (darwin_c.mprotect(@ptrCast(ptr + page), usable, darwin_c.PROT_READ | darwin_c.PROT_WRITE) != 0)
-                    @panic("failed to protect data stack");
-                self.data_stack_mem = ptr;
-                self.data_stack_top = @intFromPtr(ptr) + page + usable;
-            } else {
-                const flags: std.posix.MAP = .{ .TYPE = .PRIVATE, .ANONYMOUS = true };
-                const mem = std.posix.mmap(null, total, std.posix.PROT.NONE, flags, -1, 0) catch
-                    @panic("failed to allocate data stack");
-                const usable_ptr: [*]align(page) u8 = @alignCast(mem.ptr + page);
-                const usable_slice: []align(page) u8 = usable_ptr[0..usable];
-                std.posix.mprotect(usable_slice, .{ .READ = true, .WRITE = true }) catch
-                    @panic("failed to protect data stack");
-                self.data_stack_mem = mem.ptr;
-                self.data_stack_top = @intFromPtr(mem.ptr) + page + usable;
-            }
-        }
-        // Macro data stack: [guard page][usable pages][guard page]
-        {
-            const usable = MACRO_STACK_PAGES * page;
-            const total = usable + 2 * page;
-            if (darwin) {
-                const raw = darwin_c.mmap(null, total, darwin_c.PROT_NONE, darwin_c.MAP_PRIVATE | darwin_c.MAP_ANON, -1, 0);
-                if (raw == darwin_c.MAP_FAILED) @panic("failed to allocate macro data stack");
-                const ptr: [*]align(page) u8 = @ptrCast(@alignCast(raw));
-                if (darwin_c.mprotect(@ptrCast(ptr + page), usable, darwin_c.PROT_READ | darwin_c.PROT_WRITE) != 0)
-                    @panic("failed to protect macro data stack");
-                self.macro_data_stack_mem = ptr;
-                self.macro_data_stack_top = @intFromPtr(ptr) + page + usable;
-            } else {
-                const flags: std.posix.MAP = .{ .TYPE = .PRIVATE, .ANONYMOUS = true };
-                const mem = std.posix.mmap(null, total, std.posix.PROT.NONE, flags, -1, 0) catch
-                    @panic("failed to allocate macro data stack");
-                const usable_ptr: [*]align(page) u8 = @alignCast(mem.ptr + page);
-                const usable_slice: []align(page) u8 = usable_ptr[0..usable];
-                std.posix.mprotect(usable_slice, .{ .READ = true, .WRITE = true }) catch
-                    @panic("failed to protect macro data stack");
-                self.macro_data_stack_mem = mem.ptr;
-                self.macro_data_stack_top = @intFromPtr(mem.ptr) + page + usable;
-            }
-        }
-        // Tramp stack: [guard page][usable pages][guard page]
-        {
-            const usable = TRAMP_STACK_PAGES * page;
-            const total = usable + 2 * page;
-            if (darwin) {
-                const raw = darwin_c.mmap(null, total, darwin_c.PROT_NONE, darwin_c.MAP_PRIVATE | darwin_c.MAP_ANON, -1, 0);
-                if (raw == darwin_c.MAP_FAILED) @panic("failed to allocate tramp stack");
-                const ptr: [*]align(page) u8 = @ptrCast(@alignCast(raw));
-                if (darwin_c.mprotect(@ptrCast(ptr + page), usable, darwin_c.PROT_READ | darwin_c.PROT_WRITE) != 0)
-                    @panic("failed to protect tramp stack");
-                self.tramp_stack_mem = ptr;
-                self.tramp_stack_top = @intFromPtr(ptr) + page + usable;
-            } else {
-                const flags: std.posix.MAP = .{ .TYPE = .PRIVATE, .ANONYMOUS = true };
-                const mem = std.posix.mmap(null, total, std.posix.PROT.NONE, flags, -1, 0) catch
-                    @panic("failed to allocate tramp stack");
-                const usable_ptr: [*]align(page) u8 = @alignCast(mem.ptr + page);
-                const usable_slice: []align(page) u8 = usable_ptr[0..usable];
-                std.posix.mprotect(usable_slice, .{ .READ = true, .WRITE = true }) catch
-                    @panic("failed to protect tramp stack");
-                self.tramp_stack_mem = mem.ptr;
-                self.tramp_stack_top = @intFromPtr(mem.ptr) + page + usable;
-            }
-        }
+        self.data_stack_mem = guardedStack(DATA_STACK_PAGES, &self.data_stack_top);
+        self.macro_data_stack_mem = guardedStack(MACRO_STACK_PAGES, &self.macro_data_stack_top);
+        self.tramp_stack_mem = guardedStack(TRAMP_STACK_PAGES, &self.tramp_stack_top);
     }
 
     fn deinitStacks(self: *Fy) void {
-        const page = std.heap.page_size_min;
-        if (self.data_stack_mem) |ptr| {
-            const total = DATA_STACK_PAGES * page + 2 * page;
-            if (darwin) {
-                _ = darwin_c.munmap(ptr, total);
-            } else {
-                const slice: []align(page) u8 = @alignCast(ptr[0..total]);
-                std.posix.munmap(slice);
-            }
-        }
-        if (self.macro_data_stack_mem) |ptr| {
-            const total = MACRO_STACK_PAGES * page + 2 * page;
-            if (darwin) {
-                _ = darwin_c.munmap(ptr, total);
-            } else {
-                const slice: []align(page) u8 = @alignCast(ptr[0..total]);
-                std.posix.munmap(slice);
-            }
-        }
-        if (self.tramp_stack_mem) |ptr| {
-            const total = TRAMP_STACK_PAGES * page + 2 * page;
-            if (darwin) {
-                _ = darwin_c.munmap(ptr, total);
-            } else {
-                const slice: []align(page) u8 = @alignCast(ptr[0..total]);
-                std.posix.munmap(slice);
-            }
-        }
+        const page = std.heap.pageSize();
+        if (self.data_stack_mem) |ptr| _ = c_headers.munmap(ptr, (DATA_STACK_PAGES + 2) * page);
+        if (self.macro_data_stack_mem) |ptr| _ = c_headers.munmap(ptr, (MACRO_STACK_PAGES + 2) * page);
+        if (self.tramp_stack_mem) |ptr| _ = c_headers.munmap(ptr, (TRAMP_STACK_PAGES + 2) * page);
     }
 
     fn deinitUserWords(self: *Fy) void {
@@ -2917,10 +2866,32 @@ pub const Fy = struct {
         }
 
         // FFI: dl-open (path -- handle)
+        // Static Linux builds cannot dlopen libSystem. Resolve the math
+        // imports used by Slab's existing fy sources from the linked libc.
+        const LinkedMath = struct {
+            var handle: u8 = 0;
+            extern "c" fn sin(f64) f64;
+            extern "c" fn cosh(f64) f64;
+            extern "c" fn sqrt(f64) f64;
+            extern "c" fn pow(f64, f64) f64;
+            extern "c" fn log2(f64) f64;
+            extern "c" fn exp2(f64) f64;
+            extern "c" fn round(f64) f64;
+
+            fn symbol(name: []const u8) Value {
+                inline for (.{ "sin", "cosh", "sqrt", "pow", "log2", "exp2", "round" }) |key| {
+                    if (std.mem.eql(u8, name, key)) return makeInt(@intCast(@intFromPtr(&@field(LinkedMath, key))));
+                }
+                return makeInt(0);
+            }
+        };
+
         fn dlOpen(path: Value) callconv(.c) Value {
             const fy = @as(*Fy, @ptrFromInt(fyPtr));
             if (!isStr(path) or (fy.heap.typeOf(path) orelse Heap.ObjType.String) != .String) runtimeError("dl-open expects string path");
             const p = fy.heap.getString(path);
+            if (builtin.os.tag == .linux and std.mem.eql(u8, p, "/usr/lib/libSystem.B.dylib"))
+                return makeInt(@intCast(@intFromPtr(&LinkedMath.handle)));
             const cbuf = allocCStr(fy.fyalloc, p) catch runtimeError("out of memory");
             defer fy.fyalloc.free(cbuf);
             const handle = posix_dl.dlopen(@ptrCast(cbuf.ptr), posix_dl.RTLD_NOW);
@@ -2944,6 +2915,7 @@ pub const Fy = struct {
             const h: usize = @intCast(getInt(handle_v));
             const p: ?*anyopaque = @ptrFromInt(h);
             const s = fy.heap.getString(sym);
+            if (builtin.os.tag == .linux and h == @intFromPtr(&LinkedMath.handle)) return LinkedMath.symbol(s);
             const cs = allocCStr(fy.fyalloc, s) catch runtimeError("out of memory");
             defer fy.fyalloc.free(cs);
             const f = posix_dl.dlsym(p, @ptrCast(cs.ptr));
@@ -2957,6 +2929,7 @@ pub const Fy = struct {
             if (!isInt(handle_v)) runtimeError("dl-close expects handle int");
             const h: usize = @intCast(getInt(handle_v));
             const p: ?*anyopaque = @ptrFromInt(h);
+            if (builtin.os.tag == .linux and h == @intFromPtr(&LinkedMath.handle)) return makeInt(0);
             _ = posix_dl.dlclose(p);
             return makeInt(0);
         }
@@ -7578,7 +7551,6 @@ pub const Fy = struct {
 
     const Image = struct {
         mem: []align(std.heap.page_size_min) u8, // full reserved range
-        committed: usize, // bytes that are usable (multiple of page_size)
         end: usize, // write cursor (bytes written so far)
         rwx: bool = false, // darwin: the range is mapped RWX (once, not per link)
         // While hold > 0, link() leaves the icache alone and widens the
@@ -7594,67 +7566,30 @@ pub const Fy = struct {
         const RESERVE_SIZE: usize = 64 * 1024 * 1024;
 
         fn init() !Image {
-            if (darwin) {
-                // Map full range as RW + MAP_JIT. macOS demand-pages so no physical
-                // memory is committed until touched. The base address is stable forever.
-                const raw = darwin_c.mmap(null, RESERVE_SIZE, darwin_c.PROT_READ | darwin_c.PROT_WRITE, darwin_c.MAP_PRIVATE | darwin_c.MAP_ANON | darwin_c.MAP_JIT, -1, 0);
-                if (raw == darwin_c.MAP_FAILED) return error.OutOfMemory;
-                const ptr_any: ?*anyopaque = @ptrCast(raw);
-                const ptr_page: [*]align(std.heap.page_size_min) u8 = @ptrCast(@alignCast(ptr_any));
-                const mem: []align(std.heap.page_size_min) u8 = ptr_page[0..RESERVE_SIZE];
-                return Image{ .mem = mem, .committed = RESERVE_SIZE, .end = 0 };
-            }
-            const flags: std.posix.MAP = .{ .TYPE = .PRIVATE, .ANONYMOUS = true };
-            const mem = try std.posix.mmap(null, RESERVE_SIZE, std.posix.PROT.NONE, flags, -1, 0);
-            // Commit the first page as RW
-            const first_page: []align(std.heap.page_size_min) u8 = mem[0..std.heap.page_size_min];
-            try std.posix.mprotect(first_page, std.posix.PROT.READ | std.posix.PROT.WRITE);
-            return Image{
-                .mem = mem,
-                .committed = std.heap.page_size_min,
-                .end = 0,
-            };
+            if (builtin.cpu.arch != .aarch64) @compileError("fy currently emits AArch64 machine code only");
+            const flags = c_headers.MAP_PRIVATE | c_headers.MAP_ANON | (if (darwin) c_headers.MAP_JIT else 0);
+            const raw = c_headers.mmap(null, RESERVE_SIZE, c_headers.PROT_READ | c_headers.PROT_WRITE, flags, -1, 0);
+            if (raw == c_headers.MAP_FAILED) return error.OutOfMemory;
+            const ptr: [*]align(std.heap.page_size_min) u8 = @ptrCast(@alignCast(raw));
+            return Image{ .mem = ptr[0..RESERVE_SIZE], .end = 0 };
         }
 
         fn deinit(self: *Image) void {
-            if (darwin) {
-                _ = darwin_c.munmap(self.mem.ptr, RESERVE_SIZE);
-            } else {
-                std.posix.munmap(self.mem);
-            }
+            _ = c_headers.munmap(self.mem.ptr, self.mem.len);
         }
 
-        // Commit one more page within the reserved range. Base address never changes.
-        fn grow(self: *Image) !void {
-            if (self.committed >= RESERVE_SIZE) return error.OutOfMemory;
-            if (darwin) {
-                const next: ?*anyopaque = @ptrCast(self.mem.ptr + self.committed);
-                if (darwin_c.mprotect(next, std.heap.page_size_min, darwin_c.PROT_READ | darwin_c.PROT_WRITE) != 0)
-                    return error.OutOfMemory;
-            } else {
-                const next_ptr: [*]align(std.heap.page_size_min) u8 = @alignCast(self.mem.ptr + self.committed);
-                const next_page: []align(std.heap.page_size_min) u8 = next_ptr[0..std.heap.page_size_min];
-                try std.posix.mprotect(next_page, std.posix.PROT.READ | std.posix.PROT.WRITE);
-            }
-            self.committed += std.heap.page_size_min;
-        }
-
+        // Linux changes permissions process-wide. Only modify unpublished
+        // images with no active callers. mprotect rounds up to whole pages.
         fn protect(self: *Image, executable: bool) !void {
-            if (darwin) return; // No-op; use pthread_jit_write_protect_np
-            const committed_slice: []align(std.heap.page_size_min) u8 = @alignCast(self.mem[0..self.committed]);
-            if (executable) {
-                try std.posix.mprotect(committed_slice, std.posix.PROT.READ | std.posix.PROT.EXEC);
-            } else {
-                try std.posix.mprotect(committed_slice, std.posix.PROT.READ | std.posix.PROT.WRITE);
-            }
+            if (darwin or self.end == 0) return;
+            const mode: c_int = if (executable) c_headers.PROT_EXEC else c_headers.PROT_WRITE;
+            if (c_headers.mprotect(self.mem.ptr, self.end, c_headers.PROT_READ | mode) != 0)
+                return error.ProtectionFailed;
         }
 
         fn link(self: *Image, code: []u32) []u8 {
             const len: usize = code.len * @sizeOf(u32);
-            // Grow until we have enough committed space
-            while (self.end + len > self.committed) {
-                self.grow() catch @panic("failed to grow image");
-            }
+            if (len > self.mem.len - self.end) @panic("fy image exhausted");
             if (!darwin) {
                 self.protect(false) catch @panic("failed to set image writable");
             }
@@ -7685,7 +7620,7 @@ pub const Fy = struct {
 
         fn mapRwx(self: *Image) void {
             if (self.rwx) return;
-            _ = darwin_c.mprotect(self.mem.ptr, self.committed, darwin_c.PROT_READ | darwin_c.PROT_WRITE | darwin_c.PROT_EXEC);
+            _ = darwin_c.mprotect(self.mem.ptr, self.mem.len, darwin_c.PROT_READ | darwin_c.PROT_WRITE | darwin_c.PROT_EXEC);
             self.rwx = true;
         }
 
@@ -7702,12 +7637,12 @@ pub const Fy = struct {
                 }
                 return;
             }
-            __clear_cache(@intFromPtr(self.mem.ptr) + lo, @intFromPtr(self.mem.ptr) + hi);
+            publishCode(@intFromPtr(self.mem.ptr) + lo, @intFromPtr(self.mem.ptr) + hi);
         }
 
         fn flushPending(self: *Image) void {
             if (self.pending_hi == self.pending_lo) return;
-            __clear_cache(@intFromPtr(self.mem.ptr) + self.pending_lo, @intFromPtr(self.mem.ptr) + self.pending_hi);
+            publishCode(@intFromPtr(self.mem.ptr) + self.pending_lo, @intFromPtr(self.mem.ptr) + self.pending_hi);
             self.pending_lo = 0;
             self.pending_hi = 0;
         }
@@ -7734,7 +7669,7 @@ pub const Fy = struct {
                 ptr.* = instr;
                 self.protect(true) catch @panic("failed to set image executable after patch");
             }
-            __clear_cache(addr, addr + 4);
+            publishCode(addr, addr + 4);
         }
 
         /// Allocate a 1-instruction B trampoline in the image targeting target_addr.
@@ -8202,7 +8137,7 @@ fn fySignalHandler(_: c_int, info: *const std.posix.siginfo_t, ctx: ?*anyopaque)
     // Try to diagnose stack overflow/underflow from guard page hits
     if (fy_global) |fy| {
         if (fy.data_stack_mem) |mem_ptr| {
-            const page = std.heap.page_size_min;
+            const page = std.heap.pageSize();
             const base = @intFromPtr(mem_ptr);
             const usable = Fy.DATA_STACK_PAGES * page;
             // Bottom guard: [base, base+page)

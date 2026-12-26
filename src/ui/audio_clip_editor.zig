@@ -601,7 +601,7 @@ fn snapContent(clip: *const clip_mod.Clip, cb: f64, edit_snap: snap_mod.Setting)
 fn warpEdit(ui: *Ui, alloc: std.mem.Allocator, clip: *clip_mod.Clip, src: *const audio_pool_mod.Source, grid: c.rl.Rectangle, strip: c.rl.Rectangle, axis0: f64, hd: Handles, edit_snap: snap_mod.Setting, m: pane.Mouse, res: *Result) void {
     const source_sec = src.seconds();
     const rev = clip.audio.reversed;
-    const cmd = c.rl.IsKeyDown(c.rl.KEY_LEFT_SUPER) or c.rl.IsKeyDown(c.rl.KEY_RIGHT_SUPER);
+    const cmd = c.commandDown();
     const key = pane.keyFromIds(MARK_KEY, @intFromPtr(clip), 0);
 
     // ── Dragging ──

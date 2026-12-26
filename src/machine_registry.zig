@@ -108,14 +108,7 @@ extern fn opendir(path: [*:0]const u8) ?*DIR;
 extern fn readdir(dir: *DIR) ?*Dirent;
 extern fn closedir(dir: *DIR) c_int;
 extern fn access(path: [*:0]const u8, mode: c_int) c_int;
-const Dirent = extern struct {
-    d_ino: u64,
-    d_seekoff: u64,
-    d_reclen: u16,
-    d_namlen: u16,
-    d_type: u8,
-    d_name: [1024]u8,
-};
+const Dirent = std.c.dirent;
 
 fn isBuiltin(id: []const u8) bool {
     for (builtin_machines) |p| {
@@ -154,7 +147,7 @@ pub const UserMachines = struct {
         const dir = opendir(dir_path) orelse return;
         defer _ = closedir(dir);
         while (readdir(dir)) |e| {
-            const id = e.d_name[0..e.d_namlen];
+            const id = std.mem.sliceTo(&e.name, 0);
             if (id.len == 0 or id[0] == '.') continue;
             var pb: [MAX_PATH:0]u8 = undefined;
             const p = std.mem.printSentinel(&pb, "{s}/{s}/{s}.fy", .{ dir_path, id, id }, 0) catch continue;

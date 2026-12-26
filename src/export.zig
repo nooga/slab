@@ -111,6 +111,7 @@ extern fn slab_write_m4a(path: [*:0]const u8, ints: ?[*]const c_int, floats: ?[*
 /// Write `samples` (interleaved by `f.channels`) to `path` in format `f`.
 pub fn writeFile(alloc: std.mem.Allocator, path: []const u8, samples: []const f32, f: Format) !void {
     if (f.container == .mp3) {
+        if (@import("builtin").os.tag == .linux) return error.UnsupportedCodec;
         const doc = @import("document.zig");
         const body = try mp3.encode(alloc, samples, f.channels, f.sample_rate, f.aac_kbps);
         defer alloc.free(body);
@@ -122,6 +123,7 @@ pub fn writeFile(alloc: std.mem.Allocator, path: []const u8, samples: []const f3
         return;
     }
     if (f.container == .alac or f.container == .aac) {
+        if (@import("builtin").os.tag == .linux) return error.UnsupportedCodec;
         const z = try alloc.dupeSentinel(u8, path, 0);
         defer alloc.free(z);
         const ch: usize = f.channels;

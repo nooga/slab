@@ -34,10 +34,6 @@ extern fn access(path: [*:0]const u8, mode: c_int) c_int;
 const timespec = extern struct { sec: i64, nsec: i64 };
 extern fn nanosleep(req: *const timespec, rem: ?*timespec) c_int;
 
-// macOS fcntl.h values.
-const O_WRONLY: c_int = 0x0001;
-const O_CREAT: c_int = 0x0200;
-const O_TRUNC: c_int = 0x0400;
 const SEEK_SET: c_int = 0;
 
 /// Single-producer / single-consumer lock-free ring of f32. The audio thread
@@ -345,7 +341,7 @@ pub const Recorder = struct {
         @memcpy(zpath[0..self.path_len], self.path_buf[0..self.path_len]);
         zpath[self.path_len] = 0;
 
-        const fd = open(&zpath, O_WRONLY | O_CREAT | O_TRUNC, @as(c_uint, 0o644));
+        const fd = open(&zpath, @import("platform.zig").output_flags, @as(c_uint, 0o644));
         if (fd < 0) return error.OpenFailed;
         self.fd = fd;
         self.data_bytes = 0;

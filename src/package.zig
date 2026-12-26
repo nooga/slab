@@ -36,26 +36,15 @@ extern "c" fn read(fd: c_int, buf: [*]u8, count: usize) isize;
 extern "c" fn write(fd: c_int, buf: [*]const u8, count: usize) isize;
 extern "c" fn rename(from: [*:0]const u8, to: [*:0]const u8) c_int;
 extern "c" fn access(path: [*:0]const u8, mode: c_int) c_int;
-extern "c" fn stat(path: [*:0]const u8, buf: *std.c.Stat) c_int;
 extern "c" fn opendir(path: [*:0]const u8) ?*anyopaque;
 extern "c" fn closedir(d: *anyopaque) c_int;
 extern "c" fn readdir(d: *anyopaque) ?*const Dirent;
 
-const Dirent = extern struct {
-    d_ino: u64,
-    d_seekoff: u64,
-    d_reclen: u16,
-    d_namlen: u16,
-    d_type: u8,
-    d_name: [1024]u8,
-};
+const Dirent = std.c.dirent;
 const DT_DIR: u8 = 4;
 const DT_REG: u8 = 8;
 
 const O_RDONLY: c_int = 0;
-const O_WRONLY: c_int = 1;
-const O_CREAT: c_int = 0x200;
-const O_TRUNC: c_int = 0x400;
 
 fn z(buf: []u8, path: []const u8) ?[*:0]const u8 {
     const s = std.mem.printSentinel(buf, "{s}", .{path}, 0) catch return null;
@@ -67,11 +56,9 @@ pub fn exists(path: []const u8) bool {
     return access(z(&zb, path) orelse return false, 0) == 0;
 }
 
-fn fileStat(path: []const u8) ?std.c.Stat {
+fn fileStat(path: []const u8) ?@import("platform.zig").FileInfo {
     var zb: [MAX_PATH]u8 = undefined;
-    var st: std.c.Stat = undefined;
-    if (stat(z(&zb, path) orelse return null, &st) != 0) return null;
-    return st;
+    return @import("platform.zig").fileInfo(z(&zb, path) orelse return null);
 }
 
 pub fn isDir(path: []const u8) bool {
@@ -114,7 +101,7 @@ pub fn prepare(path: []const u8) !void {
 
 fn writeAll(path: []const u8, bytes: []const u8) !void {
     var zb: [MAX_PATH]u8 = undefined;
-    const fd = open(z(&zb, path) orelse return error.PathTooLong, O_WRONLY | O_CREAT | O_TRUNC, @as(c_uint, 0o644));
+    const fd = open(z(&zb, path) orelse return error.PathTooLong, @import("platform.zig").output_flags, @as(c_uint, 0o644));
     if (fd < 0) return error.OpenFailed;
     defer _ = close(fd);
     var done: usize = 0;
@@ -145,7 +132,7 @@ fn copyFile(src: []const u8, dst: []const u8) !u64 {
     const in = open(z(&zs, src) orelse return error.PathTooLong, O_RDONLY);
     if (in < 0) return error.OpenFailed;
     defer _ = close(in);
-    const out = open(z(&zd, dst) orelse return error.PathTooLong, O_WRONLY | O_CREAT | O_TRUNC, @as(c_uint, 0o644));
+    const out = open(z(&zd, dst) orelse return error.PathTooLong, @import("platform.zig").output_flags, @as(c_uint, 0o644));
     if (out < 0) return error.OpenFailed;
     defer _ = close(out);
     var buf: [64 * 1024]u8 = undefined;
@@ -175,13 +162,13 @@ pub fn copyTree(src: []const u8, dst: []const u8) usize {
     defer _ = closedir(d);
     var n: usize = 0;
     while (readdir(d)) |e| {
-        const name = e.d_name[0..e.d_namlen];
+        const name = std.mem.sliceTo(&e.name, 0);
         if (name.len == 0 or name[0] == '.') continue;
         var sb: [MAX_PATH]u8 = undefined;
         var db: [MAX_PATH]u8 = undefined;
         const s = std.fmt.bufPrint(&sb, "{s}/{s}", .{ src, name }) catch continue;
         const t = std.fmt.bufPrint(&db, "{s}/{s}", .{ dst, name }) catch continue;
-        if (e.d_type == DT_DIR) {
+        if (e.type == DT_DIR) {
             n += copyTree(s, t);
         } else if (!exists(t)) {
             _ = copyFile(s, t) catch continue;
@@ -206,9 +193,8 @@ const HashCache = struct {
 
 pub fn hashFile(path: []const u8, out: *Sha) bool {
     const st = fileStat(path) orelse return false;
-    const t = st.mtime();
     for (&HashCache.entries) |*e| if (e.len == path.len and std.mem.eql(u8, e.path[0..e.len], path)) {
-        if (e.size == st.size and e.sec == t.sec and e.nsec == t.nsec) {
+        if (e.size == st.size and e.sec == st.sec and e.nsec == st.nsec) {
             out.* = e.sha;
             return true;
         }
@@ -230,7 +216,7 @@ pub fn hashFile(path: []const u8, out: *Sha) bool {
         const e = &HashCache.entries[HashCache.next];
         HashCache.next = (HashCache.next + 1) % HashCache.N;
         @memcpy(e.path[0..path.len], path);
-        e.* = .{ .path = e.path, .len = path.len, .size = st.size, .sec = t.sec, .nsec = t.nsec, .sha = out.* };
+        e.* = .{ .path = e.path, .len = path.len, .size = st.size, .sec = st.sec, .nsec = st.nsec, .sha = out.* };
     }
     return true;
 }
@@ -563,12 +549,12 @@ fn sweep(arena: std.mem.Allocator, dir: []const u8, keep: *std.StringHashMap(voi
     defer _ = closedir(d);
     var removed: usize = 0;
     while (readdir(d)) |e| {
-        const name = e.d_name[0..e.d_namlen];
+        const name = std.mem.sliceTo(&e.name, 0);
         if (name.len == 0 or name[0] == '.') continue;
         const full = try std.fmt.allocPrint(arena, "{s}/{s}", .{ dir, name });
         // A kept folder (a folder kit) keeps all it holds.
         if (keep.contains(full)) continue;
-        if (e.d_type == DT_DIR) {
+        if (e.type == DT_DIR) {
             removed += try sweep(arena, full, keep, remove);
         } else if (remove(full)) removed += 1;
     }
@@ -741,11 +727,11 @@ fn findFile(buf: []u8, dir: []const u8, depth: usize) ?[]const u8 {
     const d = opendir(z(&zb, dir) orelse return null) orelse return null;
     defer _ = closedir(d);
     while (readdir(d)) |e| {
-        const name = e.d_name[0..e.d_namlen];
+        const name = std.mem.sliceTo(&e.name, 0);
         if (name.len == 0 or name[0] == '.') continue;
         const full = std.fmt.bufPrint(buf, "{s}/{s}", .{ dir, name }) catch return null;
-        if (e.d_type == DT_REG) return full;
-        if (e.d_type == DT_DIR and depth > 0) {
+        if (e.type == DT_REG) return full;
+        if (e.type == DT_DIR and depth > 0) {
             var nb: [MAX_PATH]u8 = undefined;
             @memcpy(nb[0..full.len], full);
             if (findFile(buf, nb[0..full.len], depth - 1)) |found| return found;

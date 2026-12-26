@@ -386,8 +386,7 @@ pub const Engine = struct {
     pub fn takeThreadLoad(self: *Engine, out: []f32, sample_rate: u32) usize {
         const n = @min(out.len, 1 + if (self.pool) |p| p.n else 0);
         const frames = self.busy_frames.swap(0, .monotonic);
-        var info: std.c.mach_timebase_info_data = undefined;
-        _ = std.c.mach_timebase_info(&info);
+        const info = @import("platform.zig").timebase();
         const budget_ns = @as(f64, @floatFromInt(frames)) * 1e9 / @as(f64, @floatFromInt(@max(sample_rate, 1)));
         for (out[0..n], self.thread_busy[0..n]) |*o, *b| {
             const ticks = b.swap(0, .monotonic);
@@ -1412,7 +1411,9 @@ pub const Engine = struct {
         }
         self.nodes_done.store(0, .release);
         var scratch: Scratch = undefined;
-        const helped = if (self.pool) |p| p.begin(order.len, self.live_callback) else false;
+        // The worker pool uses Mach semaphores. Linux runs this graph serially.
+        const workers_supported = @import("builtin").os.tag == .macos;
+        const helped = if (!workers_supported) false else if (self.pool) |p| p.begin(order.len, self.live_callback) else false;
         while (true) {
             const done = self.nodes_done.load(.seq_cst);
             if (done >= order.len) break;
@@ -1425,7 +1426,7 @@ pub const Engine = struct {
                     @memset(out[0 .. @as(usize, frames) * audio.CHANNELS], 0);
                     return;
                 }
-                self.pool.?.waitForChange(&self.nodes_done, done);
+                if (workers_supported) self.pool.?.waitForChange(&self.nodes_done, done);
             }
         }
         if (helped) self.pool.?.end();
@@ -1539,10 +1540,10 @@ pub const Engine = struct {
                 return false;
             };
             if (self.node_state[ti].cmpxchgStrong(NODE_READY, NODE_RUNNING, .acquire, .monotonic) != null) continue;
-            const t0 = std.c.mach_absolute_time();
+            const t0 = @import("platform.zig").ticks();
             self.renderNode(ti, scratch);
-            const t1 = std.c.mach_absolute_time();
-            defer _ = self.thread_busy[render_slot].fetchAdd(std.c.mach_absolute_time() - t0, .monotonic);
+            const t1 = @import("platform.zig").ticks();
+            defer _ = self.thread_busy[render_slot].fetchAdd(@import("platform.zig").ticks() - t0, .monotonic);
             const ns: f32 = @floatFromInt(t1 - t0);
             // Its cost (in timebase ticks; only their ratios matter) for the next blocks' priorities, smoothed.
             self.node_cost[ti] += (ns - self.node_cost[ti]) * 0.125;
@@ -2178,9 +2179,7 @@ fn trackProbeVerbose() bool {
 }
 
 fn probeNowNs() i128 {
-    var info: std.c.mach_timebase_info_data = undefined;
-    _ = std.c.mach_timebase_info(&info);
-    return @divTrunc(@as(i128, @intCast(std.c.mach_absolute_time())) * @as(i128, @intCast(info.numer)), @as(i128, @intCast(info.denom)));
+    return @import("platform.zig").nowNs();
 }
 
 /// A track's instrument, arp and inserts start clean; nothing sounds on it.

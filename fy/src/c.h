@@ -9,5 +9,5 @@
 #include <unistd.h>
 #ifdef __APPLE__
 #include <pthread.h>
-#include <sys/mman.h>
 #endif
+#include <sys/mman.h>

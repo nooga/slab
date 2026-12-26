@@ -29,14 +29,7 @@ extern "c" fn opendir(path: [*:0]const u8) ?*anyopaque;
 extern "c" fn closedir(d: *anyopaque) c_int;
 extern "c" fn readdir(d: *anyopaque) ?*const Dirent;
 
-const Dirent = extern struct {
-    d_ino: u64,
-    d_seekoff: u64,
-    d_reclen: u16,
-    d_namlen: u16,
-    d_type: u8,
-    d_name: [1024]u8,
-};
+const Dirent = std.c.dirent;
 
 /// What a crashed session left.
 pub const Recovered = struct {
@@ -76,7 +69,7 @@ fn writeFileAtomic(path: []const u8, parts: []const []const u8) bool {
     var pb: [MAX_PATH + 8]u8 = undefined;
     const tmp = std.fmt.bufPrint(&tb, "{s}.tmp", .{path}) catch return false;
     const zt = zpath(&pb, tmp) orelse return false;
-    const fd = open(zt, 0x0001 | 0x0200 | 0x0400, @as(c_uint, 0o644)); // O_WRONLY|O_CREAT|O_TRUNC
+    const fd = open(zt, @import("platform.zig").output_flags, @as(c_uint, 0o644)); // O_WRONLY|O_CREAT|O_TRUNC
     if (fd < 0) return false;
     var ok = true;
     for (parts) |bytes| {
@@ -163,7 +156,7 @@ fn takeStaleIn(alloc: std.mem.Allocator, folder: []const u8, own: c_int) ?Recove
     var stale: [64]c_int = undefined;
     var n: usize = 0;
     while (readdir(d)) |e| {
-        const name = std.mem.sliceTo(&e.d_name, 0);
+        const name = std.mem.sliceTo(&e.name, 0);
         if (!std.mem.endsWith(u8, name, ".recovery")) continue;
         const pid = std.fmt.parseInt(c_int, name[0 .. name.len - ".recovery".len], 10) catch continue;
         if (pid == own or alive(pid)) continue;

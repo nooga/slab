@@ -423,14 +423,7 @@ fn stem(name: []const u8) []const u8 {
 // reads directories through libc.
 
 const DIR = opaque {};
-const Dirent = extern struct {
-    d_ino: u64,
-    d_seekoff: u64,
-    d_reclen: u16,
-    d_namlen: u16,
-    d_type: u8,
-    d_name: [1024]u8,
-};
+const Dirent = std.c.dirent;
 extern fn opendir(path: [*:0]const u8) ?*DIR;
 extern fn readdir(dir: *DIR) ?*Dirent;
 extern fn closedir(dir: *DIR) c_int;
@@ -457,8 +450,8 @@ const Dir = struct {
 
     fn next(self: *Dir) ?Entry {
         const e = readdir(self.d) orelse return null;
-        const name = e.d_name[0..e.d_namlen];
-        return .{ .name = name, .dir = e.d_type == DT_DIR };
+        const name = std.mem.sliceTo(&e.name, 0);
+        return .{ .name = name, .dir = e.type == DT_DIR };
     }
 
     fn close(self: *Dir) void {
@@ -493,10 +486,7 @@ fn readAll(alloc: std.mem.Allocator, path: []const u8) ?[]u8 {
 
 fn writeAll(path: []const u8, data: []const u8) void {
     var zb: [storage.MAX_PATH:0]u8 = undefined;
-    const O_WRONLY = 0x1;
-    const O_CREAT = 0x200;
-    const O_TRUNC = 0x400;
-    const fd = open(zpath(&zb, path) orelse return, O_WRONLY | O_CREAT | O_TRUNC, @as(c_int, 0o644));
+    const fd = open(zpath(&zb, path) orelse return, @import("platform.zig").output_flags, @as(c_int, 0o644));
     if (fd < 0) return;
     defer _ = close(fd);
     _ = write(fd, data.ptr, data.len);

@@ -319,6 +319,7 @@ fn downloadJob(self: *Updater, alloc: std.mem.Allocator) void {
 
 /// Where this Slab lives decides how it updates.
 fn installMode(self: *Updater) Mode {
+    if (@import("builtin").os.tag == .linux) return .page;
     var buf: [storage.MAX_PATH]u8 = undefined;
     var n: u32 = buf.len;
     if (_NSGetExecutablePath(&buf, &n) != 0) return .page;

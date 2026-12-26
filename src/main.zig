@@ -4,6 +4,7 @@
 
 const std = @import("std");
 const c = @import("c.zig");
+pub const desktop = build_options.desktop;
 
 /// Wakes the UI out of its idle event wait IDLE_FPS times a second, so
 /// background work (jobs finishing, device events, status timers) still
@@ -490,9 +491,7 @@ fn renderWorker(alloc: std.mem.Allocator, engine: *engine_mod.Engine, job: *Rend
 }
 
 fn nowNs() i128 {
-    var info: std.c.mach_timebase_info_data = undefined;
-    _ = std.c.mach_timebase_info(&info);
-    return @divTrunc(@as(i128, @intCast(std.c.mach_absolute_time())) * @as(i128, @intCast(info.numer)), @as(i128, @intCast(info.denom)));
+    return @import("platform.zig").nowNs();
 }
 
 const RenameKind = enum { none, track, clip, preset_save, preset_save_library, preset_rename };
@@ -801,7 +800,8 @@ fn enterBundleResources() void {
 }
 
 pub fn main(init: std.process.Init) !void {
-    enterBundleResources();
+    const linux = @import("builtin").os.tag == .linux;
+    if (!linux) enterBundleResources();
     var cli: Cli = .{};
     {
         var args = std.process.Args.Iterator.init(init.minimal.args);
@@ -901,21 +901,29 @@ pub fn main(init: std.process.Init) !void {
     defer _ = gpa.deinit();
     const alloc = gpa.allocator();
 
-    if (cli.gallery) return ui_gallery.run(alloc);
-    if (cli.describe) |out| return describe_mod.run(alloc, out);
+    if (linux) {
+        if (!desktop and (cli.gallery or cli.describe != null)) return error.HeadlessOnly;
+        if ((cli.threads orelse 1) != 1) return error.SingleThreadOnly;
+    }
+    if (desktop) {
+        if (cli.gallery) return ui_gallery.run(alloc);
+        if (cli.describe) |out| return describe_mod.run(alloc, out);
+    }
     // Settings may move the home folder, which user: and lib: resolve in.
-    storage.loadSettings(alloc, cli.render == null and cli.stems == null);
+    storage.loadSettings(alloc, desktop and cli.render == null and cli.stems == null);
     if (cli.render != null or cli.stems != null) return renderHeadless(alloc, cli.project orelse return error.MissingProject, cli);
 
+    if (!desktop) return error.HeadlessOnly;
     storage.ensureHome();
-    diag.start(build_options.version);
+    if (!linux) diag.start(build_options.version);
 
     native_app.installOpenHandler();
     c.rl.SetConfigFlags(c.rl.FLAG_WINDOW_RESIZABLE | c.rl.FLAG_VSYNC_HINT | c.rl.FLAG_WINDOW_HIGHDPI);
     c.rl.InitWindow(1400, 860, "SLAB");
+    if (!c.rl.IsWindowReady()) return error.WindowInitFailed;
     defer c.rl.CloseWindow();
     fitWindowToMonitor();
-    logGl();
+    if (!linux) logGl();
     var metrics: DisplayMetrics = .{};
     native_app.installMenus();
     var title_bar: native_app.TitleBar = .{};
@@ -1020,8 +1028,8 @@ pub fn main(init: std.process.Init) !void {
     engine.click.setGain(storage.click_gain);
     try engine.initPdc(alloc);
     defer engine.deinitPdc(alloc);
-    try engine.initPool(alloc, cli.workers(), if (cli.rt_workers) .{ .period_ns = audio_mod.blockPeriodNs(storage.buffer_frames) } else null);
-    defer engine.deinitPool(alloc);
+    if (!linux) try engine.initPool(alloc, cli.workers(), if (cli.rt_workers) .{ .period_ns = audio_mod.blockPeriodNs(storage.buffer_frames) } else null);
+    defer if (!linux) engine.deinitPool(alloc);
 
     // The browser's preview data: declared before the device so it is
     // freed after the audio thread stops.
@@ -1040,7 +1048,8 @@ pub fn main(init: std.process.Init) !void {
     audio.setRender(&engine, engine_mod.Engine.renderCallback);
     var audio_gen = audio.device_gen;
     var watchdog_seen: u32 = 0;
-    if (engine.pool) |p| {
+    const live_workers = if (linux) null else engine.pool;
+    if (live_workers) |p| {
         audio.stop();
         const wg = audio.workgroup();
         if (cli.rt_workers) std.log.info("render workers: real-time, {s}", .{if (wg != null) "in the audio workgroup" else "no audio workgroup"});
@@ -1117,7 +1126,7 @@ pub fn main(init: std.process.Init) !void {
     var about_card: about.State = .{};
     var update_card: update_dialog.State = .{};
     var updater: updater_mod.Updater = .{};
-    if (storage.check_updates and std.c.getenv("SLAB_NO_UPDATE") == null) updater.check(alloc);
+    if (!linux and storage.check_updates and std.c.getenv("SLAB_NO_UPDATE") == null) updater.check(alloc);
     var uni_panel: unison_panel.State = .{};
     var color_pick: color_picker.State = .{};
     // A track awaiting the delete confirmation, and the dialog's text.
@@ -1370,10 +1379,10 @@ pub fn main(init: std.process.Init) !void {
         };
         // A reopened or rerouted device has a new I/O workgroup for the
         // workers; after an offline render they re-request real-time policy.
-        const rejoin = if (engine.pool) |p| p.rejoinRequested() else false;
+        const rejoin = if (live_workers) |p| p.rejoinRequested() else false;
         if (!offline and (audio.device_gen != audio_gen or rejoin)) {
             audio_gen = audio.device_gen;
-            if (engine.pool) |p| {
+            if (live_workers) |p| {
                 const trips = p.watchdog_trips.load(.monotonic);
                 if (trips != watchdog_seen) {
                     watchdog_seen = trips;
@@ -2347,7 +2356,9 @@ pub fn main(init: std.process.Init) !void {
         if (want_idle != fps_idle and waker != null) {
             fps_idle = want_idle;
             IdleWaker.on.store(fps_idle, .release);
-            if (fps_idle) c.rl.EnableEventWaiting() else c.rl.DisableEventWaiting();
+            if (linux) {
+                c.rl.SetTargetFPS(if (fps_idle) IDLE_FPS else 120);
+            } else if (fps_idle) c.rl.EnableEventWaiting() else c.rl.DisableEventWaiting();
         }
 
         for (tracks) |*t| t.publishSnapshot(&audio_pool);
@@ -6582,8 +6593,10 @@ fn renderHeadless(alloc: std.mem.Allocator, project: []const u8, cli: Cli) !void
     };
     try engine.initPdc(alloc);
     defer engine.deinitPdc(alloc);
-    try engine.initPool(alloc, cli.workers(), null);
-    defer engine.deinitPool(alloc);
+    if (@import("builtin").os.tag == .macos) {
+        try engine.initPool(alloc, cli.workers(), null);
+    }
+    defer if (@import("builtin").os.tag == .macos) engine.deinitPool(alloc);
     engine.publishRouting();
     var last_beat: f64 = 0;
     for (tracks) |*t| for (t.clips.items) |*clip| if (!clip.muted) {
@@ -6594,6 +6607,8 @@ fn renderHeadless(alloc: std.mem.Allocator, project: []const u8, cli: Cli) !void
     var comment_buf: [96]u8 = undefined;
     var container = if (cli.render) |out| export_mod.Container.ofPath(out) orelse return error.UnknownAudioExtension else export_mod.Container.wav;
     if (container == .aac and cli.alac) container = .alac;
+    if (@import("builtin").os.tag == .linux and (container == .mp3 or container == .aac or container == .alac))
+        return error.UnsupportedCodec;
     const tail_s = cli.tail orelse export_settings.TAIL_MAX;
     const out_dir = if (cli.render) |out| std.fs.path.dirname(out) orelse "." else ".";
     // --sections: from the first section to the last one's end, a file

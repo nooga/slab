@@ -795,7 +795,7 @@ fn runCase(
     // Files.
     const base = try std.fmt.allocPrint(alloc, "{s}/{s}", .{ dir, cs.name });
     try writeWav(alloc, try std.fmt.allocPrint(alloc, "{s}.wav", .{base}), out.l, out.r);
-    if (!cli.no_sheets) {
+    if (@import("builtin").os.tag != .linux and !cli.no_sheets) {
         var cv = try plot.Canvas.init(alloc, 1280, 940);
         defer cv.deinit(alloc);
         _ = cv.printf(8, 6, plot.amber, "{s} / {s}", .{ mname, cs.name });
@@ -1258,7 +1258,7 @@ fn runSweep(
     }
     try rep.print(alloc, "\n", .{});
     const p = try std.fmt.allocPrint(alloc, "{s}/sweep-{s}.png", .{ dir, which });
-    if (!cli.no_sheets) try cv.savePng(alloc, p);
+    if (@import("builtin").os.tag != .linux and !cli.no_sheets) try cv.savePng(alloc, p);
 }
 
 // ── Goldens ─────────────────────────────────────────────────────────────
@@ -1349,7 +1349,7 @@ fn checkGoldens(alloc: std.mem.Allocator, cli: *const Cli, name: []const u8, res
         }
         for (res.r, 0..) |v, i| max_d = @max(max_d, @abs(v - old_f[res.l.len + i]));
         try rep.print(alloc, "{s}: CHANGED  max diff {d:.1} dBFS  diff rms {d:.1} dBFS  -> {s}-diff.png\n", .{ res.name, an.dbAmp(max_d), an.dbAmp(an.rms(diff)), res.name });
-        if (!cli.no_sheets) {
+        if (@import("builtin").os.tag != .linux and !cli.no_sheets) {
             var cv = try plot.Canvas.init(alloc, 1280, 480);
             defer cv.deinit(alloc);
             _ = cv.printf(8, 6, plot.red, "{s} / {s}: new - golden (L)", .{ name, res.name });
@@ -1412,12 +1412,7 @@ fn readFile(alloc: std.mem.Allocator, path: []const u8) ![]u8 {
 }
 
 fn nowNs() u64 {
-    var info: std.c.mach_timebase_info_data = undefined;
-    _ = std.c.mach_timebase_info(&info);
-    return @intCast(@divTrunc(
-        @as(u128, @intCast(std.c.mach_absolute_time())) * @as(u128, @intCast(info.numer)),
-        @as(u128, @intCast(info.denom)),
-    ));
+    return @import("platform.zig").nowNs();
 }
 
 fn peakIndex(x: []const f32) usize {

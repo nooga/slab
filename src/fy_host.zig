@@ -70,13 +70,11 @@ extern fn htons(x: u16) u16;
 // requires an async Io context.  We call libc directly instead.
 extern fn close(fd: c_int) c_int;
 extern fn open(path: [*:0]const u8, flags: c_int, ...) c_int;
-extern fn fstat(fd: c_int, sb: *std.c.Stat) c_int;
+extern fn lseek(fd: c_int, offset: i64, whence: c_int) i64;
 extern fn realpath(path: [*:0]const u8, buf: [*]u8) ?[*]u8;
 extern fn unlink(path: [*:0]const u8) c_int;
 const O_RDONLY: c_int = 0;
-const O_WRONLY: c_int = 1;
-const O_CREAT: c_int = 0x200;
-const O_TRUNC: c_int = 0x400;
+const output_flags = @import("platform.zig").output_flags;
 
 fn readFilePosix(alloc: std.mem.Allocator, path: []const u8) ![]u8 {
     const z = try alloc.dupeSentinel(u8, path, 0);
@@ -84,9 +82,9 @@ fn readFilePosix(alloc: std.mem.Allocator, path: []const u8) ![]u8 {
     const fd = open(z, O_RDONLY);
     if (fd < 0) return error.FileOpenFailed;
     defer _ = close(fd);
-    var st: std.c.Stat = undefined;
-    if (fstat(fd, &st) != 0) return error.StatFailed;
-    const sz: usize = @intCast(st.size);
+    const end = lseek(fd, 0, 2); // SEEK_END
+    if (end < 0 or lseek(fd, 0, 0) != 0) return error.StatFailed;
+    const sz: usize = @intCast(end);
     const buf = try alloc.alloc(u8, sz);
     errdefer alloc.free(buf);
     var done: usize = 0;
@@ -104,7 +102,7 @@ fn writeFilePosix(path: []const u8, data: []const u8) void {
     const n = @min(path.len, 511);
     @memcpy(zbuf[0..n], path[0..n]);
     zbuf[n] = 0;
-    const fd = open(&zbuf, O_WRONLY | O_CREAT | O_TRUNC, @as(c_int, 0o644));
+    const fd = open(&zbuf, output_flags, @as(c_int, 0o644));
     if (fd < 0) return;
     defer _ = close(fd);
     _ = std.c.write(fd, data.ptr, data.len);

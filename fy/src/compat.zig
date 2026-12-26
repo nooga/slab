@@ -155,9 +155,9 @@ pub fn readFileAlloc(
     if (fd < 0) return FileError.OpenFailed;
     defer _ = c.close(fd);
 
-    var st: c.struct_stat = undefined;
-    if (c.fstat(fd, &st) != 0) return FileError.StatFailed;
-    const size: usize = @intCast(st.st_size);
+    const end = c.lseek(fd, 0, c.SEEK_END);
+    if (end < 0 or c.lseek(fd, 0, c.SEEK_SET) != 0) return FileError.StatFailed;
+    const size: usize = @intCast(end);
     if (size > max_bytes) return FileError.ReadFailed;
 
     const buf = try allocator.alloc(u8, size);
@@ -194,7 +194,7 @@ pub fn makePath(allocator: std.mem.Allocator, path: []const u8) !void {
     defer allocator.free(z);
     // Try full path first; walk up if ENOENT.
     if (c.mkdir(z.ptr, 0o755) == 0) return;
-    const errno = c.__error().*;
+    const errno = std.c._errno().*;
     if (errno == c.EEXIST) return;
     if (errno != c.ENOENT) return FileError.OpenFailed;
 
@@ -204,7 +204,7 @@ pub fn makePath(allocator: std.mem.Allocator, path: []const u8) !void {
     while (i > 0 and path[i - 1] != '/') i -= 1;
     if (i == 0) return FileError.OpenFailed;
     try makePath(allocator, path[0 .. i - 1]);
-    if (c.mkdir(z.ptr, 0o755) != 0 and c.__error().* != c.EEXIST) return FileError.OpenFailed;
+    if (c.mkdir(z.ptr, 0o755) != 0 and std.c._errno().* != c.EEXIST) return FileError.OpenFailed;
 }
 
 pub const DirEntry = struct {

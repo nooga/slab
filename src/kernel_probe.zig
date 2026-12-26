@@ -8,9 +8,7 @@ extern fn close(fd: c_int) c_int;
 extern fn open(path: [*:0]const u8, flags: c_int, ...) c_int;
 extern fn mkdir(path: [*:0]const u8, mode: c_uint) c_int;
 extern "c" fn tanh(x: f64) f64;
-const O_WRONLY: c_int = 1;
-const O_CREAT: c_int = 0x200;
-const O_TRUNC: c_int = 0x400;
+const output_flags = @import("platform.zig").output_flags;
 const OSC_SAMPLE_RATE: u32 = 48_000;
 const OSC_LISTEN_SECONDS: usize = 2;
 const OSC_SWEEP_START_HZ: f64 = 50.0;
@@ -1742,7 +1740,7 @@ fn putU32(dst: []u8, v: u32) void {
 fn writeFile(alloc: std.mem.Allocator, path: []const u8, data: []const u8) !void {
     const z = try alloc.dupeSentinel(u8, path, 0);
     defer alloc.free(z);
-    const fd = open(z, O_WRONLY | O_CREAT | O_TRUNC, @as(c_int, 0o644));
+    const fd = open(z, output_flags, @as(c_int, 0o644));
     if (fd < 0) return error.FileOpenFailed;
     defer _ = close(fd);
     var done: usize = 0;
@@ -1754,12 +1752,7 @@ fn writeFile(alloc: std.mem.Allocator, path: []const u8, data: []const u8) !void
 }
 
 fn nowNs() u64 {
-    var info: std.c.mach_timebase_info_data = undefined;
-    _ = std.c.mach_timebase_info(&info);
-    return @intCast(@divTrunc(
-        @as(u128, @intCast(std.c.mach_absolute_time())) * @as(u128, @intCast(info.numer)),
-        @as(u128, @intCast(info.denom)),
-    ));
+    return @import("platform.zig").nowNs();
 }
 
 // ── Drum kernel cases (kernels/05-drums, docs/16) ─────────────────────

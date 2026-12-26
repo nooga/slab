@@ -401,7 +401,7 @@ pub fn readFile(alloc: std.mem.Allocator, path: []const u8) ?[]u8 {
 pub fn writeFile(path: []const u8, bytes: []const u8) void {
     var zb: [MAX_PATH]u8 = undefined;
     const z = std.mem.printSentinel(&zb, "{s}", .{path}, 0) catch return;
-    const fd = open(z.ptr, 0x0001 | 0x0200 | 0x0400, @as(c_uint, 0o644)); // O_WRONLY|O_CREAT|O_TRUNC
+    const fd = open(z.ptr, @import("platform.zig").output_flags, @as(c_uint, 0o644)); // O_WRONLY|O_CREAT|O_TRUNC
     if (fd < 0) return;
     defer _ = close(fd);
     var done: usize = 0;

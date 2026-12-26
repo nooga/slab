@@ -31,15 +31,7 @@ const DIR = opaque {};
 extern fn opendir(path: [*:0]const u8) ?*DIR;
 extern fn readdir(dir: *DIR) ?*Dirent;
 extern fn closedir(dir: *DIR) c_int;
-// macOS arm64 dirent (see presets.zig).
-const Dirent = extern struct {
-    d_ino: u64,
-    d_seekoff: u64,
-    d_reclen: u16,
-    d_namlen: u16,
-    d_type: u8,
-    d_name: [1024]u8,
-};
+const Dirent = std.c.dirent;
 const DT_DIR: u8 = 4;
 
 pub const MAX_ZONES = 256;
@@ -574,8 +566,8 @@ pub fn memberFiles(alloc: std.mem.Allocator, path: []const u8) Error![][]u8 {
         const d = opendir(@ptrCast(&zbuf[0])) orelse return Error.OpenFailed;
         defer _ = closedir(d);
         while (readdir(d)) |e| {
-            const name = e.d_name[0..e.d_namlen];
-            if (name.len == 0 or name[0] == '.' or e.d_type == DT_DIR) continue;
+            const name = std.mem.sliceTo(&e.name, 0);
+            if (name.len == 0 or name[0] == '.' or e.type == DT_DIR) continue;
             if (!(wav.isAudioFile(name) or endsWithIgnoreCase(name, ".vc"))) continue;
             try out.append(alloc, try std.fmt.allocPrint(alloc, "{s}/{s}", .{ path, name }));
         }
@@ -704,8 +696,8 @@ fn loadFolder(b: *Builder, dir: []const u8) Error!void {
         const d = opendir(@ptrCast(&zbuf[0])) orelse return Error.OpenFailed;
         defer _ = closedir(d);
         while (readdir(d)) |e| {
-            const name = e.d_name[0..e.d_namlen];
-            if (name.len == 0 or name[0] == '.' or e.d_type == DT_DIR) continue;
+            const name = std.mem.sliceTo(&e.name, 0);
+            if (name.len == 0 or name[0] == '.' or e.type == DT_DIR) continue;
             if (!(wav.isAudioFile(name) or endsWithIgnoreCase(name, ".vc")) or name.len > 255) continue;
             if (n == MAX_FILES) break;
             @memcpy(names_buf[n][0..name.len], name);
@@ -1316,7 +1308,7 @@ test "a .VC file loads its 8-bit RAM and segment loop" {
         var zb: [64:0]u8 = undefined;
         @memcpy(zb[0..path.len], path);
         zb[path.len] = 0;
-        const fd = open(@ptrCast(&zb[0]), 0x0601, @as(c_int, 0o644)); // O_WRONLY|O_CREAT|O_TRUNC
+        const fd = open(@ptrCast(&zb[0]), @import("platform.zig").output_flags, @as(c_int, 0o644)); // O_WRONLY|O_CREAT|O_TRUNC
         try std.testing.expect(fd >= 0);
         defer _ = close(fd);
         try std.testing.expectEqual(@as(isize, VC_SIZE), write(fd, &bytes, bytes.len));

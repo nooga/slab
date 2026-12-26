@@ -41,6 +41,7 @@ pub const Model = struct {
     err: [256]u8 = @splat(0),
 
     pub fn load(path: []const u8) !Model {
+        if (@import("builtin").os.tag == .linux) return error.ModelUnavailable;
         var pz: [1024:0]u8 = undefined;
         if (path.len >= pz.len) return error.PathTooLong;
         @memcpy(pz[0..path.len], path);
@@ -54,6 +55,7 @@ pub const Model = struct {
     }
 
     pub fn deinit(self: *Model) void {
+        if (@import("builtin").os.tag == .linux) return;
         slab_ml_free(self.handle);
     }
 
@@ -63,6 +65,7 @@ pub const Model = struct {
 
     /// Run the model: each output's buffer must hold exactly its tensor.
     pub fn predict(self: *Model, inputs: []const Input, outputs: []const Output) !void {
+        if (@import("builtin").os.tag == .linux) return error.ModelUnavailable;
         var in_names: [MAX_IO][*:0]const u8 = undefined;
         var in_data: [MAX_IO][*]const f32 = undefined;
         var ranks: [MAX_IO]c_int = undefined;
