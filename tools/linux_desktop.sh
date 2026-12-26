@@ -14,7 +14,7 @@ case ${1:-help} in
             tar chf - raylib.h libraylib.a -C /usr/lib/aarch64-linux-gnu libX11.so.6
         ' > "$deps/libs.tar"
         tar xf "$deps/libs.tar" -C "$deps"
-        zig build -Dtarget=aarch64-linux-gnu.2.39 -Dlinux-raylib="$deps" --prefix zig-out/linux-desktop
+        zig build -Doptimize="${SLAB_OPTIMIZE:-Debug}" -Dtarget=aarch64-linux-gnu.2.39 -Dlinux-raylib="$deps" --prefix zig-out/linux-desktop
         exit
         ;;
     run|test)

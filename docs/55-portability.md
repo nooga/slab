@@ -11,7 +11,7 @@ checkout root, start the VM if stopped, build with Zig 0.17 and run Slab.
 
 ```sh
 limactl start slab-arm
-tools/linux_desktop.sh build
+SLAB_OPTIMIZE=ReleaseFast tools/linux_desktop.sh build
 tools/linux_desktop.sh run songs/organ_demo.slab
 ```
 
