@@ -801,10 +801,10 @@ fn enterBundleResources() void {
 
 pub fn main(init: std.process.Init) !void {
     const linux = @import("builtin").os.tag == .linux;
-    if (!linux) enterBundleResources();
+    if (@import("builtin").os.tag == .macos) enterBundleResources();
     var cli: Cli = .{};
     {
-        var args = std.process.Args.Iterator.init(init.minimal.args);
+        var args = try std.process.Args.Iterator.initAllocator(init.minimal.args, init.arena.allocator());
         _ = args.next();
         while (args.next()) |a_z| {
             const a: []const u8 = a_z;
@@ -901,7 +901,7 @@ pub fn main(init: std.process.Init) !void {
     defer _ = gpa.deinit();
     const alloc = gpa.allocator();
 
-    if (linux) {
+    if (linux or !desktop) {
         if (!desktop and (cli.gallery or cli.describe != null)) return error.HeadlessOnly;
         if ((cli.threads orelse 1) != 1) return error.SingleThreadOnly;
     }
@@ -6607,7 +6607,7 @@ fn renderHeadless(alloc: std.mem.Allocator, project: []const u8, cli: Cli) !void
     var comment_buf: [96]u8 = undefined;
     var container = if (cli.render) |out| export_mod.Container.ofPath(out) orelse return error.UnknownAudioExtension else export_mod.Container.wav;
     if (container == .aac and cli.alac) container = .alac;
-    if (@import("builtin").os.tag == .linux and (container == .mp3 or container == .aac or container == .alac))
+    if (@import("builtin").os.tag != .macos and (container == .mp3 or container == .aac or container == .alac))
         return error.UnsupportedCodec;
     const tail_s = cli.tail orelse export_settings.TAIL_MAX;
     const out_dir = if (cli.render) |out| std.fs.path.dirname(out) orelse "." else ".";

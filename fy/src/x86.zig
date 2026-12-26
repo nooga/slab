@@ -1,5 +1,5 @@
-//! Linux x86-64 lowering for fy's fixed-width instruction stream.
-//! Every entry has a System V adapter, then the private fy body at body.
+//! Linux and Windows x86-64 lowering for fy's fixed-width instruction stream.
+//! Every entry has a host ABI adapter, then the private fy body at body.
 //! Internal calls share a register file in the adapter's stack frame.
 //! The original words follow the native code for inlining and analysis.
 //! No decoder, heap allocation or dispatch loop runs during playback.
@@ -20,14 +20,23 @@ pub fn supported() bool {
     return state & 6 == 6;
 }
 
-const body = 192;
+const windows = @import("builtin").os.tag == .windows;
+pub const body = if (windows) 256 else 192;
 const E = struct {
     out: []u8,
     pos: usize = 0,
     fp_cmp: bool = false,
+    committed: usize = 0,
 
     fn put(e: *E, bytes: []const u8) void {
         if (bytes.len > e.out.len - e.pos) @panic("fy image exhausted");
+        if (windows and e.pos + bytes.len > e.committed) {
+            // Reserve a stable image address but charge Windows commit only
+            // for emitted pages, even with many simultaneous fy instances.
+            const end = @min(e.out.len, e.pos + bytes.len + 4096);
+            @import("windows.zig").commit(e.out.ptr + e.committed, end - e.committed);
+            e.committed = end;
+        }
         @memcpy(e.out[e.pos..][0..bytes.len], bytes);
         e.pos += bytes.len;
     }
@@ -68,18 +77,34 @@ const E = struct {
         e.put(&.{ 0x66, 0x0f, 0x29, 0x85 });
         e.num(v(r));
     }
-    fn adapter(e: *E) void {
+    fn adapter(e: *E, arity: usize) void {
         e.put(&.{ 0xeb, 6 });
         e.num(0);
         e.put(&.{ 0x90, 0x90 });
         // push rbp; mov rbp,rsp; sub rsp,776
         e.put(&.{ 0x55, 0x48, 0x89, 0xe5, 0x48, 0x81, 0xec });
         e.num(776);
-        for ([_]u8{ 7, 6, 2, 1, 0, 1 }, 0..) |reg, i| {
-            e.put(&.{ if (i < 4) @as(u8, 0x48) else 0x4c, 0x89, 0x85 + reg * 8 });
-            e.num(x(@intCast(i)));
+        if (windows) {
+            // Win64 assigns RCX/RDX/R8/R9 or XMM0..3 by argument position.
+            for ([_]u8{ 1, 2, 0, 1 }, 0..) |reg, i| {
+                e.put(&.{ if (i < 2) @as(u8, 0x48) else 0x4c, 0x89, 0x85 + reg * 8 });
+                e.num(x(@intCast(i)));
+            }
+            // Five-argument adapters and callbacks see slot 4 at rbp+48.
+            var i: u32 = 4;
+            while (i < arity) : (i += 1) {
+                e.put(&.{ 0x48, 0x8b, 0x45, @intCast(16 + i * 8) });
+                e.set(i, 0);
+                e.put(&.{ 0x48, 0x89, 0x85 });
+                e.num(v(i));
+            }
+        } else {
+            for ([_]u8{ 7, 6, 2, 1, 0, 1 }, 0..) |reg, i| {
+                e.put(&.{ if (i < 4) @as(u8, 0x48) else 0x4c, 0x89, 0x85 + reg * 8 });
+                e.num(x(@intCast(i)));
+            }
         }
-        for (0..8) |i| {
+        for (0..if (windows) 4 else 8) |i| {
             e.put(&.{ 0x66, 0x0f, 0x29, @intCast(0x85 + i * 8) });
             e.num(v(@intCast(i)));
         }
@@ -108,18 +133,34 @@ const E = struct {
         e.num(0);
         const done = e.pos;
         e.patch(host, e.pos);
-        // System V host calls. Extra integer args are passed on the stack.
-        e.put(&.{ 0x49, 0x89, 0xc3 });
-        e.get(7, 0);
-        e.byte(0x50);
-        e.get(6, 0);
-        e.byte(0x50);
-        for ([_]u8{ 7, 6, 2, 1, 0, 1 }, 0..) |reg, i| {
-            e.put(&.{ if (i < 4) @as(u8, 0x48) else 0x4c, 0x8b, 0x85 + reg * 8 });
-            e.num(x(@intCast(i)));
+        if (windows) {
+            // Save target in volatile R11. Four stack arguments and 32
+            // bytes of shadow space keep RSP aligned at the call site.
+            e.put(&.{ 0x49, 0x89, 0xc3 });
+            for ([_]u32{ 7, 6, 5, 4 }) |i| {
+                e.get(i, 0);
+                e.byte(0x50);
+            }
+            for ([_]u8{ 1, 2, 0, 1 }, 0..) |reg, i| {
+                e.put(&.{ if (i < 2) @as(u8, 0x48) else 0x4c, 0x8b, 0x85 + reg * 8 });
+                e.num(x(@intCast(i)));
+                e.vec(@intCast(i), @intCast(i));
+            }
+            e.put(&.{ 0x48, 0x83, 0xec, 32, 0x41, 0xff, 0xd3, 0x48, 0x83, 0xc4, 64 });
+        } else {
+            // System V host calls. Extra integer args are passed on the stack.
+            e.put(&.{ 0x49, 0x89, 0xc3 });
+            e.get(7, 0);
+            e.byte(0x50);
+            e.get(6, 0);
+            e.byte(0x50);
+            for ([_]u8{ 7, 6, 2, 1, 0, 1 }, 0..) |reg, i| {
+                e.put(&.{ if (i < 4) @as(u8, 0x48) else 0x4c, 0x8b, 0x85 + reg * 8 });
+                e.num(x(@intCast(i)));
+            }
+            for (0..8) |i| e.vec(@intCast(i), @intCast(i));
+            e.put(&.{ 0xb8, 8, 0, 0, 0, 0x41, 0xff, 0xd3, 0x48, 0x83, 0xc4, 16 });
         }
-        for (0..8) |i| e.vec(@intCast(i), @intCast(i));
-        e.put(&.{ 0xb8, 8, 0, 0, 0, 0x41, 0xff, 0xd3, 0x48, 0x83, 0xc4, 16 });
         e.set(0, 0);
         e.set(1, 2);
         e.save(0);
@@ -481,9 +522,9 @@ pub fn patch(out: []u8, w: u32) void {
     const original: *u32 = @ptrFromInt(source(@intFromPtr(out.ptr)));
     original.* = w;
 }
-pub fn lower(image: []u8, start: usize, words: []const u32) usize {
+pub fn lower(image: []u8, start: usize, words: []const u32, arity: usize) usize {
     var e = E{ .out = image[start..] };
-    e.adapter();
+    e.adapter(arity);
     const offsets = std.heap.c_allocator.alloc(usize, words.len + 1) catch @panic("fy branch map");
     defer std.heap.c_allocator.free(offsets);
     for (words, 0..) |w, i| {

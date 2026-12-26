@@ -69,8 +69,8 @@ extern fn htons(x: u16) u16;
 // In Zig 0.16 most blocking file operations moved to std.Io.Dir which
 // requires an async Io context.  We call libc directly instead.
 extern fn close(fd: c_int) c_int;
-extern fn open(path: [*:0]const u8, flags: c_int, ...) c_int;
-extern fn lseek(fd: c_int, offset: i64, whence: c_int) i64;
+const open = @import("platform.zig").open;
+const lseek = @import("platform.zig").lseek;
 extern fn realpath(path: [*:0]const u8, buf: [*]u8) ?[*]u8;
 extern fn unlink(path: [*:0]const u8) c_int;
 const O_RDONLY: c_int = 0;
@@ -89,7 +89,7 @@ fn readFilePosix(alloc: std.mem.Allocator, path: []const u8) ![]u8 {
     errdefer alloc.free(buf);
     var done: usize = 0;
     while (done < sz) {
-        const n = std.posix.read(@intCast(fd), buf[done..]) catch break;
+        const n = @import("platform.zig").readSome(fd, buf[done..]) catch break;
         if (n == 0) break;
         done += n;
     }
@@ -105,7 +105,7 @@ fn writeFilePosix(path: []const u8, data: []const u8) void {
     const fd = open(&zbuf, output_flags, @as(c_int, 0o644));
     if (fd < 0) return;
     defer _ = close(fd);
-    _ = std.c.write(fd, data.ptr, data.len);
+    _ = @import("platform.zig").write(fd, data.ptr, data.len);
 }
 
 pub fn deleteFilePosix(path: []const u8) void {
@@ -547,7 +547,7 @@ fn hotPatchServeThread(host: *FyHost) void {
 }
 
 fn fdWrite(fd: c_int, data: []const u8) void {
-    _ = std.c.write(fd, data.ptr, data.len);
+    _ = @import("platform.zig").write(fd, data.ptr, data.len);
 }
 
 fn hotPatchHandleConn(host: *FyHost, fd: c_int) void {

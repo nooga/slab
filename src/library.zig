@@ -422,14 +422,13 @@ fn stem(name: []const u8) []const u8 {
 // The std.fs surface moved in zig 0.16; like presets.zig, the codebase
 // reads directories through libc.
 
-const DIR = opaque {};
-const Dirent = std.c.dirent;
-extern fn opendir(path: [*:0]const u8) ?*DIR;
-extern fn readdir(dir: *DIR) ?*Dirent;
-extern fn closedir(dir: *DIR) c_int;
-extern fn open(path: [*:0]const u8, flags: c_int, ...) c_int;
-extern fn read(fd: c_int, buf: [*]u8, n: usize) isize;
-extern fn write(fd: c_int, buf: [*]const u8, n: usize) isize;
+const DIR = @import("platform.zig").DIR;
+const opendir = @import("platform.zig").opendir;
+const readdir = @import("platform.zig").readdir;
+const closedir = @import("platform.zig").closedir;
+const open = @import("platform.zig").open;
+const read = @import("platform.zig").read;
+const write = @import("platform.zig").write;
 extern fn close(fd: c_int) c_int;
 
 const DT_DIR: u8 = 4;

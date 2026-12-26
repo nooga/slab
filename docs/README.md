@@ -154,7 +154,7 @@ status and the source before assuming a feature is absent or complete.
 53. [52-organ-rotary.md](52-organ-rotary.md) — the Tonewheel Organ (shared
     wheels, key contacts, percussion, scanner vibrato) and the Rotary
     Speaker (two rotors with inertia, Doppler, two microphones)
-56. [55-portability.md](55-portability.md) — ARM64 Linux desktop and audio, ARM64 and x86-64 headless rendering and Mac comparisons
+56. [55-portability.md](55-portability.md) — Linux desktop and audio, Linux and Windows headless rendering and Mac comparisons
 
 ## Terminology crib sheet
 

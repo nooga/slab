@@ -10,12 +10,11 @@
 const std = @import("std");
 const wte = @import("wavetable_edit.zig");
 
-extern fn open(path: [*:0]const u8, flags: c_int, ...) c_int;
+const open = @import("platform.zig").open;
 extern fn close(fd: c_int) c_int;
-extern fn write(fd: c_int, buf: [*]const u8, count: usize) isize;
-extern fn mkdir(path: [*:0]const u8, mode: c_uint) c_int;
+const write = @import("platform.zig").write;
+const mkdir = @import("platform.zig").mkdir;
 extern fn access(path: [*:0]const u8, mode: c_int) c_int;
-
 
 const CLM = "<!>2048 00000000 wavetable (slab levels kept)";
 const RATE: u32 = 48_000;

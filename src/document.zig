@@ -26,8 +26,8 @@ const automation = @import("automation.zig");
 const export_settings = @import("export_settings.zig");
 
 extern fn close(fd: c_int) c_int;
-extern fn open(path: [*:0]const u8, flags: c_int, ...) c_int;
-extern fn lseek(fd: c_int, offset: i64, whence: c_int) i64;
+const open = @import("platform.zig").open;
+const lseek = @import("platform.zig").lseek;
 const O_RDONLY: c_int = 0;
 
 pub const SAVE_PATH = "slab-project.slab";
@@ -135,7 +135,7 @@ pub fn readFile(alloc: std.mem.Allocator, given: []const u8) ![]u8 {
 
     var done: usize = 0;
     while (done < sz) {
-        const n = std.posix.read(@intCast(fd), buf[done..]) catch return error.ReadFailed;
+        const n = @import("platform.zig").readSome(fd, buf[done..]) catch return error.ReadFailed;
         if (n == 0) break;
         done += n;
     }
@@ -152,7 +152,7 @@ pub fn writeFile(alloc: std.mem.Allocator, path: []const u8, data: []const u8) !
 
     var done: usize = 0;
     while (done < data.len) {
-        const n = std.c.write(fd, data[done..].ptr, data.len - done);
+        const n = @import("platform.zig").write(fd, data[done..].ptr, data.len - done);
         if (n <= 0) return error.WriteFailed;
         done += @intCast(n);
     }

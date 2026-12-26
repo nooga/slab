@@ -30,17 +30,16 @@ const Value = std.json.Value;
 
 // ── files ──────────────────────────────────────────────────────────────
 
-extern "c" fn open(path: [*:0]const u8, flags: c_int, ...) c_int;
+const open = @import("platform.zig").open;
 extern "c" fn close(fd: c_int) c_int;
-extern "c" fn read(fd: c_int, buf: [*]u8, count: usize) isize;
-extern "c" fn write(fd: c_int, buf: [*]const u8, count: usize) isize;
+const read = @import("platform.zig").read;
+const write = @import("platform.zig").write;
 extern "c" fn rename(from: [*:0]const u8, to: [*:0]const u8) c_int;
 extern "c" fn access(path: [*:0]const u8, mode: c_int) c_int;
-extern "c" fn opendir(path: [*:0]const u8) ?*anyopaque;
-extern "c" fn closedir(d: *anyopaque) c_int;
-extern "c" fn readdir(d: *anyopaque) ?*const Dirent;
+const opendir = @import("platform.zig").opendir;
+const closedir = @import("platform.zig").closedir;
+const readdir = @import("platform.zig").readdir;
 
-const Dirent = std.c.dirent;
 const DT_DIR: u8 = 4;
 const DT_REG: u8 = 8;
 
@@ -63,6 +62,7 @@ fn fileStat(path: []const u8) ?@import("platform.zig").FileInfo {
 
 pub fn isDir(path: []const u8) bool {
     const st = fileStat(path) orelse return false;
+    if (@import("builtin").os.tag == .windows) return st.mode & 0xf000 == 0x4000;
     return st.mode & std.c.S.IFMT == std.c.S.IFDIR;
 }
 

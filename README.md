@@ -145,6 +145,11 @@ saved songs and individual machines. Cross-compile on a Mac with
 `zig build headless -Dtarget=aarch64-linux-musl --prefix zig-out/linux`.
 For x86-64 use `-Dtarget=x86_64-linux-musl` and a CPU with SSE4.1, AVX and FMA3.
 
+The [Windows x86-64 headless build](docs/55-portability.md#windows-x86-64-on-apple-silicon)
+uses the same CPU features. Cross-compile with
+`zig build headless -Dtarget=x86_64-windows-gnu --prefix zig-out/win`.
+The Windows executables have been tested under Wine on Apple Silicon.
+
 `tools/package_app.sh` builds `Slab.app` (and `--dmg`, `--zip`);
 `tools/release.sh` publishes a release and updates the Homebrew cask.
 

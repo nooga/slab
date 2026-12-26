@@ -15,10 +15,10 @@
 const std = @import("std");
 const ma = @import("c.zig").ma;
 
-extern fn open(path: [*:0]const u8, flags: c_int, ...) c_int;
+const open = @import("platform.zig").open;
 extern fn close(fd: c_int) c_int;
-extern fn read(fd: c_int, buf: [*]u8, count: usize) isize;
-extern fn lseek(fd: c_int, offset: i64, whence: c_int) i64;
+const read = @import("platform.zig").read;
+const lseek = @import("platform.zig").lseek;
 const O_RDONLY: c_int = 0;
 const SEEK_SET: c_int = 0;
 const SEEK_END: c_int = 2;
@@ -670,7 +670,7 @@ test "loads a FLAC: the factory kalimba's first sample" {
     try std.testing.expect(peak > 0.01 and peak <= 1.0);
 }
 
-extern fn write(fd: c_int, buf: [*]const u8, count: usize) isize;
+const write = @import("platform.zig").write;
 
 fn writeTestFile(path: [:0]const u8, bytes: []const u8) !void {
     const fd = open(path.ptr, 0x601, @as(c_uint, 0o644)); // O_WRONLY | O_CREAT | O_TRUNC

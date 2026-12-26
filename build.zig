@@ -5,7 +5,8 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
 
     const linux_raylib = b.option([]const u8, "linux-raylib", "Linux desktop: directory containing raylib.h, libraylib.a and libX11.so.6");
-    const fy_dep = if (target.result.os.tag == .linux)
+    if (linux_raylib != null and target.result.os.tag != .linux) @panic("-Dlinux-raylib requires a Linux target");
+    const fy_dep = if (target.result.os.tag == .linux or target.result.os.tag == .windows)
         b.dependency("fy", .{ .target = target, .optimize = optimize })
     else
         b.dependency("fy", .{ .target = target });
@@ -63,6 +64,13 @@ pub fn build(b: *std.Build) void {
         .name = "bench",
         .root_module = bench_mod,
     });
+    if (target.result.os.tag == .windows) {
+        inline for (.{ exe_mod, bench_mod, kernel_probe_mod }) |mod|
+            mod.addCSourceFile(.{ .file = b.path("src/native_windows.c") });
+        exe.stack_size = 64 * 1024 * 1024;
+        bench.stack_size = 64 * 1024 * 1024;
+        kernel_probe.stack_size = 64 * 1024 * 1024;
+    }
     const bench_cmd = b.addRunArtifact(bench);
     bench_cmd.addPassthruArgs();
     const bench_step = b.step("bench", "Render machines headless: sheets, reports, goldens");
@@ -117,7 +125,7 @@ fn configureNativeDeps(b: *std.Build, mod: *std.Build.Module, target: std.Build.
         .flags = &.{"-fno-sanitize=undefined"},
     });
     mod.link_libc = true;
-    if (target.result.os.tag == .linux) {
+    if (target.result.os.tag == .linux or target.result.os.tag == .windows) {
         const dir = linux_raylib orelse return;
         const rl = b.addTranslateC(.{ .root_source_file = b.path("src/c_raylib.h"), .target = target, .optimize = optimize });
         rl.addIncludePath(.{ .cwd_relative = dir });

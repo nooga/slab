@@ -2629,12 +2629,12 @@ fn codeHashOf(host: *FyHost, path: []const u8) u64 {
         h.update(std.fs.path.basename(p));
         var zb: [1024]u8 = undefined;
         const z = std.mem.printSentinel(&zb, "{s}", .{p}, 0) catch continue;
-        const fd = std.c.open(z.ptr, .{});
+        const fd = @import("../platform.zig").open(z.ptr, 0);
         if (fd < 0) continue;
-        defer _ = std.c.close(fd);
+        defer _ = @import("../platform.zig").close(fd);
         var buf: [16384]u8 = undefined;
         while (true) {
-            const got = std.c.read(fd, &buf, buf.len);
+            const got = @import("../platform.zig").read(fd, &buf, buf.len);
             if (got <= 0) break;
             h.update(buf[0..@intCast(got)]);
         }

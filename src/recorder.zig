@@ -25,10 +25,10 @@ const LIVE_BUCKETS: usize = 1 << 14;
 
 // libc IO — same direct-extern convention as wav.zig / presets.zig (the
 // std.fs surface moved in zig 0.16 and the codebase avoids it for files).
-extern fn open(path: [*:0]const u8, flags: c_int, ...) c_int;
+const open = @import("platform.zig").open;
 extern fn close(fd: c_int) c_int;
-extern fn write(fd: c_int, buf: [*]const u8, count: usize) isize;
-extern fn lseek(fd: c_int, offset: i64, whence: c_int) i64;
+const write = @import("platform.zig").write;
+const lseek = @import("platform.zig").lseek;
 extern fn access(path: [*:0]const u8, mode: c_int) c_int;
 
 const timespec = extern struct { sec: i64, nsec: i64 };

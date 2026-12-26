@@ -21,17 +21,16 @@
 const std = @import("std");
 const wav = @import("wav.zig");
 
-extern fn open(path: [*:0]const u8, flags: c_int, ...) c_int;
+const open = @import("platform.zig").open;
 extern fn close(fd: c_int) c_int;
-extern fn read(fd: c_int, buf: [*]u8, count: usize) isize;
-extern fn write(fd: c_int, buf: [*]const u8, count: usize) isize;
+const read = @import("platform.zig").read;
+const write = @import("platform.zig").write;
 const O_RDONLY: c_int = 0;
 
-const DIR = opaque {};
-extern fn opendir(path: [*:0]const u8) ?*DIR;
-extern fn readdir(dir: *DIR) ?*Dirent;
-extern fn closedir(dir: *DIR) c_int;
-const Dirent = std.c.dirent;
+const DIR = @import("platform.zig").DIR;
+const opendir = @import("platform.zig").opendir;
+const readdir = @import("platform.zig").readdir;
+const closedir = @import("platform.zig").closedir;
 const DT_DIR: u8 = 4;
 
 pub const MAX_ZONES = 256;

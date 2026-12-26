@@ -36,7 +36,7 @@ var home_setting_buf: [MAX_PATH]u8 = undefined;
 var home_setting_len: usize = 0;
 
 extern "c" fn getcwd(buf: [*]u8, size: usize) ?[*:0]u8;
-extern "c" fn mkdir(path: [*:0]const u8, mode: c_uint) c_int;
+const mkdir = @import("platform.zig").mkdir;
 
 fn env(name: [*:0]const u8) ?[]const u8 {
     const p = std.c.getenv(name) orelse return null;
@@ -370,10 +370,10 @@ pub fn writeSettings(alloc: std.mem.Allocator, s: Settings) void {
     writeFile(path, out.items);
 }
 
-extern "c" fn open(path: [*:0]const u8, flags: c_int, ...) c_int;
+const open = @import("platform.zig").open;
 extern "c" fn close(fd: c_int) c_int;
-extern "c" fn read(fd: c_int, buf: [*]u8, count: usize) isize;
-extern "c" fn write(fd: c_int, buf: [*]const u8, count: usize) isize;
+const read = @import("platform.zig").read;
+const write = @import("platform.zig").write;
 
 pub fn readFile(alloc: std.mem.Allocator, path: []const u8) ?[]u8 {
     var zb: [MAX_PATH]u8 = undefined;

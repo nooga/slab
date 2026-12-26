@@ -103,12 +103,11 @@ pub const MAX_PATH = 256;
 pub const MAX_USER_MACHINES = 32;
 
 // libc dir IO: the std.fs surface moved in zig 0.16 (see presets.zig).
-const DIR = opaque {};
-extern fn opendir(path: [*:0]const u8) ?*DIR;
-extern fn readdir(dir: *DIR) ?*Dirent;
-extern fn closedir(dir: *DIR) c_int;
+const DIR = @import("platform.zig").DIR;
+const opendir = @import("platform.zig").opendir;
+const readdir = @import("platform.zig").readdir;
+const closedir = @import("platform.zig").closedir;
 extern fn access(path: [*:0]const u8, mode: c_int) c_int;
-const Dirent = std.c.dirent;
 
 fn isBuiltin(id: []const u8) bool {
     for (builtin_machines) |p| {

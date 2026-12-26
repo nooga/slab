@@ -3,7 +3,7 @@
 Linux ARM64 and x86-64 have experimental X11 desktops with live miniaudio
 playback and separate static builds for offline work. Both run fy code
 generated for their own architecture. The x86-64 build needs SSE4.1,
-AVX and FMA3.
+AVX and FMA3. Windows x86-64 supports offline rendering with the same CPU requirements.
 
 ## Run the Linux desktop on this Mac
 
@@ -172,8 +172,45 @@ multiply-add. It rejects unsupported CPUs during fy initialization.
 
 This first implementation favors parity over speed. The register file
 adds memory traffic and code size. Compiler reports count the input
-instructions, so use a native profiler for x86 performance. Native x86-64 hardware timing, real-time scheduling and the Windows ABI
-remain unverified.
+instructions, so use a native profiler for x86 performance. Native x86-64
+hardware timing and real-time scheduling remain unverified.
+
+## Windows x86-64 on Apple Silicon
+
+Cross-compile the console programs on the Mac from the checkout root.
+
+```sh
+zig build kernel-probe-build headless -Dtarget=x86_64-windows-gnu --prefix zig-out/win
+(cd fy && zig build test-build -Dtarget=x86_64-windows-gnu --prefix ../zig-out/win)
+```
+
+With x86-64 Wine on PATH and Rosetta installed, use a dedicated Wine
+prefix. The local test used Wine Devel 11.23. Enable AVX reporting for
+Rosetta so fy can check CPU features and OS vector state at startup.
+
+```sh
+export WINEPREFIX="$HOME/.slab-wine" ROSETTA_ADVERTISE_AVX=1
+wine zig-out/win/bin/bench.exe ms20 --case=held --no-sheets --out=scratch/bench
+wine zig-out/win/bin/slab.exe songs/organ_demo.slab --render scratch/organ.wav --threads 1 --bits 32f
+tools/check_windows_x86_64.sh
+```
+
+The check builds Debug executables, runs the Windows fy suite, then
+compares ten complete WAV files with macOS using `cmp`. It removes its
+temporary builds and WAVs on exit. Wine manages its prefix separately.
+Run from the checkout so the executables can find machines, kernels,
+presets and songs. Use relative paths with forward slashes. Non-ASCII
+asset paths and Windows drive paths still need coverage.
+
+The Win64 adapter assigns the first four arguments by position to
+RCX/RDX/R8/R9 or XMM0–3. Calls reserve 32 bytes of shadow space. Typed
+bindings and callbacks support up to eight scalar arguments. DLL lookup
+uses LoadLibraryA and GetProcAddress. Slab's existing libSystem math
+imports resolve from the linked C runtime.
+
+This is a single-threaded offline port. Desktop UI, live audio, MIDI,
+sheet images and Apple codecs are unavailable. Wine exercises Windows
+executables and the Win64 ABI on this Mac. Native Windows remains untested.
 
 ## Compare with macOS
 
@@ -210,7 +247,10 @@ and device compatibility require separate testing.
 
 ## JIT constraints
 
-Linux uses process-wide mprotect transitions between RW and RX. Only
+Linux uses mprotect to switch between RW and RX. Windows reserves the
+image with VirtualAlloc, commits pages as code grows, switches protection
+with VirtualProtect and calls FlushInstructionCache after publishing
+code or patching a branch. Both systems change access process-wide. Only
 compile or patch an image while it has no executing callers. Keep published
 images immutable. Future live replacement needs separate prepared images
 and safe retirement after readers finish.
@@ -223,9 +263,6 @@ and safe retirement after readers finish.
    and desktop packaging.
 2. **x86-64 Linux** — Expand the machine corpus, measure native performance,
    reduce register spills and verify desktop playback on native hardware.
-3. **x86-64 Windows** — Reuse the instruction emitter with Win64 calling
-   conventions, shadow space and nonvolatile registers. Add VirtualAlloc,
-   VirtualProtect and FlushInstructionCache, Windows paths, DLL loading,
-   threads, sockets, dialogs, WASAPI and MIDI. Keep the saved format
-   stable. Use native GitHub Actions runners for headless tests where
-   local VMs fall short. Verify device latency separately on hardware.
+3. **x86-64 Windows** — Check the fixtures on native Windows. Extend
+   path and asset coverage, then bring up the desktop, WASAPI, threads,
+   sockets, dialogs and MIDI. Verify device latency separately on hardware.

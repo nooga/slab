@@ -5,8 +5,8 @@ const machine = @import("machine.zig");
 const wav = @import("wav.zig");
 
 extern fn close(fd: c_int) c_int;
-extern fn open(path: [*:0]const u8, flags: c_int, ...) c_int;
-extern fn mkdir(path: [*:0]const u8, mode: c_uint) c_int;
+const open = @import("platform.zig").open;
+const mkdir = @import("platform.zig").mkdir;
 extern "c" fn tanh(x: f64) f64;
 const output_flags = @import("platform.zig").output_flags;
 const OSC_SAMPLE_RATE: u32 = 48_000;
@@ -134,7 +134,7 @@ pub fn main(init: std.process.Init) !void {
 
 fn parseCli(init: std.process.Init) !Cli {
     var cli = Cli{};
-    var args = std.process.Args.Iterator.init(init.minimal.args);
+    var args = try std.process.Args.Iterator.initAllocator(init.minimal.args, init.arena.allocator());
     _ = args.next();
     while (args.next()) |arg_z| {
         const arg = arg_z[0..arg_z.len];
@@ -1745,7 +1745,7 @@ fn writeFile(alloc: std.mem.Allocator, path: []const u8, data: []const u8) !void
     defer _ = close(fd);
     var done: usize = 0;
     while (done < data.len) {
-        const n = std.c.write(fd, data[done..].ptr, data.len - done);
+        const n = @import("platform.zig").write(fd, data[done..].ptr, data.len - done);
         if (n <= 0) return error.WriteFailed;
         done += @intCast(n);
     }

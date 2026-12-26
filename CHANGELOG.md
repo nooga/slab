@@ -6,6 +6,9 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Experimental Windows x86-64 builds can run fy DSP kernels, bench
+  complete machines and render saved songs to WAV on one thread.
+
 - The x86-64 Linux desktop can now run the X11 interface and play live
   stereo audio in a Rosetta-enabled Lima guest on Apple Silicon.
 

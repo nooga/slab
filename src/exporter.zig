@@ -203,9 +203,7 @@ const Lap = struct {
     last: i64,
 
     fn ms() i64 {
-        var ts: std.c.timespec = undefined;
-        _ = std.c.clock_gettime(.MONOTONIC, &ts);
-        return @as(i64, ts.sec) * 1000 + @divTrunc(@as(i64, ts.nsec), 1_000_000);
+        return @intCast(@import("platform.zig").nowNs() / std.time.ns_per_ms);
     }
 
     fn start() Lap {
