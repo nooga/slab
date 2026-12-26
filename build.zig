@@ -5,7 +5,10 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
 
     const linux_raylib = b.option([]const u8, "linux-raylib", "Linux desktop: directory containing raylib.h, libraylib.a and libX11.so.6");
-    const fy_dep = b.dependency("fy", .{ .target = target });
+    const fy_dep = if (target.result.os.tag == .linux)
+        b.dependency("fy", .{ .target = target, .optimize = optimize })
+    else
+        b.dependency("fy", .{ .target = target });
     const fy_mod = fy_dep.module("fy");
 
     const exe_mod = b.createModule(.{

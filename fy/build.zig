@@ -3,7 +3,7 @@ const builtin = @import("builtin");
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
-    const optimize = b.standardOptimizeOption(.{
+    const optimize = b.option(std.builtin.Optimize, "optimize", "Explicit optimization mode for embedding") orelse b.standardOptimizeOption(.{
         .preferred_optimize_mode = .ReleaseSmall,
     });
 
