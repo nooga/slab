@@ -42,8 +42,12 @@ pub fn build(b: *std.Build) void {
     // Unit tests — run against the library module.
     // ------------------------------------------------------------------
     const unit_tests = b.addTest(.{
+        .name = "fy-tests",
         .root_module = fy_mod,
     });
+    b.step("test-build", "Install the test executable for a separate runner").dependOn(
+        &b.addInstallArtifact(unit_tests, .{}).step,
+    );
     const run_unit_tests = b.addRunArtifact(unit_tests);
     if (builtin.os.tag == .macos) {
         const sign_tests_enabled = b.option(bool, "codesign-tests", "Codesign unit tests for macOS JIT (default: false)") orelse false;

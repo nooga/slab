@@ -1,5 +1,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
+const X86 = @import("x86.zig");
+const x86 = builtin.cpu.arch == .x86_64 and builtin.os.tag == .linux;
 const darwin = builtin.os.tag == .macos;
 const c_headers = @import("c"); // src/c.h, translated by build.zig
 const darwin_c = if (darwin) c_headers else struct {};
@@ -19,6 +21,7 @@ extern fn __clear_cache(start: usize, end: usize) callconv(.c) void;
 // DSB before any core fetches the new code. Do the maintenance explicitly
 // even in guests that advertise cache coherence through CTR_EL0.
 fn publishCode(start: usize, end: usize) void {
+    if (x86) return;
     if (builtin.os.tag != .linux) return __clear_cache(start, end);
     const ctr = asm volatile ("mrs %[ctr], ctr_el0"
         : [ctr] "=r" (-> usize),
@@ -1223,7 +1226,7 @@ pub const Fy = struct {
 
     pub const Dsp2RawRepeatedCaller = struct {
         fy: *Fy,
-        entry: *const fn () Value,
+        entry: *const fn () callconv(.c) Value,
         slots: *Dsp2RawRepeatedSlots,
         arg_count: usize,
 
@@ -1393,7 +1396,7 @@ pub const Fy = struct {
         const word = self.userWords.get(name) orelse return null;
         if (word.image_addr) |addr| {
             if (word.image_len == 0) return null;
-            const ptr: [*]const u32 = @ptrFromInt(addr);
+            const ptr: [*]const u32 = @ptrFromInt(X86.source(addr));
             return ptr[0..word.image_len];
         }
         if (word.code.len > 0) return word.code;
@@ -1517,7 +1520,7 @@ pub const Fy = struct {
         const executable = self.image.linkRun(wrapper_code);
         self.fyalloc.free(wrapper_code);
 
-        const fun: *const fn () Value = @ptrCast(@alignCast(executable));
+        const fun: *const fn () callconv(.c) Value = @ptrCast(@alignCast(executable));
         return .{
             .fy = self,
             .entry = fun,
@@ -1947,7 +1950,7 @@ pub const Fy = struct {
         self.fyalloc.free(wrapper_code);
 
         Builtins.fyPtr = @intFromPtr(self);
-        const fun: *const fn () Value = @ptrCast(@alignCast(executable));
+        const fun: *const fn () callconv(.c) Value = @ptrCast(@alignCast(executable));
         return fun();
     }
 
@@ -1959,7 +1962,7 @@ pub const Fy = struct {
         const source_addr = word.image_addr orelse return error.UnknownWord;
         if (word.image_len == 0) return error.UnknownWord;
 
-        const source_ptr: [*]const u32 = @ptrFromInt(source_addr);
+        const source_ptr: [*]const u32 = @ptrFromInt(X86.source(source_addr));
         const source_code = source_ptr[0..word.image_len];
 
         var scalar_code = compat.ArrayList(u32).init(self.fyalloc);
@@ -2005,7 +2008,7 @@ pub const Fy = struct {
         self.fyalloc.free(wrapper_code);
 
         Builtins.fyPtr = @intFromPtr(self);
-        const fun: *const fn () Value = @ptrCast(@alignCast(executable));
+        const fun: *const fn () callconv(.c) Value = @ptrCast(@alignCast(executable));
         return fun();
     }
 
@@ -2076,7 +2079,7 @@ pub const Fy = struct {
         self.fyalloc.free(wrapper_code);
 
         Builtins.fyPtr = @intFromPtr(self);
-        const fun: *const fn () Value = @ptrCast(@alignCast(executable));
+        const fun: *const fn () callconv(.c) Value = @ptrCast(@alignCast(executable));
         return fun();
     }
 
@@ -2168,7 +2171,7 @@ pub const Fy = struct {
         const executable = self.image.linkRun(wrapper_code);
         self.fyalloc.free(wrapper_code);
 
-        const fun: *const fn () Value = @ptrCast(@alignCast(executable));
+        const fun: *const fn () callconv(.c) Value = @ptrCast(@alignCast(executable));
         return .{
             .fy = self,
             .entry = fun,
@@ -2249,7 +2252,7 @@ pub const Fy = struct {
         const executable = self.image.linkRun(wrapper_code);
         self.fyalloc.free(wrapper_code);
 
-        const fun: *const fn () Value = @ptrCast(@alignCast(executable));
+        const fun: *const fn () callconv(.c) Value = @ptrCast(@alignCast(executable));
         var n_args: usize = 0;
         for (used, 0..) |u, r| if (u) {
             n_args = r + 1;
@@ -2322,7 +2325,7 @@ pub const Fy = struct {
         const source_addr = word.image_addr orelse return error.UnknownWord;
         if (word.image_len == 0) return error.UnknownWord;
 
-        const source_ptr: [*]const u32 = @ptrFromInt(source_addr);
+        const source_ptr: [*]const u32 = @ptrFromInt(X86.source(source_addr));
         const source_code = source_ptr[0..word.image_len];
 
         var scalar_code = compat.ArrayList(u32).init(self.fyalloc);
@@ -2339,7 +2342,7 @@ pub const Fy = struct {
         const source_addr = word.image_addr orelse return error.UnknownWord;
         if (word.image_len == 0) return error.UnknownWord;
 
-        const source_ptr: [*]const u32 = @ptrFromInt(source_addr);
+        const source_ptr: [*]const u32 = @ptrFromInt(X86.source(source_addr));
         const source_code = source_ptr[0..word.image_len];
 
         var scalar_code = compat.ArrayList(u32).init(self.fyalloc);
@@ -2358,7 +2361,7 @@ pub const Fy = struct {
         const source_addr = word.image_addr orelse return error.UnknownWord;
         if (word.image_len == 0) return error.UnknownWord;
 
-        const source_ptr: [*]const u32 = @ptrFromInt(source_addr);
+        const source_ptr: [*]const u32 = @ptrFromInt(X86.source(source_addr));
         const source_code = source_ptr[0..word.image_len];
 
         var scalar_code = compat.ArrayList(u32).init(self.fyalloc);
@@ -2404,7 +2407,7 @@ pub const Fy = struct {
         self.fyalloc.free(wrapper_code);
 
         Builtins.fyPtr = @intFromPtr(self);
-        const fun: *const fn () f64 = @ptrCast(@alignCast(executable));
+        const fun: *const fn () callconv(.c) f64 = @ptrCast(@alignCast(executable));
         return fun();
     }
 
@@ -2414,7 +2417,7 @@ pub const Fy = struct {
         const source_addr = word.image_addr orelse return error.UnknownWord;
         if (word.image_len == 0) return error.UnknownWord;
 
-        const source_ptr: [*]const u32 = @ptrFromInt(source_addr);
+        const source_ptr: [*]const u32 = @ptrFromInt(X86.source(source_addr));
         const source_code = source_ptr[0..word.image_len];
 
         var scalar_code = compat.ArrayList(u32).init(self.fyalloc);
@@ -2431,7 +2434,7 @@ pub const Fy = struct {
         const source_addr = word.image_addr orelse return error.UnknownWord;
         if (word.image_len == 0) return error.UnknownWord;
 
-        const source_ptr: [*]const u32 = @ptrFromInt(source_addr);
+        const source_ptr: [*]const u32 = @ptrFromInt(X86.source(source_addr));
         const source_code = source_ptr[0..word.image_len];
 
         var scalar_code = compat.ArrayList(u32).init(self.fyalloc);
@@ -2751,15 +2754,10 @@ pub const Fy = struct {
             fy_inst.heap.gc(stack_ptr, stack_base);
         }
 
-        fn doIf(f: Value, pred: Value) callconv(.c) void {
-            if (pred == 0) return;
+        fn resolveIf(f: Value, pred: Value) callconv(.c) Value {
+            if (pred == 0) return 0;
             const callable = resolveCallable(f);
-            if (isInt(callable)) {
-                const ptr: usize = @intCast(getInt(callable));
-                if (ptr == 0) return;
-                const fun: *const fn () Value = @ptrFromInt(ptr);
-                _ = fun();
-            }
+            return if (isInt(callable)) callable else 0;
         }
 
         // cond: auto-managed multi-way conditional
@@ -2994,7 +2992,7 @@ pub const Fy = struct {
                 runtimeError("with-cstr: callable did not resolve to pointer");
             }
             const fptr: usize = @intCast(getInt(fptr_val));
-            const Fun = *const fn (usize) usize;
+            const Fun = *const fn (usize) callconv(.c) usize;
             const fun: Fun = @ptrFromInt(fptr);
             const res = fun(@intFromPtr(p));
             c_std.free(mem);
@@ -3078,7 +3076,7 @@ pub const Fy = struct {
             if ((a & TAG_MASK) != TAG_INT) runtimeError("ccall1pac expects integer/pointer argument");
             const faddr: usize = @intCast(getInt(fptr));
             const arg0: usize = @intCast(getInt(a));
-            const Fun = *const fn (usize) usize;
+            const Fun = *const fn (usize) callconv(.c) usize;
             const fun: Fun = @ptrFromInt(faddr);
             const res = fun(arg0);
             return makeInt(@as(i64, @intCast(res)));
@@ -3915,8 +3913,19 @@ pub const Fy = struct {
         },
         // ... f -- f(...)
         .{ "do", Word{ .code = &[_]u32{ Asm.@".pop x0", Asm.CALLSLOT, Asm.@"asr x0, x0, #2", Asm.@"blr Xn"(0) }, .c = 0, .p = 0, .callSlot0 = &Builtins.resolveCallable } },
-        // ... ft -- ft(...) | ...
-        .{ "do?", fnToWord(Builtins.doIf) },
+        // A quote runs in the caller's fy register frame, including x21.
+        .{ "do?", Word{
+            .code = &[_]u32{
+                Asm.@".pop x0, x1",
+                Asm.CALLSLOT,
+                Asm.@"asr x0, x0, #2",
+                Asm.@"cbz Xn, offset"(0, 2),
+                Asm.@"blr Xn"(0),
+            },
+            .c = 2,
+            .p = 0,
+            .callSlot0 = &Builtins.resolveIf,
+        } },
         // ... c ft ff -- ft(...) | ff(...)
         .{
             "ifte",
@@ -4619,7 +4628,7 @@ pub const Fy = struct {
                             const saved = Builtins.compilerPtr;
                             Builtins.compilerPtr = @intFromPtr(self);
                             self.fy.image.flushPending(); // a macro may be newly linked
-                            const macro_fn: *const fn () Value = @ptrFromInt(addr);
+                            const macro_fn: *const fn () callconv(.c) Value = @ptrFromInt(addr);
                             _ = macro_fn();
                             Builtins.compilerPtr = saved;
                         } else {
@@ -5599,7 +5608,7 @@ pub const Fy = struct {
             const body_exe = self.fy.image.linkRun(body_code);
             self.fy.fyalloc.free(body_code);
             Builtins.fyPtr = @intFromPtr(self.fy);
-            const body_fn: *const fn () Value = @ptrCast(@alignCast(body_exe));
+            const body_fn: *const fn () callconv(.c) Value = @ptrCast(@alignCast(body_exe));
             const value: u64 = @bitCast(body_fn());
             const v: Value = @bitCast(value);
             const dspc: ?DspConst = exact orelse if (isFloat(v))
@@ -5789,7 +5798,7 @@ pub const Fy = struct {
                 code_len - USER_WORD_PROLOGUE_INSTRS - USER_WORD_EPILOGUE_INSTRS
             else
                 0;
-            const body_addr = if (body_len > 0) entry_addr + USER_WORD_PROLOGUE_INSTRS * @sizeOf(u32) else 0;
+            const body_addr = if (body_len > 0) X86.source(entry_addr) + USER_WORD_PROLOGUE_INSTRS * @sizeOf(u32) else 0;
             self.fy.fyalloc.free(code);
 
             const final_name = if (self.namespace) |ns| blk: {
@@ -6426,7 +6435,7 @@ pub const Fy = struct {
                 code_len - USER_WORD_PROLOGUE_INSTRS - USER_WORD_EPILOGUE_INSTRS
             else
                 0;
-            const body_addr = if (body_len > 0) entry_addr + USER_WORD_PROLOGUE_INSTRS * @sizeOf(u32) else 0;
+            const body_addr = if (body_len > 0) X86.source(entry_addr) + USER_WORD_PROLOGUE_INSTRS * @sizeOf(u32) else 0;
             self.fy.fyalloc.free(code);
 
             const final_name = if (self.namespace) |ns| blk: {
@@ -7102,7 +7111,7 @@ pub const Fy = struct {
                             code_len - USER_WORD_PROLOGUE_INSTRS - USER_WORD_EPILOGUE_INSTRS
                         else
                             0;
-                        const body_addr = if (body_len > 0) entry_addr + USER_WORD_PROLOGUE_INSTRS * @sizeOf(u32) else 0;
+                        const body_addr = if (body_len > 0) X86.source(entry_addr) + USER_WORD_PROLOGUE_INSTRS * @sizeOf(u32) else 0;
                         self.fy.fyalloc.free(code);
 
                         // Apply namespace prefix for import (e.g., "raylib:" → "raylib:word")
@@ -7488,7 +7497,7 @@ pub const Fy = struct {
                                 const saved = Builtins.compilerPtr;
                                 Builtins.compilerPtr = @intFromPtr(self);
                                 self.fy.image.flushPending(); // a macro may be newly linked
-                                const macro_fn: *const fn () Value = @ptrFromInt(addr);
+                                const macro_fn: *const fn () callconv(.c) Value = @ptrFromInt(addr);
                                 _ = macro_fn();
                                 Builtins.compilerPtr = saved;
                                 continue;
@@ -7566,7 +7575,8 @@ pub const Fy = struct {
         const RESERVE_SIZE: usize = 64 * 1024 * 1024;
 
         fn init() !Image {
-            if (builtin.cpu.arch != .aarch64) @compileError("fy currently emits AArch64 machine code only");
+            if (builtin.cpu.arch != .aarch64 and !x86) @compileError("fy requires ARM64 or Linux x86_64");
+            if (x86 and !X86.supported()) @panic("fy x86-64 requires SSE4.1, AVX and FMA3");
             const flags = c_headers.MAP_PRIVATE | c_headers.MAP_ANON | (if (darwin) c_headers.MAP_JIT else 0);
             const raw = c_headers.mmap(null, RESERVE_SIZE, c_headers.PROT_READ | c_headers.PROT_WRITE, flags, -1, 0);
             if (raw == c_headers.MAP_FAILED) return error.OutOfMemory;
@@ -7594,6 +7604,11 @@ pub const Fy = struct {
                 self.protect(false) catch @panic("failed to set image writable");
             }
             const new = self.end;
+            if (x86) {
+                self.end += X86.lower(self.mem, new, code);
+                self.protect(true) catch @panic("failed to set image executable");
+                return self.mem[new..self.end];
+            }
             self.end += len;
             if (darwin) {
                 // Set pages RWX so both write and execute are allowed process-wide.
@@ -7666,7 +7681,7 @@ pub const Fy = struct {
             } else {
                 self.protect(false) catch @panic("failed to set image writable for patch");
                 const ptr: *u32 = @ptrCast(@alignCast(self.mem.ptr + offset));
-                ptr.* = instr;
+                if (x86) X86.patch(self.mem[offset..self.end], instr) else ptr.* = instr;
                 self.protect(true) catch @panic("failed to set image executable after patch");
             }
             publishCode(addr, addr + 4);
@@ -7689,7 +7704,7 @@ pub const Fy = struct {
     };
 
     const Fn = struct {
-        call: *const fn () Value,
+        call: *const fn () callconv(.c) Value,
     };
 
     fn jit(self: *Fy, code: []u32) !Fn {
@@ -7697,7 +7712,7 @@ pub const Fy = struct {
         // free the original code buffer as we already have machine code in executable memory
         self.fyalloc.free(code);
         // cast the memory to a function pointer and call
-        const fun: *const fn () Value = @ptrCast(@alignCast(executable));
+        const fun: *const fn () callconv(.c) Value = @ptrCast(@alignCast(executable));
         return Fn{ .call = fun };
     }
 
@@ -7897,7 +7912,7 @@ pub const Fy = struct {
                             const saved = Builtins.compilerPtr;
                             Builtins.compilerPtr = @intFromPtr(&c);
                             self.image.flushPending(); // a macro may be newly linked
-                            const macro_fn: *const fn () Value = @ptrFromInt(addr);
+                            const macro_fn: *const fn () callconv(.c) Value = @ptrFromInt(addr);
                             _ = macro_fn();
                             Builtins.compilerPtr = saved;
                         } else {

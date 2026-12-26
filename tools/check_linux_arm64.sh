@@ -20,19 +20,26 @@ check() (
 )
 
 if [ "${1:-}" = --guest ]; then
-    test "$(uname -sm)" = "Linux aarch64"
+    test "$(uname -s)" = Linux
+    case ${3:-aarch64} in
+        aarch64) test "$(uname -m)" = aarch64 ;;
+        x86_64) ulimit -s 65536 ;; # Rosetta's default stack is too small for debug builds
+        *) exit 2 ;;
+    esac
     check "$2"
     exit
 fi
 
-vm=${1:?pass the name of a running ARM64 Lima instance}
+vm=${1:?pass a running Lima instance}
+arch=${2:-aarch64}
+case $arch in aarch64|x86_64) ;; *) echo "Unsupported arch $arch" >&2; exit 2 ;; esac
 mkdir -p scratch
-work=$(mktemp -d "$PWD/scratch/linux-arm64.XXXXXX")
+work=$(mktemp -d "$PWD/scratch/linux-$arch.XXXXXX")
 trap 'rm -rf "$work"' EXIT
-zig build kernel-probe-build -Dtarget=aarch64-linux-musl --prefix "$work/linux"
+zig build kernel-probe-build -Dtarget="$arch-linux-musl" --prefix "$work/linux"
 zig build kernel-probe-build --prefix "$work/mac"
 
 mac=$(check "$work/mac/bin/kernel-probe")
-linux=$(limactl shell "$vm" sh tools/check_linux_arm64.sh --guest "$work/linux/bin/kernel-probe")
+linux=$(limactl shell "$vm" sh tools/check_linux_arm64.sh --guest "$work/linux/bin/kernel-probe" "$arch")
 printf 'macOS  %s\nLinux  %s\n' "$mac" "$linux"
 test -n "$mac" && test "$mac" = "$linux"

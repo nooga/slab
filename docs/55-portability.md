@@ -2,6 +2,8 @@
 
 Linux ARM64 has an experimental X11 desktop with live miniaudio playback
 and a separate static build for offline work. Both run fy's ARM64 JIT.
+Linux x86-64 has an experimental headless build with native fy code
+generation. Its minimum CPU features are SSE4.1, AVX and FMA3.
 
 ## Run the Linux desktop on this Mac
 
@@ -94,6 +96,47 @@ device I/O. The static binary resolves
 the seven libSystem math symbols used by stock fy files against linked
 libc. User machines that load arbitrary dynamic libraries need more work.
 
+## Linux x86-64 on Apple Silicon
+
+Cross-compile the static binaries on the Mac. Run them in a Linux guest
+with this repository mounted at the same path. The current `slab-arm`
+instance has Rosetta enabled. To configure another stopped VZ instance
+with Rosetta already installed on macOS, use `limactl edit --rosetta=true NAME`
+before starting the instance. The kernel stays ARM64. Linux binfmt sends
+x86-64 ELF executables to Apple's translator.
+
+```sh
+zig build kernel-probe-build headless -Dtarget=x86_64-linux-musl --prefix zig-out/x86
+limactl start slab-arm
+tools/check_linux_x86_64.sh slab-arm
+```
+
+The check builds and runs fy's unit tests, the two kernel probes and the
+machine and song comparisons below. It runs from the checkout root and
+removes its temporary binaries, logs and audio. For manual debug renders
+use a 64 MiB stack in the guest shell. The default 8 MiB under Rosetta
+can overflow while reading a machine description.
+
+```sh
+ulimit -s 65536
+zig-out/x86/bin/slab songs/organ_demo.slab --render /tmp/organ.wav --threads 1 --bits 32f
+```
+
+The x86-64 backend in `fy/src/x86.zig` lowers fy's existing fixed-width
+ARM instruction subset at link time. A System V adapter gives each
+external call a register file on the stack. Calls within the image share
+that frame. External functions follow the C ABI. Local branches use an
+offset map because native instructions vary in size. Each entry keeps
+its source words for the existing inliner, disassembler and reports.
+Only generated x86-64 instructions execute in the render loop. The
+backend includes scalar and two-lane double operations and fused
+multiply-add. It rejects unsupported CPUs during fy initialization.
+
+This first implementation favors parity over speed. The register file
+adds memory traffic and code size. Compiler reports count the input
+instructions, so use a native profiler for x86 performance. No x86-64
+desktop, real-time scheduling or Windows ABI support has been verified.
+
 ## Compare with macOS
 
 Start a local ARM64 Lima VM with this checkout mounted at the same
@@ -112,7 +155,8 @@ there. Temporary builds and renders are removed on exit.
 The first script checks the standalone kernel probe with vector addition
 and a 96,000-frame kick. The second compares SHA-256 digests of the entire
 WAV files. It fails on missing, empty or different outputs. These fixtures
-matched byte for byte in debug builds on Apple Silicon and Linux ARM64.
+matched byte for byte in debug builds on Apple Silicon macOS, Linux ARM64
+and Linux x86-64 under Rosetta.
 
 | Input | Render |
 | --- | --- |
@@ -139,16 +183,8 @@ and safe retirement after readers finish.
    stems and external assets. Port Mach worker scheduling and semaphores.
    Verify duplex recording and hotplug, then add ALSA MIDI, diagnostics
    and desktop packaging.
-2. **x86-64 Linux** — Keep the Linux host fixed. Cross-compiling Zig alone
-   still leaves ARM instructions in generated code. Split lowering from
-   the value graph in fy/src/dsp2.zig at Builder.emitWithArgAbi and
-   emitLanes. Implement the System V ABI, scalar and packed double
-   operations, branches, spills and raw callers. Also port the ordinary
-   word compiler, macros, trampolines, relocations and FFI in
-   fy/src/main.zig. Start with vector addition, then the kick, then
-   compare the full machine corpus. Check FMA support explicitly and
-   measure numerical differences before choosing tolerances. Use an x86-64
-   Lima guest for correctness and native hardware for timing.
+2. **x86-64 Linux** — Expand the machine corpus, measure native performance,
+   reduce register spills, then test the X11 and miniaudio paths.
 3. **x86-64 Windows** — Reuse the instruction emitter with Win64 calling
    conventions, shadow space and nonvolatile registers. Add VirtualAlloc,
    VirtualProtect and FlushInstructionCache, Windows paths, DLL loading,

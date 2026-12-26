@@ -6,6 +6,10 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Experimental x86-64 Linux support adds native fy code generation for
+  headless machine benchmarks and saved-song rendering. Requires SSE4.1,
+  AVX and FMA3.
+
 - ARM64 Linux can now render saved songs, bench complete machines and run
   the DSP kernel probe headlessly. An experimental X11 build adds the
   desktop interface and live audio playback on ARM64 Linux.
