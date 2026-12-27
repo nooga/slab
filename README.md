@@ -2,8 +2,8 @@
 
 > 💬 Come talk about Slab in `#slab` on [The Fixpoint](https://discord.gg/Ky535CQ9pj) Discord.
 
-**A free music studio for Apple Silicon Macs, where every instrument and
-effect is a short file you can open and change.**
+**A free music studio for macOS, Linux and Windows. Every instrument
+and effect is a short file you can open and change.**
 
 ![Slab: the arrangement, the piano roll and the Mog Passenger synth](docs/images/slab.png)
 
@@ -131,8 +131,34 @@ parallel, eight macro knobs, and rigs saved as presets.
 
 ## Get it
 
-Slab is in beta. It needs a Mac with Apple Silicon (M1 or later) and
-macOS 13 or later.
+Choose a download from [GitHub Releases](https://github.com/nooga/slab/releases).
+The Mac app is in beta. Linux and Windows builds are experimental.
+
+| Platform | Download | Requirements |
+| --- | --- | --- |
+| macOS | `Slab-*.dmg` or `Slab.zip` | Apple Silicon (M1 or newer), macOS 13 or later |
+| Linux ARM64 | `*-linux-arm64.tar.gz` | glibc 2.39 or newer, X11 or XWayland, OpenGL |
+| Linux x86-64 | `*-linux-x86_64.tar.gz` | Same Linux requirements plus SSE4.1, AVX and FMA3 |
+| Windows x86-64 | `*-windows-x86_64.zip` | SSE4.1, AVX and FMA3 |
+
+### Linux and Windows
+
+Extract the entire archive to a writable folder. Keep the executable
+next to `machines`, `kernels` and the other factory files. Open a terminal
+in that folder and try the included organ demo.
+
+- On Linux run `./slab songs/organ_demo.slab`.
+- In Windows PowerShell run `.\slab.exe songs/organ_demo.slab`.
+
+Press Space to start playback. To try an offline export, append
+`--render organ.wav --threads 1 --bits 32f` to the launch command.
+CI renders two full songs on each platform. Live audio worked in Linux
+VMs and broke up under Wine on Apple Silicon. We still need feedback
+on native hardware. Please include your OS, CPU, audio device and
+buffer size when reporting playback problems. See the
+[portability guide](docs/55-portability.md) for feature limits.
+
+### macOS
 
 ```bash
 brew install --cask nooga/tap/slab
@@ -182,8 +208,8 @@ projects and undo. Everything that makes sound is a **machine** written
 in [fy](fy/), a small concatenative language that lives in this repo.
 
 - **fy compiles to native code as it loads.** A machine's audio path is
-  written as `dsp:` words, which fy compiles straight to ARM64, with
-  NEON for paired voices and stereo effects. There's no interpreter on
+  written as `dsp:` words, which fy compiles straight to ARM64 or x86-64.
+  ARM64 uses NEON for paired voices and stereo effects. There's no interpreter on
   the audio path and no garbage collector.
 - **Code replacements are prepared before publication.** fy supports word
   trampolines, but Slab's raw DSP callers embed compiled bodies and
@@ -210,8 +236,8 @@ in [fy](fy/), a small concatenative language that lives in this repo.
 
 ### Build from source
 
-You need [Zig](https://ziglang.org) 0.17 and raylib
-(`brew install raylib lame`).
+Use [Zig](https://ziglang.org) 0.17. On macOS, install dependencies
+with `brew install raylib lame mpg123` and run the following commands.
 
 ```bash
 zig build run     # build and run Slab
