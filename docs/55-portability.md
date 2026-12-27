@@ -212,7 +212,8 @@ imports resolve from the linked C runtime.
 ### QEMU on the Mac
 
 On Windows Server 2022 Standard Evaluation with Desktop Experience
-under QEMU on Apple Silicon, all 83 Windows fy tests passed. Debug
+under QEMU on Apple Silicon, all 83 Windows fy tests passed on the
+0.0.23-based port before the merge of upstream 7b83a13. Debug
 builds produced byte-identical WAVs to macOS for the kick probe,
 seven machine cases and both full songs listed below. The guest
 checked each file with `fc /b` and macOS checked the copies with `cmp`.
@@ -247,7 +248,25 @@ fixture directory as `slab-ui.exe` so the console build stays available.
 Copy `splash.png` and `slab.png` alongside it for the startup artwork
 and transport logo. The ReleaseFast desktop opened `organ_demo.slab`
 on the 1024×768 QEMU display using the null backend. Software rendering
-under emulation can take seconds per frame. Live audio remains untested.
+under emulation can take seconds per frame.
+
+### Wine desktop playback on Apple Silicon
+
+With x86-64 Wine on PATH, run from the checkout root after building the
+Windows desktop. Use the same dedicated prefix as the console checks.
+
+```sh
+export WINEPREFIX="$HOME/.slab-wine" ROSETTA_ADVERTISE_AVX=1
+unset SLAB_NULL_AUDIO
+wine zig-out/win-desktop/bin/slab.exe songs/organ_demo.slab
+```
+
+With upstream 7b83a13 merged, ReleaseFast on Wine 11.23 under Rosetta
+used the Apple M1 Pro renderer and played through WASAPI to Core Audio.
+The updated Verb panel showed Bloom. Playback broke up with both the
+default 256-frame request and `SLAB_AUDIO_BLOCK_FRAMES=1024`. Check
+playback and latency on physical Windows hardware before drawing
+conclusions about native performance.
 
 For a UI check without a sound device, run the following in cmd.exe.
 
