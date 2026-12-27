@@ -130,6 +130,7 @@ var changed = false;
 
 /// Open CoreMIDI and connect every source. Safe to call again.
 pub fn start() void {
+    if (@import("builtin").os.tag != .macos) return;
     if (started) return;
     started = slab_midi_start() == 0;
     log_all = std.c.getenv("SLAB_MIDI_LOG") != null;
@@ -194,6 +195,7 @@ fn sourcesNow(now: []const i32) void {
 /// device changes. The messages (up to `out.len`) are copied to `out` for
 /// the layers above (learn, mappings); returns how many.
 pub fn poll(out: []Msg) usize {
+    if (@import("builtin").os.tag != .macos) return 0;
     if (!started) return 0;
     return pollFrom(Native, out);
 }

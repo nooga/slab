@@ -15,7 +15,7 @@
 //! usage is modernized properly, this file goes away.
 
 const std = @import("std");
-const posix = std.posix;
+const windows = @import("builtin").os.tag == .windows;
 
 /// Managed ArrayList with the pre-0.16 API (init(allocator), append(x),
 /// deinit(), items, etc.). Backed by `std.array_list.Managed` which
@@ -29,14 +29,14 @@ pub fn ArrayList(comptime T: type) type {
 /// `writeAll(bytes) !void`. Errors are coarse-grained — every fy call
 /// site wraps in `catch {}` so we don't need a rich error set.
 pub const FdWriter = struct {
-    fd: posix.fd_t,
+    fd: c_int,
 
     pub const Error = error{WriteFailed};
 
     pub fn writeAll(self: FdWriter, bytes: []const u8) Error!void {
         var idx: usize = 0;
         while (idx < bytes.len) {
-            const n = std.c.write(self.fd, bytes.ptr + idx, bytes.len - idx);
+            const n = c.write(self.fd, bytes.ptr + idx, @intCast(bytes.len - idx));
             if (n < 0) return error.WriteFailed;
             if (n == 0) return error.WriteFailed;
             idx += @intCast(n);
@@ -57,12 +57,12 @@ pub const FdWriter = struct {
 };
 
 pub const FdReader = struct {
-    fd: posix.fd_t,
+    fd: c_int,
 
     pub const Error = error{ReadFailed};
 
     pub fn read(self: FdReader, buf: []u8) Error!usize {
-        const n = std.c.read(self.fd, buf.ptr, buf.len);
+        const n = c.read(self.fd, buf.ptr, @intCast(buf.len));
         if (n < 0) return error.ReadFailed;
         return @intCast(n);
     }
@@ -107,16 +107,16 @@ pub fn stdoutWriter() FdWriter {
     // IPC pipe, not a terminal. Any bytes we write there corrupt the
     // protocol. Route to stderr in test builds, matching `outPrint`'s
     // existing behaviour.
-    if (@import("builtin").is_test) return .{ .fd = posix.STDERR_FILENO };
-    return .{ .fd = posix.STDOUT_FILENO };
+    if (@import("builtin").is_test) return .{ .fd = 2 };
+    return .{ .fd = 1 };
 }
 
 pub fn stderrWriter() FdWriter {
-    return .{ .fd = posix.STDERR_FILENO };
+    return .{ .fd = 2 };
 }
 
 pub fn stdinReader() FdReader {
-    return .{ .fd = posix.STDIN_FILENO };
+    return .{ .fd = 0 };
 }
 
 // ------------------------------------------------------------------
@@ -125,6 +125,7 @@ pub fn stdinReader() FdReader {
 // synchronous blocking; we call libc directly.
 // ------------------------------------------------------------------
 
+const binary = if (windows) c.O_BINARY else 0;
 const c = @import("c"); // src/c.h, translated by build.zig
 
 pub const FileError = error{
@@ -151,20 +152,20 @@ pub fn readFileAlloc(
 ) ![]u8 {
     const z = cstr(allocator, path) catch return FileError.OutOfMemory;
     defer allocator.free(z);
-    const fd = c.open(z.ptr, c.O_RDONLY);
+    const fd = c.open(z.ptr, c.O_RDONLY | binary);
     if (fd < 0) return FileError.OpenFailed;
     defer _ = c.close(fd);
 
-    var st: c.struct_stat = undefined;
-    if (c.fstat(fd, &st) != 0) return FileError.StatFailed;
-    const size: usize = @intCast(st.st_size);
+    const end = c.lseek(fd, 0, c.SEEK_END);
+    if (end < 0 or c.lseek(fd, 0, c.SEEK_SET) != 0) return FileError.StatFailed;
+    const size: usize = @intCast(end);
     if (size > max_bytes) return FileError.ReadFailed;
 
     const buf = try allocator.alloc(u8, size);
     errdefer allocator.free(buf);
     var total: usize = 0;
     while (total < size) {
-        const n = c.read(fd, buf.ptr + total, size - total);
+        const n = c.read(fd, buf.ptr + total, @intCast(size - total));
         if (n <= 0) return FileError.ReadFailed;
         total += @intCast(n);
     }
@@ -176,15 +177,19 @@ pub fn readFileAlloc(
 pub fn writeFile(allocator: std.mem.Allocator, path: []const u8, data: []const u8) !void {
     const z = try cstr(allocator, path);
     defer allocator.free(z);
-    const fd = c.open(z.ptr, c.O_WRONLY | c.O_CREAT | c.O_TRUNC, @as(c.mode_t, 0o644));
+    const fd = c.open(z.ptr, c.O_WRONLY | c.O_CREAT | c.O_TRUNC | binary, @as(c_int, 0o644));
     if (fd < 0) return FileError.OpenFailed;
     defer _ = c.close(fd);
     var idx: usize = 0;
     while (idx < data.len) {
-        const n = c.write(fd, data.ptr + idx, data.len - idx);
+        const n = c.write(fd, data.ptr + idx, @intCast(data.len - idx));
         if (n <= 0) return FileError.WriteFailed;
         idx += @intCast(n);
     }
+}
+
+fn makeDir(path: [*:0]const u8) c_int {
+    return if (windows) c._mkdir(path) else c.mkdir(path, 0o755);
 }
 
 /// `mkdir -p`. Creates intermediate directories as needed. Returns
@@ -193,8 +198,8 @@ pub fn makePath(allocator: std.mem.Allocator, path: []const u8) !void {
     const z = try cstr(allocator, path);
     defer allocator.free(z);
     // Try full path first; walk up if ENOENT.
-    if (c.mkdir(z.ptr, 0o755) == 0) return;
-    const errno = c.__error().*;
+    if (makeDir(z.ptr) == 0) return;
+    const errno = std.c._errno().*;
     if (errno == c.EEXIST) return;
     if (errno != c.ENOENT) return FileError.OpenFailed;
 
@@ -204,7 +209,7 @@ pub fn makePath(allocator: std.mem.Allocator, path: []const u8) !void {
     while (i > 0 and path[i - 1] != '/') i -= 1;
     if (i == 0) return FileError.OpenFailed;
     try makePath(allocator, path[0 .. i - 1]);
-    if (c.mkdir(z.ptr, 0o755) != 0 and c.__error().* != c.EEXIST) return FileError.OpenFailed;
+    if (makeDir(z.ptr) != 0 and std.c._errno().* != c.EEXIST) return FileError.OpenFailed;
 }
 
 pub const DirEntry = struct {

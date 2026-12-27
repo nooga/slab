@@ -3,6 +3,7 @@
 //! with a user context pointer. No allocation on the audio thread.
 
 const std = @import("std");
+const mac = @import("builtin").os.tag == .macos;
 const c = @import("c.zig");
 const handoff = @import("handoff.zig");
 
@@ -101,7 +102,7 @@ pub const Audio = struct {
     callbacks_ui: Callbacks = .{},
     callbacks: handoff.Latest(Callbacks) = .init(.{}),
     callback_ack: std.atomic.Value(u64) = .init(0),
-    timebase: std.c.mach_timebase_info_data = .{ .numer = 1, .denom = 1 },
+    timebase: @import("platform.zig").Timebase = .{ .numer = 1, .denom = 1 },
     /// DSP load: render time over the callback's budget, smoothed, in
     /// permille (the UI's CPU readout); `load_peak` holds the worst since
     /// the UI last took it.
@@ -123,11 +124,19 @@ pub const Audio = struct {
 
     pub fn init(self: *Audio, block_frames: u32) !void {
         self.* = .{ .device = undefined, .block_frames = requestedBlockFrames(block_frames) };
-        _ = std.c.mach_timebase_info(&self.timebase);
+        self.timebase = @import("platform.zig").timebase();
         // A persistent context backs both device init and enumeration.
-        if (c.ma.ma_context_init(null, 0, null, &self.context) != c.ma.MA_SUCCESS)
+        const silent = @import("builtin").os.tag == .windows and std.c.getenv("SLAB_NULL_AUDIO") != null;
+        const backend: c.ma.ma_backend = c.ma.ma_backend_null;
+        if (c.ma.ma_context_init(if (silent) &backend else null, @intFromBool(silent), null, &self.context) != c.ma.MA_SUCCESS)
             return error.AudioInitFailed;
         self.has_context = true;
+        errdefer {
+            _ = c.ma.ma_context_uninit(&self.context);
+            self.has_context = false;
+        }
+        if (!mac and !silent and self.context.backend == c.ma.ma_backend_null) return error.NoAudioBackend;
+        std.log.info("audio backend: {s}", .{c.ma.ma_get_backend_name(self.context.backend)});
         try self.openDevice();
     }
 
@@ -149,7 +158,7 @@ pub const Audio = struct {
         if (self.has_capture_id) duplex.capture.pDeviceID = &self.capture_id;
         duplex.sampleRate = SAMPLE_RATE;
         duplex.periodSizeInFrames = self.block_frames;
-        duplex.coreaudio.allowNominalSampleRateChange = c.ma.MA_TRUE;
+        if (mac) duplex.coreaudio.allowNominalSampleRateChange = c.ma.MA_TRUE;
         // Variable-size callbacks: the engine chunks any count itself. The
         // fixed-size mode renders into an intermediary buffer a block ahead,
         // a whole block (5.3 ms at 256) of output latency for nothing.
@@ -226,7 +235,7 @@ pub const Audio = struct {
         play.playback.channels = CHANNELS;
         play.sampleRate = SAMPLE_RATE;
         play.periodSizeInFrames = self.block_frames;
-        play.coreaudio.allowNominalSampleRateChange = c.ma.MA_TRUE;
+        if (mac) play.coreaudio.allowNominalSampleRateChange = c.ma.MA_TRUE;
         // Variable-size callbacks: the engine chunks any count itself. The
         // fixed-size mode renders into an intermediary buffer a block ahead,
         // a whole block (5.3 ms at 256) of output latency for nothing.
@@ -253,6 +262,15 @@ pub const Audio = struct {
 
     /// The HAL's latency each way, converted to the engine's rate.
     fn readLatencies(self: *Audio) void {
+        if (!mac) {
+            // miniaudio exposes the negotiated buffer depth, not the
+            // downstream sound server or hardware delay.
+            const play = &self.device.playback;
+            const cap = &self.device.capture;
+            self.out_latency = scaleFrames(@as(u64, play.internalPeriodSizeInFrames) * play.internalPeriods, @floatFromInt(play.internalSampleRate));
+            self.in_latency = if (self.capture_available) scaleFrames(@as(u64, cap.internalPeriodSizeInFrames) * cap.internalPeriods, @floatFromInt(cap.internalSampleRate)) else 0;
+            return;
+        }
         const ca = &self.device.unnamed_0.coreaudio;
         self.out_latency = halLatency(ca.deviceObjectIDPlayback, fourcc("outp"));
         self.in_latency = if (self.capture_available) halLatency(ca.deviceObjectIDCapture, fourcc("inpt")) else 0;
@@ -267,6 +285,7 @@ pub const Audio = struct {
     /// Listen for what miniaudio doesn't handle: the open devices dying or
     /// changing rate, and coreaudiod restarting. UI thread.
     fn listen(self: *Audio) void {
+        if (!mac) return;
         self.unlisten();
         const ca = &self.device.unnamed_0.coreaudio;
         self.listen_out = ca.deviceObjectIDPlayback;
@@ -279,6 +298,7 @@ pub const Audio = struct {
     }
 
     fn unlisten(self: *Audio) void {
+        if (!mac) return;
         if (self.listen_out == 0) return;
         for ([_]u32{ self.listen_out, self.listen_in }) |id| {
             if (id == 0) continue;
@@ -319,6 +339,7 @@ pub const Audio = struct {
     /// caller releases it), for render workers to join (docs/07 §Parallel
     /// rendering); null if there is none.
     pub fn workgroup(self: *Audio) ?*anyopaque {
+        if (!mac) return null;
         if (!self.initialized) return null;
         const addr: AudioObjectPropertyAddress = .{
             .selector = fourcc("oswg"),
@@ -468,9 +489,9 @@ pub const Audio = struct {
         // block-start transport position before render advances it.
         if (hooks.capture_fn) |capture| capture(hooks.capture_ctx.?, input, frames, channels, backlog);
         if (hooks.render_fn) |render| {
-            const tick0 = std.c.mach_absolute_time();
+            const tick0 = @import("platform.zig").ticks();
             render(hooks.render_ctx.?, out, frames);
-            self.noteLoad(std.c.mach_absolute_time() - tick0, frames);
+            self.noteLoad(@import("platform.zig").ticks() - tick0, frames);
         } else @memset(out[0 .. @as(usize, frames) * CHANNELS], 0);
     }
 };

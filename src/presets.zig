@@ -19,32 +19,19 @@ const storage = @import("storage.zig");
 
 // POSIX file/dir IO — the std.fs surface moved in zig 0.16; the codebase
 // convention is direct libc externs (see machine_registry, kernel_probe).
-extern fn open(path: [*:0]const u8, flags: c_int, ...) c_int;
+const open = @import("platform.zig").open;
 extern fn close(fd: c_int) c_int;
-extern fn read(fd: c_int, buf: [*]u8, count: usize) isize;
-extern fn write(fd: c_int, buf: [*]const u8, count: usize) isize;
-extern fn mkdir(path: [*:0]const u8, mode: c_uint) c_int;
+const read = @import("platform.zig").read;
+const write = @import("platform.zig").write;
+const mkdir = @import("platform.zig").mkdir;
 extern fn rename(old: [*:0]const u8, new: [*:0]const u8) c_int;
 extern fn access(path: [*:0]const u8, mode: c_int) c_int;
 const O_RDONLY: c_int = 0;
-const O_WRONLY: c_int = 1;
-const O_CREAT: c_int = 0x200;
-const O_TRUNC: c_int = 0x400;
 
-const DIR = opaque {};
-extern fn opendir(path: [*:0]const u8) ?*DIR;
-extern fn readdir(dir: *DIR) ?*Dirent;
-extern fn closedir(dir: *DIR) c_int;
-
-// macOS arm64 dirent (64-bit inode layout is the default on arm64).
-const Dirent = extern struct {
-    d_ino: u64,
-    d_seekoff: u64,
-    d_reclen: u16,
-    d_namlen: u16,
-    d_type: u8,
-    d_name: [1024]u8,
-};
+const DIR = @import("platform.zig").DIR;
+const opendir = @import("platform.zig").opendir;
+const readdir = @import("platform.zig").readdir;
+const closedir = @import("platform.zig").closedir;
 
 // Per-machine preset ceiling. Bounded (codebase idiom) rather than heap-backed;
 // The vtable indexes presets with a u16 (machine.PresetIndex); 2048 holds a
@@ -109,9 +96,9 @@ fn scanInto(list: *List, dir_path: []const u8, prefix: []const u8, depth: u8) vo
     const dir = opendir(@ptrCast(&zbuf[0])) orelse return;
     defer _ = closedir(dir);
     while (readdir(dir)) |entry| {
-        const name_full = entry.d_name[0..entry.d_namlen];
+        const name_full = std.mem.sliceTo(&entry.name, 0);
         if (name_full.len == 0 or name_full[0] == '.') continue;
-        if (entry.d_type == DT_DIR) {
+        if (entry.type == DT_DIR) {
             // Two levels of grouping subdirectories: "bank/name" and
             // "bank/sub/name" (a collection's disks).
             if (depth >= 2) continue;
@@ -218,8 +205,8 @@ pub const PackDirs = struct {
     pub fn next(self: *PackDirs, buf: []u8, pack: ?*[]const u8) ?[]const u8 {
         const d = self.dir orelse return null;
         while (readdir(d)) |e| {
-            const nm = e.d_name[0..e.d_namlen];
-            if (nm.len == 0 or nm[0] == '.' or e.d_type != DT_DIR) continue;
+            const nm = std.mem.sliceTo(&e.name, 0);
+            if (nm.len == 0 or nm[0] == '.' or e.type != DT_DIR) continue;
             const path = std.fmt.bufPrint(buf, "{s}/{s}/presets/{s}", .{ self.lib[0..self.lib_len], nm, self.id }) catch continue;
             if (!exists(path)) continue;
             if (pack) |p| p.* = path[self.lib_len + 1 ..][0..nm.len];
@@ -364,7 +351,7 @@ pub fn writeFile(dir_path: []const u8, name: []const u8, content: []const u8) bo
 
     var path_buf: [1024:0]u8 = undefined;
     const path = std.mem.printSentinel(&path_buf, "{s}/{s}.preset", .{ dir_path, name }, 0) catch return false;
-    const fd = open(path.ptr, O_WRONLY | O_CREAT | O_TRUNC, @as(c_uint, 0o644));
+    const fd = open(path.ptr, @import("platform.zig").output_flags, @as(c_uint, 0o644));
     if (fd < 0) return false;
     defer _ = close(fd);
     var done: usize = 0;

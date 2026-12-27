@@ -111,6 +111,7 @@ extern fn slab_write_m4a(path: [*:0]const u8, ints: ?[*]const c_int, floats: ?[*
 /// Write `samples` (interleaved by `f.channels`) to `path` in format `f`.
 pub fn writeFile(alloc: std.mem.Allocator, path: []const u8, samples: []const f32, f: Format) !void {
     if (f.container == .mp3) {
+        if (@import("builtin").os.tag != .macos) return error.UnsupportedCodec;
         const doc = @import("document.zig");
         const body = try mp3.encode(alloc, samples, f.channels, f.sample_rate, f.aac_kbps);
         defer alloc.free(body);
@@ -122,6 +123,7 @@ pub fn writeFile(alloc: std.mem.Allocator, path: []const u8, samples: []const f3
         return;
     }
     if (f.container == .alac or f.container == .aac) {
+        if (@import("builtin").os.tag != .macos) return error.UnsupportedCodec;
         const z = try alloc.dupeSentinel(u8, path, 0);
         defer alloc.free(z);
         const ch: usize = f.channels;
@@ -670,14 +672,19 @@ const Tm = extern struct {
     gmtoff: c_long,
     zone: ?[*:0]const u8,
 };
+extern "c" fn _time64(t: ?*i64) i64;
+extern "c" fn _localtime64_s(out: *Tm, t: *const i64) c_int;
 extern "c" fn time(t: ?*c_long) c_long;
 extern "c" fn localtime_r(t: *const c_long, out: *Tm) ?*Tm;
 
 /// Today's date as YYYY-MM-DD, local time.
 pub fn today(buf: *[10]u8) []const u8 {
-    const t = time(null);
+    const win = @import("builtin").os.tag == .windows;
+    const t = if (win) _time64(null) else time(null);
     var tm: Tm = undefined;
-    if (localtime_r(&t, &tm) == null) return "";
+    if (win) {
+        if (_localtime64_s(&tm, &t) != 0) return "";
+    } else if (localtime_r(&t, &tm) == null) return "";
     return std.fmt.bufPrint(buf, "{d:0>4}-{d:0>2}-{d:0>2}", .{ @as(u32, @intCast(tm.year + 1900)), @as(u32, @intCast(tm.mon + 1)), @as(u32, @intCast(tm.mday)) }) catch "";
 }
 

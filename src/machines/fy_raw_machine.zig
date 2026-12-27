@@ -158,15 +158,10 @@ pub const host_cache = struct {
 
     var entries: [MAX]Entry = @splat(.{});
 
-    // std.c.stat names a symbol std doesn't declare on aarch64 macOS.
-    extern "c" fn stat(path: [*:0]const u8, buf: *std.c.Stat) c_int;
-
     fn stamp(path: []const u8) ?Stamp {
         var zb: [1024]u8 = undefined;
         const z = std.mem.printSentinel(&zb, "{s}", .{path}, 0) catch return null;
-        var st: std.c.Stat = undefined;
-        if (stat(z.ptr, &st) != 0) return null;
-        const t = st.mtime();
+        const t = @import("../platform.zig").fileInfo(z.ptr) orelse return null;
         return .{ .path = path, .sec = t.sec, .nsec = t.nsec };
     }
 
@@ -2800,12 +2795,12 @@ fn codeHashOf(host: *FyHost, path: []const u8) u64 {
         h.update(std.fs.path.basename(p));
         var zb: [1024]u8 = undefined;
         const z = std.mem.printSentinel(&zb, "{s}", .{p}, 0) catch continue;
-        const fd = std.c.open(z.ptr, .{});
+        const fd = @import("../platform.zig").open(z.ptr, 0);
         if (fd < 0) continue;
-        defer _ = std.c.close(fd);
+        defer _ = @import("../platform.zig").close(fd);
         var buf: [16384]u8 = undefined;
         while (true) {
-            const got = std.c.read(fd, &buf, buf.len);
+            const got = @import("../platform.zig").read(fd, &buf, buf.len);
             if (got <= 0) break;
             h.update(buf[0..@intCast(got)]);
         }
@@ -3748,6 +3743,7 @@ fn deinitImpl(state: *anyopaque, alloc: std.mem.Allocator) void {
 // (host_titlebar = true), so `rect` is the body below it. The whole panel
 // uses one knob size tier: the largest at which every strip fits.
 fn drawPanelImpl(state: *anyopaque, ui: *Ui, rect: Rect) void {
+    if (!@import("../c.zig").desktop) return;
     const self: *FyRawMachine = @ptrCast(@alignCast(state));
     self.requestDisplay();
     self.asset_retired.collect(self, FyRawMachine.disposeAsset);

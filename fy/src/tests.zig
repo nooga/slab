@@ -2385,3 +2385,21 @@ test "dsp ifte: the same test in every copy of an inlined word is one decision" 
         }
     }
 }
+
+test "Win64 bind and callback use positional registers and stack slots" {
+    if (@import("builtin").os.tag != .windows) return error.SkipZigTest;
+    const Host = struct {
+        fn mix(a: i64, b: f64, c: i64, d: f64, e: i64, f: f64) callconv(.c) f64 {
+            return @as(f64, @floatFromInt(a + c * 10 + e * 100)) + b + d * 10 + f * 100;
+        }
+    };
+    var fy = Fy.init(std.testing.allocator);
+    defer fy.deinit();
+    var code: [256]u8 = undefined;
+    const input = try std.fmt.bufPrint(&code, ": mix-host {d} bind: ididid:d ; 1 2.0 3 4.0 5 6.0 mix-host", .{@intFromPtr(&Host.mix)});
+    try std.testing.expectEqual(makeFyFloat(1173), try fy.run(input));
+
+    const ptr = try fy.run(": sum-six f>i + swap f>i + + swap f>i + + i>f ; :: get-sum callback: ididid:d sum-six ; get-sum");
+    const cb: *const @TypeOf(Host.mix) = @ptrFromInt(@as(usize, @intCast(Fy.getInt(ptr))));
+    try std.testing.expectEqual(@as(f64, 21), cb(1, 2, 3, 4, 5, 6));
+}

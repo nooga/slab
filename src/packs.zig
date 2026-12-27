@@ -147,7 +147,7 @@ pub const Catalog = struct {
     pub fn deinit(self: *Catalog) void {
         // An import left running goes with the app; the tools resume.
         for (self.jobs[0..self.n_jobs]) |*j| if (j.running) {
-            _ = kill(j.pid, SIGTERM);
+            if (@import("builtin").os.tag == .macos) _ = kill(j.pid, SIGTERM);
         };
         self.packs.deinit(self.alloc);
         self.arena.deinit();
@@ -270,6 +270,7 @@ pub const Catalog = struct {
     /// Run pack `p`'s importer (which downloads, for a download pack).
     /// Returns a reason when it can't start.
     pub fn startImport(self: *Catalog, p: *Pack) ?[]const u8 {
+    if (@import("builtin").os.tag != .macos) return "IMPORTER REQUIRES MACOS";
         const cmd = command(p.m.import) orelse return "NO IMPORTER FOR THIS PACK";
         if (p.m.id.len > 64) return "PACK ID TOO LONG";
         const j = self.jobFor(p.m.id) orelse blk: {
@@ -334,7 +335,7 @@ pub const Catalog = struct {
         if (posix_spawn_file_actions_init(&fa) != 0) return "COULDN'T START THE IMPORTER";
         defer _ = posix_spawn_file_actions_destroy(&fa);
         var log_z: [storage.MAX_PATH:0]u8 = undefined;
-        _ = posix_spawn_file_actions_addopen(&fa, 1, z(&log_z, log), O_WRONLY | O_CREAT | O_TRUNC, 0o644);
+        _ = posix_spawn_file_actions_addopen(&fa, 1, z(&log_z, log), @import("platform.zig").output_flags, 0o644);
         _ = posix_spawn_file_actions_adddup2(&fa, 1, 2);
         var pid: c_int = 0;
         if (posix_spawn(&pid, argv[0].?, &fa, null, &argv, &env_buf) != 0) return "COULDN'T START THE IMPORTER";
@@ -345,6 +346,7 @@ pub const Catalog = struct {
     }
 
     pub fn cancel(self: *Catalog, p: *const Pack) void {
+        if (@import("builtin").os.tag != .macos) return;
         const j = p.job orelse return;
         const job = &self.jobs[j];
         if (!job.running) return;
@@ -358,6 +360,7 @@ pub const Catalog = struct {
 
     /// Check on running imports. True when one finished (rescan the library).
     pub fn poll(self: *Catalog) bool {
+        if (@import("builtin").os.tag != .macos) return false;
         var finished = false;
         for (self.jobs[0..self.n_jobs]) |*j| {
             if (!j.running) continue;
@@ -517,31 +520,20 @@ extern fn waitpid(pid: c_int, status: *c_int, options: c_int) c_int;
 extern fn kill(pid: c_int, sig: c_int) c_int;
 extern var environ: [*:null]?[*:0]const u8;
 extern fn access(path: [*:0]const u8, mode: c_int) c_int;
-extern fn open(path: [*:0]const u8, flags: c_int, ...) c_int;
-extern fn read(fd: c_int, buf: [*]u8, n: usize) isize;
-extern fn lseek(fd: c_int, off: i64, whence: c_int) i64;
+const open = @import("platform.zig").open;
+const read = @import("platform.zig").read;
+const lseek = @import("platform.zig").lseek;
 extern fn close(fd: c_int) c_int;
 
 const WNOHANG: c_int = 1;
 const SIGTERM: c_int = 15;
-const O_WRONLY: c_int = 0x1;
-const O_CREAT: c_int = 0x200;
-const O_TRUNC: c_int = 0x400;
 const SEEK_SET: c_int = 0;
 const SEEK_END: c_int = 2;
 
-const DIR = opaque {};
-const Dirent = extern struct {
-    d_ino: u64,
-    d_seekoff: u64,
-    d_reclen: u16,
-    d_namlen: u16,
-    d_type: u8,
-    d_name: [1024]u8,
-};
-extern fn opendir(path: [*:0]const u8) ?*DIR;
-extern fn readdir(dir: *DIR) ?*Dirent;
-extern fn closedir(dir: *DIR) c_int;
+const DIR = @import("platform.zig").DIR;
+const opendir = @import("platform.zig").opendir;
+const readdir = @import("platform.zig").readdir;
+const closedir = @import("platform.zig").closedir;
 
 const Dir = struct {
     d: *DIR,
@@ -556,9 +548,9 @@ const Dir = struct {
 
     fn next(self: *Dir) ?Entry {
         while (readdir(self.d)) |e| {
-            const name = e.d_name[0..e.d_namlen];
+            const name = std.mem.sliceTo(&e.name, 0);
             if (name.len == 0) continue;
-            return .{ .name = name, .dir = e.d_type == 4 };
+            return .{ .name = name, .dir = e.type == 4 };
         }
         return null;
     }

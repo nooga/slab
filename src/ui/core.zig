@@ -248,7 +248,7 @@ pub const Ui = struct {
             .released = c.rl.IsMouseButtonReleased(c.rl.MOUSE_BUTTON_LEFT),
             .right_pressed = c.rl.IsMouseButtonPressed(c.rl.MOUSE_BUTTON_RIGHT),
             .shift = c.rl.IsKeyDown(c.rl.KEY_LEFT_SHIFT) or c.rl.IsKeyDown(c.rl.KEY_RIGHT_SHIFT),
-            .cmd = c.rl.IsKeyDown(c.rl.KEY_LEFT_SUPER) or c.rl.IsKeyDown(c.rl.KEY_RIGHT_SUPER),
+            .cmd = c.commandDown(),
             .alt = c.rl.IsKeyDown(c.rl.KEY_LEFT_ALT) or c.rl.IsKeyDown(c.rl.KEY_RIGHT_ALT),
             .time = c.rl.GetTime(),
         };

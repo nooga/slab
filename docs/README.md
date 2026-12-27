@@ -161,6 +161,7 @@ status and the source before assuming a feature is absent or complete.
 53. [52-organ-rotary.md](52-organ-rotary.md) — the Tonewheel Organ (shared
     wheels, key contacts, percussion, scanner vibrato) and the Rotary
     Speaker (two rotors with inertia, Doppler, two microphones)
+56. [55-portability.md](55-portability.md) — Linux and Windows desktops, Linux audio and headless render comparisons with macOS
 
 54. [53-ampstack.md](53-ampstack.md) — amp and cabinet listening study and proposed measurements
 55. [54-playing-a-band.md](54-playing-a-band.md) — rhythm, articulation and mixing in two demos

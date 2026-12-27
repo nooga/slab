@@ -17,26 +17,20 @@ const TAG = "SLAB-RECOVERY 1";
 const MAX_AGE: i64 = 14 * 24 * 3600;
 
 extern "c" fn getpid() c_int;
+extern fn slab_process_alive(pid: c_int) c_int;
 extern "c" fn kill(pid: c_int, sig: c_int) c_int;
 extern "c" fn time(t: ?*i64) i64;
-extern "c" fn open(path: [*:0]const u8, flags: c_int, ...) c_int;
+const open = @import("platform.zig").open;
 extern "c" fn close(fd: c_int) c_int;
-extern "c" fn write(fd: c_int, buf: [*]const u8, count: usize) isize;
+const write = @import("platform.zig").write;
+extern fn slab_replace(from: [*:0]const u8, to: [*:0]const u8) c_int;
 extern "c" fn rename(from: [*:0]const u8, to: [*:0]const u8) c_int;
 extern "c" fn unlink(path: [*:0]const u8) c_int;
 extern "c" fn rmdir(path: [*:0]const u8) c_int;
-extern "c" fn opendir(path: [*:0]const u8) ?*anyopaque;
-extern "c" fn closedir(d: *anyopaque) c_int;
-extern "c" fn readdir(d: *anyopaque) ?*const Dirent;
+const opendir = @import("platform.zig").opendir;
+const closedir = @import("platform.zig").closedir;
+const readdir = @import("platform.zig").readdir;
 
-const Dirent = extern struct {
-    d_ino: u64,
-    d_seekoff: u64,
-    d_reclen: u16,
-    d_namlen: u16,
-    d_type: u8,
-    d_name: [1024]u8,
-};
 
 /// What a crashed session left.
 pub const Recovered = struct {
@@ -76,7 +70,7 @@ fn writeFileAtomic(path: []const u8, parts: []const []const u8) bool {
     var pb: [MAX_PATH + 8]u8 = undefined;
     const tmp = std.fmt.bufPrint(&tb, "{s}.tmp", .{path}) catch return false;
     const zt = zpath(&pb, tmp) orelse return false;
-    const fd = open(zt, 0x0001 | 0x0200 | 0x0400, @as(c_uint, 0o644)); // O_WRONLY|O_CREAT|O_TRUNC
+    const fd = open(zt, @import("platform.zig").output_flags, @as(c_uint, 0o644)); // O_WRONLY|O_CREAT|O_TRUNC
     if (fd < 0) return false;
     var ok = true;
     for (parts) |bytes| {
@@ -93,7 +87,7 @@ fn writeFileAtomic(path: []const u8, parts: []const []const u8) bool {
     _ = close(fd);
     var qb: [MAX_PATH + 8]u8 = undefined;
     const zq = zpath(&qb, path) orelse return false;
-    if (!ok or rename(zt, zq) != 0) {
+    if (!ok or (if (@import("builtin").os.tag == .windows) slab_replace else rename)(zt, zq) != 0) {
         _ = unlink(zt);
         return false;
     }
@@ -127,6 +121,7 @@ fn clearIn(folder: []const u8, pid: c_int) void {
 }
 
 fn alive(pid: c_int) bool {
+    if (@import("builtin").os.tag == .windows) return slab_process_alive(pid) != 0;
     if (pid <= 0) return false;
     if (kill(pid, 0) == 0) return true;
     // EPERM: it exists, and isn't ours to signal.
@@ -163,7 +158,7 @@ fn takeStaleIn(alloc: std.mem.Allocator, folder: []const u8, own: c_int) ?Recove
     var stale: [64]c_int = undefined;
     var n: usize = 0;
     while (readdir(d)) |e| {
-        const name = std.mem.sliceTo(&e.d_name, 0);
+        const name = std.mem.sliceTo(&e.name, 0);
         if (!std.mem.endsWith(u8, name, ".recovery")) continue;
         const pid = std.fmt.parseInt(c_int, name[0 .. name.len - ".recovery".len], 10) catch continue;
         if (pid == own or alive(pid)) continue;

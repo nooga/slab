@@ -369,18 +369,10 @@ fn groupKey(it: *const Item) u64 {
 
 // ── Data ─────────────────────────────────────────────────────────────
 
-const DIR = opaque {};
-const Dirent = extern struct {
-    d_ino: u64,
-    d_seekoff: u64,
-    d_reclen: u16,
-    d_namlen: u16,
-    d_type: u8,
-    d_name: [1024]u8,
-};
-extern fn opendir(path: [*:0]const u8) ?*DIR;
-extern fn readdir(dir: *DIR) ?*Dirent;
-extern fn closedir(dir: *DIR) c_int;
+const DIR = @import("../platform.zig").DIR;
+const opendir = @import("../platform.zig").opendir;
+const readdir = @import("../platform.zig").readdir;
+const closedir = @import("../platform.zig").closedir;
 
 /// Every machine's presets, with the Project and User banks; generated
 /// pack presets (cmi-*, vcsl-*) are listed as the pack's.
@@ -390,7 +382,7 @@ fn scanFactory(alloc: std.mem.Allocator, st: *State) !void {
     const d = opendir("machines") orelse return;
     defer _ = closedir(d);
     while (readdir(d)) |e| {
-        const id = e.d_name[0..e.d_namlen];
+        const id = std.mem.sliceTo(&e.name, 0);
         if (id[0] == '.' or std.mem.eql(u8, id, "lib") or std.mem.eql(u8, id, "raw_fixtures")) continue;
         var pb: [256]u8 = undefined;
         const dir = std.fmt.bufPrint(&pb, "machines/{s}/presets", .{id}) catch continue;

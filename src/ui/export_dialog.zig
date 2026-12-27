@@ -184,7 +184,7 @@ pub fn draw(ui: *Ui, screen: Rect, state: *State, cx: Context, progress: ?Progre
 
     var bar = f.buttons;
     var buf: [160]u8 = undefined;
-    const missing = rangeMissing(cx);
+    const missing = if (@import("builtin").os.tag != .macos and @backingInt(cx.settings.recipe.container) >= 3) "SELECT WAV, AIFF OR FLAC" else rangeMissing(cx);
     const nothing = !cx.settings.recipe.mix and xs.stemCount(&cx.settings.recipe, cx.tracks) == 0;
     const sum = if (missing) |m| m else if (nothing) "NOTHING TO WRITE: TURN ON THE MIX OR SOME STEMS" else summary(&buf, cx);
     summaryText(ui, bar.cutLeft(bar.w - 2 * 76 - 12), sum, if (missing != null or nothing) style.rec else style.text_dim);
@@ -562,7 +562,10 @@ fn formatTab(ui: *Ui, body_in: Rect, cx: Context) void {
 
     dialog.section(ui, &left, "FILE");
     var cont: u8 = @backingInt(rec.container);
-    if (select(ui, &left, "format", "FORMAT", &cont, &FORMATS, .{})) rec.container = @fromBackingInt(@intCast(cont));
+    const formats = if (@import("builtin").os.tag != .macos) FORMATS[0..3] else &FORMATS;
+    const unavailable = cont >= formats.len;
+    if (unavailable) cont = formats.len;
+    if (select(ui, &left, "format", "FORMAT", &cont, formats, .{ .shown = if (unavailable) "UNAVAILABLE" else null })) rec.container = @fromBackingInt(@intCast(cont));
     dialog.hint(ui, &left, FORMAT_ABOUT[cont], LABEL_W);
     if (rec.container == .aac or rec.container == .mp3) {
         _ = select(ui, &left, "kbps", "BITRATE", &rec.aac_kbps, &KBPS, .{});

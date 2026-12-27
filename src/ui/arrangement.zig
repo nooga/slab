@@ -2025,7 +2025,7 @@ fn handleWheel(zone: c.rl.Rectangle, timeline_x0: f32, content_beats: f64, timel
 /// lanes beside them follow). ⌘ leaves it to the header's controls.
 fn handleHeaderWheel(zone: c.rl.Rectangle, m: pane.Mouse) void {
     if (!pane.contains(zone, m.x, m.y) or m.wheel_y == 0) return;
-    if (c.rl.IsKeyDown(c.rl.KEY_LEFT_SUPER) or c.rl.IsKeyDown(c.rl.KEY_RIGHT_SUPER)) return;
+    if (c.commandDown()) return;
     view.scroll_y -= m.wheel_y * 30;
     view.last_scroll = c.rl.GetTime();
 }
@@ -2106,7 +2106,7 @@ fn clampScrollY(content_h: f32, lanes_h: f32) void {
 
 /// Seconds an audio clip spans from `start` for `len` beats.
 fn cmdDown() bool {
-    return c.rl.IsKeyDown(c.rl.KEY_LEFT_SUPER) or c.rl.IsKeyDown(c.rl.KEY_RIGHT_SUPER);
+    return c.commandDown();
 }
 
 /// The length of an audio clip's source in seconds, if it has one.

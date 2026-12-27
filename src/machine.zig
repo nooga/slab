@@ -64,7 +64,7 @@ pub const NoteEvent = extern struct {
 /// instructions (ARMv8 cross-modifying code). Render workers reach new code
 /// only after a semaphore wait, whose exception return already synchronizes.
 pub inline fn codeBarrier() void {
-    asm volatile ("isb" ::: .{ .memory = true });
+    if (@import("builtin").cpu.arch == .aarch64) asm volatile ("isb" ::: .{ .memory = true });
 }
 
 // ── MachineCtx ───────────────────────────────────────────────────────

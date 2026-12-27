@@ -25,19 +25,15 @@ const LIVE_BUCKETS: usize = 1 << 14;
 
 // libc IO — same direct-extern convention as wav.zig / presets.zig (the
 // std.fs surface moved in zig 0.16 and the codebase avoids it for files).
-extern fn open(path: [*:0]const u8, flags: c_int, ...) c_int;
+const open = @import("platform.zig").open;
 extern fn close(fd: c_int) c_int;
-extern fn write(fd: c_int, buf: [*]const u8, count: usize) isize;
-extern fn lseek(fd: c_int, offset: i64, whence: c_int) i64;
+const write = @import("platform.zig").write;
+const lseek = @import("platform.zig").lseek;
 extern fn access(path: [*:0]const u8, mode: c_int) c_int;
 
 const timespec = extern struct { sec: i64, nsec: i64 };
 extern fn nanosleep(req: *const timespec, rem: ?*timespec) c_int;
 
-// macOS fcntl.h values.
-const O_WRONLY: c_int = 0x0001;
-const O_CREAT: c_int = 0x0200;
-const O_TRUNC: c_int = 0x0400;
 const SEEK_SET: c_int = 0;
 
 /// Single-producer / single-consumer lock-free ring of f32. The audio thread
@@ -345,7 +341,7 @@ pub const Recorder = struct {
         @memcpy(zpath[0..self.path_len], self.path_buf[0..self.path_len]);
         zpath[self.path_len] = 0;
 
-        const fd = open(&zpath, O_WRONLY | O_CREAT | O_TRUNC, @as(c_uint, 0o644));
+        const fd = open(&zpath, @import("platform.zig").output_flags, @as(c_uint, 0o644));
         if (fd < 0) return error.OpenFailed;
         self.fd = fd;
         self.data_bytes = 0;
@@ -431,8 +427,7 @@ pub const Recorder = struct {
                 }
                 break;
             }
-            const ts = timespec{ .sec = 0, .nsec = std.time.ns_per_ms };
-            _ = nanosleep(&ts, null);
+            @import("platform.zig").sleepMs(1);
         }
         // Frames still owed when the take stopped: silence, to the end.
         var owed = self.gap.load(.acquire) * self.input.channels();

@@ -10,15 +10,11 @@
 const std = @import("std");
 const wte = @import("wavetable_edit.zig");
 
-extern fn open(path: [*:0]const u8, flags: c_int, ...) c_int;
+const open = @import("platform.zig").open;
 extern fn close(fd: c_int) c_int;
-extern fn write(fd: c_int, buf: [*]const u8, count: usize) isize;
-extern fn mkdir(path: [*:0]const u8, mode: c_uint) c_int;
+const write = @import("platform.zig").write;
+const mkdir = @import("platform.zig").mkdir;
 extern fn access(path: [*:0]const u8, mode: c_int) c_int;
-
-const O_WRONLY: c_int = 1;
-const O_CREAT: c_int = 0x200;
-const O_TRUNC: c_int = 0x400;
 
 const CLM = "<!>2048 00000000 wavetable (slab levels kept)";
 const RATE: u32 = 48_000;
@@ -64,7 +60,7 @@ pub fn save(alloc: std.mem.Allocator, doc: *const wte.Doc, path: []const u8) boo
     defer alloc.free(bytes);
     var zb: [1024]u8 = undefined;
     const z = std.mem.printSentinel(&zb, "{s}", .{path}, 0) catch return false;
-    const fd = open(z.ptr, O_WRONLY | O_CREAT | O_TRUNC, @as(c_uint, 0o644));
+    const fd = open(z.ptr, @import("platform.zig").output_flags, @as(c_uint, 0o644));
     if (fd < 0) return false;
     defer _ = close(fd);
     var done: usize = 0;

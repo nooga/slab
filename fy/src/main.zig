@@ -1,5 +1,9 @@
 const std = @import("std");
 const builtin = @import("builtin");
+const X86 = @import("x86.zig");
+const win = @import("windows.zig");
+const windows = builtin.os.tag == .windows;
+const x86 = builtin.cpu.arch == .x86_64 and (builtin.os.tag == .linux or windows);
 const darwin = builtin.os.tag == .macos;
 const c_headers = @import("c"); // src/c.h, translated by build.zig
 const darwin_c = if (darwin) c_headers else struct {};
@@ -14,6 +18,37 @@ const Dsp = @import("dsp.zig");
 const Dsp2 = @import("dsp2.zig");
 
 extern fn __clear_cache(start: usize, end: usize) callconv(.c) void;
+
+// On Linux ARM64, complete the instruction invalidations with a second
+// DSB before any core fetches the new code. Do the maintenance explicitly
+// even in guests that advertise cache coherence through CTR_EL0.
+fn publishCode(start: usize, end: usize) void {
+    if (windows) return win.publish(start, end);
+    if (x86) return;
+    if (builtin.os.tag != .linux) return __clear_cache(start, end);
+    const ctr = asm volatile ("mrs %[ctr], ctr_el0"
+        : [ctr] "=r" (-> usize),
+    );
+    const dc = @as(usize, 4) << @intCast((ctr >> 16) & 15);
+    const ic = @as(usize, 4) << @intCast(ctr & 15);
+    var addr = start & ~(dc - 1);
+    while (addr < end) : (addr += dc) {
+        asm volatile ("dc cvau, %[addr]"
+            :
+            : [addr] "r" (addr),
+            : .{ .memory = true });
+    }
+    asm volatile ("dsb ish" ::: .{ .memory = true });
+    addr = start & ~(ic - 1);
+    while (addr < end) : (addr += ic) {
+        asm volatile ("ic ivau, %[addr]"
+            :
+            : [addr] "r" (addr),
+            : .{ .memory = true });
+    }
+    asm volatile ("dsb ish" ::: .{ .memory = true });
+    asm volatile ("isb" ::: .{ .memory = true });
+}
 
 /// Blocking lock for control-side coordination (hot-patch servers, caches).
 /// Zig 0.16 removed `std.Thread.Mutex` in favour of `std.Io.Mutex`, which
@@ -287,111 +322,43 @@ pub const Fy = struct {
         }
     }
 
+    const StackPtr = [*]align(std.heap.page_size_min) u8;
+
+    fn guardedStack(pages: usize, top: *usize) StackPtr {
+        const page = std.heap.pageSize();
+        const usable = pages * page;
+        if (windows) {
+            const ptr = win.reserve(usable + 2 * page) catch @panic("failed to reserve fy stack");
+            win.commit(ptr + page, usable);
+            top.* = @intFromPtr(ptr) + page + usable;
+            return ptr;
+        }
+        const raw = c_headers.mmap(null, usable + 2 * page, c_headers.PROT_NONE, c_headers.MAP_PRIVATE | c_headers.MAP_ANON, -1, 0);
+        if (raw == c_headers.MAP_FAILED) @panic("failed to allocate fy stack");
+        const ptr: StackPtr = @ptrCast(@alignCast(raw));
+        if (c_headers.mprotect(@ptrCast(ptr + page), usable, c_headers.PROT_READ | c_headers.PROT_WRITE) != 0)
+            @panic("failed to protect fy stack");
+        top.* = @intFromPtr(ptr) + page + usable;
+        return ptr;
+    }
+
     fn initStacks(self: *Fy) void {
-        const page = std.heap.page_size_min;
-        // Data stack: [guard page][usable pages][guard page]
-        {
-            const usable = DATA_STACK_PAGES * page;
-            const total = usable + 2 * page;
-            if (darwin) {
-                const raw = darwin_c.mmap(null, total, darwin_c.PROT_NONE, darwin_c.MAP_PRIVATE | darwin_c.MAP_ANON, -1, 0);
-                if (raw == darwin_c.MAP_FAILED) @panic("failed to allocate data stack");
-                const ptr: [*]align(page) u8 = @ptrCast(@alignCast(raw));
-                if (darwin_c.mprotect(@ptrCast(ptr + page), usable, darwin_c.PROT_READ | darwin_c.PROT_WRITE) != 0)
-                    @panic("failed to protect data stack");
-                self.data_stack_mem = ptr;
-                self.data_stack_top = @intFromPtr(ptr) + page + usable;
-            } else {
-                const flags: std.posix.MAP = .{ .TYPE = .PRIVATE, .ANONYMOUS = true };
-                const mem = std.posix.mmap(null, total, std.posix.PROT.NONE, flags, -1, 0) catch
-                    @panic("failed to allocate data stack");
-                const usable_ptr: [*]align(page) u8 = @alignCast(mem.ptr + page);
-                const usable_slice: []align(page) u8 = usable_ptr[0..usable];
-                std.posix.mprotect(usable_slice, .{ .READ = true, .WRITE = true }) catch
-                    @panic("failed to protect data stack");
-                self.data_stack_mem = mem.ptr;
-                self.data_stack_top = @intFromPtr(mem.ptr) + page + usable;
-            }
-        }
-        // Macro data stack: [guard page][usable pages][guard page]
-        {
-            const usable = MACRO_STACK_PAGES * page;
-            const total = usable + 2 * page;
-            if (darwin) {
-                const raw = darwin_c.mmap(null, total, darwin_c.PROT_NONE, darwin_c.MAP_PRIVATE | darwin_c.MAP_ANON, -1, 0);
-                if (raw == darwin_c.MAP_FAILED) @panic("failed to allocate macro data stack");
-                const ptr: [*]align(page) u8 = @ptrCast(@alignCast(raw));
-                if (darwin_c.mprotect(@ptrCast(ptr + page), usable, darwin_c.PROT_READ | darwin_c.PROT_WRITE) != 0)
-                    @panic("failed to protect macro data stack");
-                self.macro_data_stack_mem = ptr;
-                self.macro_data_stack_top = @intFromPtr(ptr) + page + usable;
-            } else {
-                const flags: std.posix.MAP = .{ .TYPE = .PRIVATE, .ANONYMOUS = true };
-                const mem = std.posix.mmap(null, total, std.posix.PROT.NONE, flags, -1, 0) catch
-                    @panic("failed to allocate macro data stack");
-                const usable_ptr: [*]align(page) u8 = @alignCast(mem.ptr + page);
-                const usable_slice: []align(page) u8 = usable_ptr[0..usable];
-                std.posix.mprotect(usable_slice, .{ .READ = true, .WRITE = true }) catch
-                    @panic("failed to protect macro data stack");
-                self.macro_data_stack_mem = mem.ptr;
-                self.macro_data_stack_top = @intFromPtr(mem.ptr) + page + usable;
-            }
-        }
-        // Tramp stack: [guard page][usable pages][guard page]
-        {
-            const usable = TRAMP_STACK_PAGES * page;
-            const total = usable + 2 * page;
-            if (darwin) {
-                const raw = darwin_c.mmap(null, total, darwin_c.PROT_NONE, darwin_c.MAP_PRIVATE | darwin_c.MAP_ANON, -1, 0);
-                if (raw == darwin_c.MAP_FAILED) @panic("failed to allocate tramp stack");
-                const ptr: [*]align(page) u8 = @ptrCast(@alignCast(raw));
-                if (darwin_c.mprotect(@ptrCast(ptr + page), usable, darwin_c.PROT_READ | darwin_c.PROT_WRITE) != 0)
-                    @panic("failed to protect tramp stack");
-                self.tramp_stack_mem = ptr;
-                self.tramp_stack_top = @intFromPtr(ptr) + page + usable;
-            } else {
-                const flags: std.posix.MAP = .{ .TYPE = .PRIVATE, .ANONYMOUS = true };
-                const mem = std.posix.mmap(null, total, std.posix.PROT.NONE, flags, -1, 0) catch
-                    @panic("failed to allocate tramp stack");
-                const usable_ptr: [*]align(page) u8 = @alignCast(mem.ptr + page);
-                const usable_slice: []align(page) u8 = usable_ptr[0..usable];
-                std.posix.mprotect(usable_slice, .{ .READ = true, .WRITE = true }) catch
-                    @panic("failed to protect tramp stack");
-                self.tramp_stack_mem = mem.ptr;
-                self.tramp_stack_top = @intFromPtr(mem.ptr) + page + usable;
-            }
-        }
+        self.data_stack_mem = guardedStack(DATA_STACK_PAGES, &self.data_stack_top);
+        self.macro_data_stack_mem = guardedStack(MACRO_STACK_PAGES, &self.macro_data_stack_top);
+        self.tramp_stack_mem = guardedStack(TRAMP_STACK_PAGES, &self.tramp_stack_top);
     }
 
     fn deinitStacks(self: *Fy) void {
-        const page = std.heap.page_size_min;
-        if (self.data_stack_mem) |ptr| {
-            const total = DATA_STACK_PAGES * page + 2 * page;
-            if (darwin) {
-                _ = darwin_c.munmap(ptr, total);
-            } else {
-                const slice: []align(page) u8 = @alignCast(ptr[0..total]);
-                std.posix.munmap(slice);
-            }
+        const page = std.heap.pageSize();
+        if (windows) {
+            if (self.data_stack_mem) |ptr| win.release(ptr);
+            if (self.macro_data_stack_mem) |ptr| win.release(ptr);
+            if (self.tramp_stack_mem) |ptr| win.release(ptr);
+            return;
         }
-        if (self.macro_data_stack_mem) |ptr| {
-            const total = MACRO_STACK_PAGES * page + 2 * page;
-            if (darwin) {
-                _ = darwin_c.munmap(ptr, total);
-            } else {
-                const slice: []align(page) u8 = @alignCast(ptr[0..total]);
-                std.posix.munmap(slice);
-            }
-        }
-        if (self.tramp_stack_mem) |ptr| {
-            const total = TRAMP_STACK_PAGES * page + 2 * page;
-            if (darwin) {
-                _ = darwin_c.munmap(ptr, total);
-            } else {
-                const slice: []align(page) u8 = @alignCast(ptr[0..total]);
-                std.posix.munmap(slice);
-            }
-        }
+        if (self.data_stack_mem) |ptr| _ = c_headers.munmap(ptr, (DATA_STACK_PAGES + 2) * page);
+        if (self.macro_data_stack_mem) |ptr| _ = c_headers.munmap(ptr, (MACRO_STACK_PAGES + 2) * page);
+        if (self.tramp_stack_mem) |ptr| _ = c_headers.munmap(ptr, (TRAMP_STACK_PAGES + 2) * page);
     }
 
     fn deinitUserWords(self: *Fy) void {
@@ -1290,7 +1257,7 @@ pub const Fy = struct {
 
     pub const Dsp2RawRepeatedCaller = struct {
         fy: *Fy,
-        entry: *const fn () Value,
+        entry: *const fn () callconv(.c) Value,
         slots: *Dsp2RawRepeatedSlots,
         arg_count: usize,
 
@@ -1460,7 +1427,7 @@ pub const Fy = struct {
         const word = self.userWords.get(name) orelse return null;
         if (word.image_addr) |addr| {
             if (word.image_len == 0) return null;
-            const ptr: [*]const u32 = @ptrFromInt(addr);
+            const ptr: [*]const u32 = @ptrFromInt(X86.source(addr));
             return ptr[0..word.image_len];
         }
         if (word.code.len > 0) return word.code;
@@ -1584,7 +1551,7 @@ pub const Fy = struct {
         const executable = self.image.linkRun(wrapper_code);
         self.fyalloc.free(wrapper_code);
 
-        const fun: *const fn () Value = @ptrCast(@alignCast(executable));
+        const fun: *const fn () callconv(.c) Value = @ptrCast(@alignCast(executable));
         return .{
             .fy = self,
             .entry = fun,
@@ -2014,7 +1981,7 @@ pub const Fy = struct {
         self.fyalloc.free(wrapper_code);
 
         Builtins.fyPtr = @intFromPtr(self);
-        const fun: *const fn () Value = @ptrCast(@alignCast(executable));
+        const fun: *const fn () callconv(.c) Value = @ptrCast(@alignCast(executable));
         return fun();
     }
 
@@ -2026,7 +1993,7 @@ pub const Fy = struct {
         const source_addr = word.image_addr orelse return error.UnknownWord;
         if (word.image_len == 0) return error.UnknownWord;
 
-        const source_ptr: [*]const u32 = @ptrFromInt(source_addr);
+        const source_ptr: [*]const u32 = @ptrFromInt(X86.source(source_addr));
         const source_code = source_ptr[0..word.image_len];
 
         var scalar_code = compat.ArrayList(u32).init(self.fyalloc);
@@ -2072,7 +2039,7 @@ pub const Fy = struct {
         self.fyalloc.free(wrapper_code);
 
         Builtins.fyPtr = @intFromPtr(self);
-        const fun: *const fn () Value = @ptrCast(@alignCast(executable));
+        const fun: *const fn () callconv(.c) Value = @ptrCast(@alignCast(executable));
         return fun();
     }
 
@@ -2143,7 +2110,7 @@ pub const Fy = struct {
         self.fyalloc.free(wrapper_code);
 
         Builtins.fyPtr = @intFromPtr(self);
-        const fun: *const fn () Value = @ptrCast(@alignCast(executable));
+        const fun: *const fn () callconv(.c) Value = @ptrCast(@alignCast(executable));
         return fun();
     }
 
@@ -2235,7 +2202,7 @@ pub const Fy = struct {
         const executable = self.image.linkRun(wrapper_code);
         self.fyalloc.free(wrapper_code);
 
-        const fun: *const fn () Value = @ptrCast(@alignCast(executable));
+        const fun: *const fn () callconv(.c) Value = @ptrCast(@alignCast(executable));
         return .{
             .fy = self,
             .entry = fun,
@@ -2316,7 +2283,7 @@ pub const Fy = struct {
         const executable = self.image.linkRun(wrapper_code);
         self.fyalloc.free(wrapper_code);
 
-        const fun: *const fn () Value = @ptrCast(@alignCast(executable));
+        const fun: *const fn () callconv(.c) Value = @ptrCast(@alignCast(executable));
         var n_args: usize = 0;
         for (used, 0..) |u, r| if (u) {
             n_args = r + 1;
@@ -2389,7 +2356,7 @@ pub const Fy = struct {
         const source_addr = word.image_addr orelse return error.UnknownWord;
         if (word.image_len == 0) return error.UnknownWord;
 
-        const source_ptr: [*]const u32 = @ptrFromInt(source_addr);
+        const source_ptr: [*]const u32 = @ptrFromInt(X86.source(source_addr));
         const source_code = source_ptr[0..word.image_len];
 
         var scalar_code = compat.ArrayList(u32).init(self.fyalloc);
@@ -2406,7 +2373,7 @@ pub const Fy = struct {
         const source_addr = word.image_addr orelse return error.UnknownWord;
         if (word.image_len == 0) return error.UnknownWord;
 
-        const source_ptr: [*]const u32 = @ptrFromInt(source_addr);
+        const source_ptr: [*]const u32 = @ptrFromInt(X86.source(source_addr));
         const source_code = source_ptr[0..word.image_len];
 
         var scalar_code = compat.ArrayList(u32).init(self.fyalloc);
@@ -2425,7 +2392,7 @@ pub const Fy = struct {
         const source_addr = word.image_addr orelse return error.UnknownWord;
         if (word.image_len == 0) return error.UnknownWord;
 
-        const source_ptr: [*]const u32 = @ptrFromInt(source_addr);
+        const source_ptr: [*]const u32 = @ptrFromInt(X86.source(source_addr));
         const source_code = source_ptr[0..word.image_len];
 
         var scalar_code = compat.ArrayList(u32).init(self.fyalloc);
@@ -2471,7 +2438,7 @@ pub const Fy = struct {
         self.fyalloc.free(wrapper_code);
 
         Builtins.fyPtr = @intFromPtr(self);
-        const fun: *const fn () f64 = @ptrCast(@alignCast(executable));
+        const fun: *const fn () callconv(.c) f64 = @ptrCast(@alignCast(executable));
         return fun();
     }
 
@@ -2481,7 +2448,7 @@ pub const Fy = struct {
         const source_addr = word.image_addr orelse return error.UnknownWord;
         if (word.image_len == 0) return error.UnknownWord;
 
-        const source_ptr: [*]const u32 = @ptrFromInt(source_addr);
+        const source_ptr: [*]const u32 = @ptrFromInt(X86.source(source_addr));
         const source_code = source_ptr[0..word.image_len];
 
         var scalar_code = compat.ArrayList(u32).init(self.fyalloc);
@@ -2498,7 +2465,7 @@ pub const Fy = struct {
         const source_addr = word.image_addr orelse return error.UnknownWord;
         if (word.image_len == 0) return error.UnknownWord;
 
-        const source_ptr: [*]const u32 = @ptrFromInt(source_addr);
+        const source_ptr: [*]const u32 = @ptrFromInt(X86.source(source_addr));
         const source_code = source_ptr[0..word.image_len];
 
         var scalar_code = compat.ArrayList(u32).init(self.fyalloc);
@@ -2818,15 +2785,10 @@ pub const Fy = struct {
             fy_inst.heap.gc(stack_ptr, stack_base);
         }
 
-        fn doIf(f: Value, pred: Value) callconv(.c) void {
-            if (pred == 0) return;
+        fn resolveIf(f: Value, pred: Value) callconv(.c) Value {
+            if (pred == 0) return 0;
             const callable = resolveCallable(f);
-            if (isInt(callable)) {
-                const ptr: usize = @intCast(getInt(callable));
-                if (ptr == 0) return;
-                const fun: *const fn () Value = @ptrFromInt(ptr);
-                _ = fun();
-            }
+            return if (isInt(callable)) callable else 0;
         }
 
         // cond: auto-managed multi-way conditional
@@ -2933,14 +2895,37 @@ pub const Fy = struct {
         }
 
         // FFI: dl-open (path -- handle)
+        // Windows and static Linux builds cannot dlopen libSystem. Resolve the math
+        // imports used by Slab's existing fy sources from the linked libc.
+        const LinkedMath = struct {
+            var handle: u8 = 0;
+            extern "c" fn sin(f64) f64;
+            extern "c" fn cosh(f64) f64;
+            extern "c" fn sqrt(f64) f64;
+            extern "c" fn pow(f64, f64) f64;
+            extern "c" fn log2(f64) f64;
+            extern "c" fn exp2(f64) f64;
+            extern "c" fn round(f64) f64;
+
+            fn symbol(name: []const u8) Value {
+                inline for (.{ "sin", "cosh", "sqrt", "pow", "log2", "exp2", "round" }) |key| {
+                    if (std.mem.eql(u8, name, key)) return makeInt(@intCast(@intFromPtr(&@field(LinkedMath, key))));
+                }
+                return makeInt(0);
+            }
+        };
+
         fn dlOpen(path: Value) callconv(.c) Value {
             const fy = @as(*Fy, @ptrFromInt(fyPtr));
             if (!isStr(path) or (fy.heap.typeOf(path) orelse Heap.ObjType.String) != .String) runtimeError("dl-open expects string path");
             const p = fy.heap.getString(path);
+            if (!darwin and std.mem.eql(u8, p, "/usr/lib/libSystem.B.dylib"))
+                return makeInt(@intCast(@intFromPtr(&LinkedMath.handle)));
             const cbuf = allocCStr(fy.fyalloc, p) catch runtimeError("out of memory");
             defer fy.fyalloc.free(cbuf);
-            const handle = posix_dl.dlopen(@ptrCast(cbuf.ptr), posix_dl.RTLD_NOW);
+            const handle = if (windows) win.LoadLibraryA(@ptrCast(cbuf.ptr)) else posix_dl.dlopen(@ptrCast(cbuf.ptr), posix_dl.RTLD_NOW);
             if (handle == null) {
+                if (windows) return makeInt(0);
                 const err = posix_dl.dlerror();
                 if (err != null) {
                     const msg: [*:0]const u8 = @ptrCast(err);
@@ -2960,9 +2945,10 @@ pub const Fy = struct {
             const h: usize = @intCast(getInt(handle_v));
             const p: ?*anyopaque = @ptrFromInt(h);
             const s = fy.heap.getString(sym);
+            if (!darwin and h == @intFromPtr(&LinkedMath.handle)) return LinkedMath.symbol(s);
             const cs = allocCStr(fy.fyalloc, s) catch runtimeError("out of memory");
             defer fy.fyalloc.free(cs);
-            const f = posix_dl.dlsym(p, @ptrCast(cs.ptr));
+            const f = if (windows) win.GetProcAddress(p, @ptrCast(cs.ptr)) else posix_dl.dlsym(p, @ptrCast(cs.ptr));
             if (f == null) return makeInt(0);
             const addr: usize = @intFromPtr(f);
             return makeInt(@as(i64, @intCast(addr)));
@@ -2973,7 +2959,8 @@ pub const Fy = struct {
             if (!isInt(handle_v)) runtimeError("dl-close expects handle int");
             const h: usize = @intCast(getInt(handle_v));
             const p: ?*anyopaque = @ptrFromInt(h);
-            _ = posix_dl.dlclose(p);
+            if (!darwin and h == @intFromPtr(&LinkedMath.handle)) return makeInt(0);
+            _ = if (windows) win.FreeLibrary(p) else posix_dl.dlclose(p);
             return makeInt(0);
         }
 
@@ -3037,7 +3024,7 @@ pub const Fy = struct {
                 runtimeError("with-cstr: callable did not resolve to pointer");
             }
             const fptr: usize = @intCast(getInt(fptr_val));
-            const Fun = *const fn (usize) usize;
+            const Fun = *const fn (usize) callconv(.c) usize;
             const fun: Fun = @ptrFromInt(fptr);
             const res = fun(@intFromPtr(p));
             c_std.free(mem);
@@ -3121,7 +3108,7 @@ pub const Fy = struct {
             if ((a & TAG_MASK) != TAG_INT) runtimeError("ccall1pac expects integer/pointer argument");
             const faddr: usize = @intCast(getInt(fptr));
             const arg0: usize = @intCast(getInt(a));
-            const Fun = *const fn (usize) usize;
+            const Fun = *const fn (usize) callconv(.c) usize;
             const fun: Fun = @ptrFromInt(faddr);
             const res = fun(arg0);
             return makeInt(@as(i64, @intCast(res)));
@@ -3626,8 +3613,10 @@ pub const Fy = struct {
                 Asm.ret,
             };
             const buf = fy.fyalloc.dupe(u32, code[0..]) catch runtimeError("out of memory");
-            const fnptr = fy.jit(buf) catch runtimeError("jit adapt2 failed");
-            const addr: usize = @intFromPtr(fnptr.call);
+            const entry = fy.image.linkArgs(buf, 5);
+            fy.image.flushPending();
+            fy.fyalloc.free(buf);
+            const addr = @intFromPtr(entry.ptr);
             const typed: *const fn (usize, Value, Value, Value, Value) callconv(.c) Value = @ptrFromInt(addr);
             adapt2 = typed;
             return typed;
@@ -3958,8 +3947,19 @@ pub const Fy = struct {
         },
         // ... f -- f(...)
         .{ "do", Word{ .code = &[_]u32{ Asm.@".pop x0", Asm.CALLSLOT, Asm.@"asr x0, x0, #2", Asm.@"blr Xn"(0) }, .c = 0, .p = 0, .callSlot0 = &Builtins.resolveCallable } },
-        // ... ft -- ft(...) | ...
-        .{ "do?", fnToWord(Builtins.doIf) },
+        // A quote runs in the caller's fy register frame, including x21.
+        .{ "do?", Word{
+            .code = &[_]u32{
+                Asm.@".pop x0, x1",
+                Asm.CALLSLOT,
+                Asm.@"asr x0, x0, #2",
+                Asm.@"cbz Xn, offset"(0, 2),
+                Asm.@"blr Xn"(0),
+            },
+            .c = 2,
+            .p = 0,
+            .callSlot0 = &Builtins.resolveIf,
+        } },
         // ... c ft ff -- ft(...) | ff(...)
         .{
             "ifte",
@@ -4662,7 +4662,7 @@ pub const Fy = struct {
                             const saved = Builtins.compilerPtr;
                             Builtins.compilerPtr = @intFromPtr(self);
                             self.fy.image.flushPending(); // a macro may be newly linked
-                            const macro_fn: *const fn () Value = @ptrFromInt(addr);
+                            const macro_fn: *const fn () callconv(.c) Value = @ptrFromInt(addr);
                             _ = macro_fn();
                             Builtins.compilerPtr = saved;
                         } else {
@@ -5094,6 +5094,10 @@ pub const Fy = struct {
 
             // Struct return via x8: caller provides buffer pointer under args on stack
             const is_struct_ret = ret_part.len > 0 and ret_part[0] == 'S';
+            if (windows and (is_struct_ret or n_args > 8)) {
+                self.setError("bind: Win64 supports up to eight scalar arguments and scalar returns", .{});
+                return Error.UnknownWord;
+            }
             if (is_struct_ret) {
                 try self.emit(Asm.@".rpush Xn"(20)); // save callee-saved x20
             }
@@ -5165,12 +5169,12 @@ pub const Fy = struct {
             for (args_part, 0..) |arg_type, idx| {
                 switch (arg_type) {
                     'i', '4', 'p', 's', 'S' => {
-                        target_regs[idx] = int_reg;
+                        target_regs[idx] = if (windows) @intCast(idx) else int_reg;
                         is_float_arg[idx] = false;
                         int_reg += 1;
                     },
                     'f', 'd' => {
-                        target_regs[idx] = float_reg;
+                        target_regs[idx] = if (windows) @intCast(idx) else float_reg;
                         is_float_arg[idx] = true;
                         float_reg += 1;
                     },
@@ -5185,7 +5189,8 @@ pub const Fy = struct {
             // registers (safe because each gets a unique sequential xN).
             // Float args need a temp x reg for the fmov step.
             var float_temps: [12]u5 = undefined;
-            var next_temp: u5 = 9;
+            // Win64 uses x8..x15 for up to eight temporaries. x16 holds the callee.
+            var next_temp: u5 = if (windows) 8 else 9;
             var i: usize = n_args;
             while (i > 0) {
                 i -= 1;
@@ -5195,6 +5200,7 @@ pub const Fy = struct {
                     next_temp += 1;
                 } else {
                     try self.emit(Asm.@".pop Xn"(target_regs[i]));
+                    if (windows) try self.emit(Asm.@"asr Xn, Xn, #2"(target_regs[i]));
                 }
             }
 
@@ -5218,6 +5224,8 @@ pub const Fy = struct {
                     },
                     else => {},
                 }
+                if (windows and arg_idx >= 4 and is_float_arg[arg_idx])
+                    try self.emit(Asm.@"fmov Xd, Dn"(target_regs[arg_idx], target_regs[arg_idx]));
             }
 
             // Struct return: pop buffer ptr from stack into x20, set x8
@@ -5237,7 +5245,8 @@ pub const Fy = struct {
                 // Struct return: x20 has the buffer ptr (callee-saved, survived blr)
                 try self.emit(Asm.@"mov Xd, Xn"(0, 20)); // x0 = struct ptr
             } else if (ret_part[0] == 'i' or ret_part[0] == 'p') {
-                // x0 already has the return value
+                // Tag the raw Win64 integer or pointer before pushing it.
+                if (windows) try self.emit(Asm.@"lsl Xn, Xn, #2"(0));
             } else if (ret_part[0] == 'f') {
                 try self.emit(Asm.@"fcvt Dd, Sn"(0, 0));
                 try self.emit(Asm.@"fmov Xd, Dn"(0, 0));
@@ -5321,6 +5330,10 @@ pub const Fy = struct {
                 }
             }
 
+            if (windows and args_part.len > 8) {
+                self.setError("callback: Win64 supports up to eight arguments", .{});
+                return Error.UnknownWord;
+            }
             // Allocate a private data stack for this callback (thread-safe).
             // Each callback gets its own stack so it can be called from any thread
             // (e.g., audio callback thread) without corrupting the main fy data stack.
@@ -5355,7 +5368,11 @@ pub const Fy = struct {
             // C integer args arrive in x0-x7, float args in s0-s7/d0-d7
             var int_reg: u5 = 0;
             var float_reg: u5 = 0;
-            for (args_part) |arg_type| {
+            for (args_part, 0..) |arg_type, idx| {
+                if (windows) {
+                    int_reg = @intCast(idx);
+                    float_reg = @intCast(idx);
+                }
                 switch (arg_type) {
                     'i', 'p', '4' => {
                         // Tag C integer as fy integer before pushing to fy stack
@@ -5425,7 +5442,7 @@ pub const Fy = struct {
 
             // Link trampoline into JIT image
             const tramp_code = tramp.toOwnedSlice() catch return Error.OutOfMemory;
-            const tramp_entry = self.fy.image.link(tramp_code);
+            const tramp_entry = self.fy.image.linkArgs(tramp_code, args_part.len);
             const tramp_fptr: u64 = @intCast(@intFromPtr(tramp_entry.ptr));
             self.fy.fyalloc.free(tramp_code);
 
@@ -5467,7 +5484,7 @@ pub const Fy = struct {
         fn fileExists(alloc: std.mem.Allocator, path: []const u8) bool {
             const z = alloc.dupeSentinel(u8, path, 0) catch return false;
             defer alloc.free(z);
-            return std.c.access(z, 0) == 0;
+            return if (windows) c_headers._access(z, 0) == 0 else std.c.access(z, 0) == 0;
         }
 
         /// Get directory part of a path (everything before the last '/')
@@ -5642,7 +5659,7 @@ pub const Fy = struct {
             const body_exe = self.fy.image.linkRun(body_code);
             self.fy.fyalloc.free(body_code);
             Builtins.fyPtr = @intFromPtr(self.fy);
-            const body_fn: *const fn () Value = @ptrCast(@alignCast(body_exe));
+            const body_fn: *const fn () callconv(.c) Value = @ptrCast(@alignCast(body_exe));
             const value: u64 = @bitCast(body_fn());
             const v: Value = @bitCast(value);
             const dspc: ?DspConst = exact orelse if (isFloat(v))
@@ -5832,7 +5849,7 @@ pub const Fy = struct {
                 code_len - USER_WORD_PROLOGUE_INSTRS - USER_WORD_EPILOGUE_INSTRS
             else
                 0;
-            const body_addr = if (body_len > 0) entry_addr + USER_WORD_PROLOGUE_INSTRS * @sizeOf(u32) else 0;
+            const body_addr = if (body_len > 0) X86.source(entry_addr) + USER_WORD_PROLOGUE_INSTRS * @sizeOf(u32) else 0;
             self.fy.fyalloc.free(code);
 
             const final_name = if (self.namespace) |ns| blk: {
@@ -6469,7 +6486,7 @@ pub const Fy = struct {
                 code_len - USER_WORD_PROLOGUE_INSTRS - USER_WORD_EPILOGUE_INSTRS
             else
                 0;
-            const body_addr = if (body_len > 0) entry_addr + USER_WORD_PROLOGUE_INSTRS * @sizeOf(u32) else 0;
+            const body_addr = if (body_len > 0) X86.source(entry_addr) + USER_WORD_PROLOGUE_INSTRS * @sizeOf(u32) else 0;
             self.fy.fyalloc.free(code);
 
             const final_name = if (self.namespace) |ns| blk: {
@@ -7145,7 +7162,7 @@ pub const Fy = struct {
                             code_len - USER_WORD_PROLOGUE_INSTRS - USER_WORD_EPILOGUE_INSTRS
                         else
                             0;
-                        const body_addr = if (body_len > 0) entry_addr + USER_WORD_PROLOGUE_INSTRS * @sizeOf(u32) else 0;
+                        const body_addr = if (body_len > 0) X86.source(entry_addr) + USER_WORD_PROLOGUE_INSTRS * @sizeOf(u32) else 0;
                         self.fy.fyalloc.free(code);
 
                         // Apply namespace prefix for import (e.g., "raylib:" → "raylib:word")
@@ -7531,7 +7548,7 @@ pub const Fy = struct {
                                 const saved = Builtins.compilerPtr;
                                 Builtins.compilerPtr = @intFromPtr(self);
                                 self.fy.image.flushPending(); // a macro may be newly linked
-                                const macro_fn: *const fn () Value = @ptrFromInt(addr);
+                                const macro_fn: *const fn () callconv(.c) Value = @ptrFromInt(addr);
                                 _ = macro_fn();
                                 Builtins.compilerPtr = saved;
                                 continue;
@@ -7594,7 +7611,6 @@ pub const Fy = struct {
 
     const Image = struct {
         mem: []align(std.heap.page_size_min) u8, // full reserved range
-        committed: usize, // bytes that are usable (multiple of page_size)
         end: usize, // write cursor (bytes written so far)
         rwx: bool = false, // darwin: the range is mapped RWX (once, not per link)
         // While hold > 0, link() leaves the icache alone and widens the
@@ -7610,71 +7626,51 @@ pub const Fy = struct {
         const RESERVE_SIZE: usize = 64 * 1024 * 1024;
 
         fn init() !Image {
-            if (darwin) {
-                // Map full range as RW + MAP_JIT. macOS demand-pages so no physical
-                // memory is committed until touched. The base address is stable forever.
-                const raw = darwin_c.mmap(null, RESERVE_SIZE, darwin_c.PROT_READ | darwin_c.PROT_WRITE, darwin_c.MAP_PRIVATE | darwin_c.MAP_ANON | darwin_c.MAP_JIT, -1, 0);
-                if (raw == darwin_c.MAP_FAILED) return error.OutOfMemory;
-                const ptr_any: ?*anyopaque = @ptrCast(raw);
-                const ptr_page: [*]align(std.heap.page_size_min) u8 = @ptrCast(@alignCast(ptr_any));
-                const mem: []align(std.heap.page_size_min) u8 = ptr_page[0..RESERVE_SIZE];
-                return Image{ .mem = mem, .committed = RESERVE_SIZE, .end = 0 };
+            if (builtin.cpu.arch != .aarch64 and !x86) @compileError("fy requires ARM64 or Linux/Windows x86_64");
+            if (x86 and !X86.supported()) @panic("fy x86-64 requires SSE4.1, AVX and FMA3");
+            if (windows) {
+                const mem = try win.reserve(RESERVE_SIZE);
+                return .{ .mem = mem[0..RESERVE_SIZE], .end = 0 };
             }
-            const flags: std.posix.MAP = .{ .TYPE = .PRIVATE, .ANONYMOUS = true };
-            const mem = try std.posix.mmap(null, RESERVE_SIZE, std.posix.PROT.NONE, flags, -1, 0);
-            // Commit the first page as RW
-            const first_page: []align(std.heap.page_size_min) u8 = mem[0..std.heap.page_size_min];
-            try std.posix.mprotect(first_page, std.posix.PROT.READ | std.posix.PROT.WRITE);
-            return Image{
-                .mem = mem,
-                .committed = std.heap.page_size_min,
-                .end = 0,
-            };
+            const flags = c_headers.MAP_PRIVATE | c_headers.MAP_ANON | (if (darwin) c_headers.MAP_JIT else 0);
+            const raw = c_headers.mmap(null, RESERVE_SIZE, c_headers.PROT_READ | c_headers.PROT_WRITE, flags, -1, 0);
+            if (raw == c_headers.MAP_FAILED) return error.OutOfMemory;
+            const ptr: [*]align(std.heap.page_size_min) u8 = @ptrCast(@alignCast(raw));
+            return Image{ .mem = ptr[0..RESERVE_SIZE], .end = 0 };
         }
 
         fn deinit(self: *Image) void {
-            if (darwin) {
-                _ = darwin_c.munmap(self.mem.ptr, RESERVE_SIZE);
-            } else {
-                std.posix.munmap(self.mem);
-            }
+            if (windows) return win.release(self.mem.ptr);
+            _ = c_headers.munmap(self.mem.ptr, self.mem.len);
         }
 
-        // Commit one more page within the reserved range. Base address never changes.
-        fn grow(self: *Image) !void {
-            if (self.committed >= RESERVE_SIZE) return error.OutOfMemory;
-            if (darwin) {
-                const next: ?*anyopaque = @ptrCast(self.mem.ptr + self.committed);
-                if (darwin_c.mprotect(next, std.heap.page_size_min, darwin_c.PROT_READ | darwin_c.PROT_WRITE) != 0)
-                    return error.OutOfMemory;
-            } else {
-                const next_ptr: [*]align(std.heap.page_size_min) u8 = @alignCast(self.mem.ptr + self.committed);
-                const next_page: []align(std.heap.page_size_min) u8 = next_ptr[0..std.heap.page_size_min];
-                try std.posix.mprotect(next_page, std.posix.PROT.READ | std.posix.PROT.WRITE);
-            }
-            self.committed += std.heap.page_size_min;
-        }
-
+        // Linux and Windows change permissions process-wide. Only modify unpublished
+        // images with no active callers. mprotect rounds up to whole pages.
         fn protect(self: *Image, executable: bool) !void {
-            if (darwin) return; // No-op; use pthread_jit_write_protect_np
-            const committed_slice: []align(std.heap.page_size_min) u8 = @alignCast(self.mem[0..self.committed]);
-            if (executable) {
-                try std.posix.mprotect(committed_slice, std.posix.PROT.READ | std.posix.PROT.EXEC);
-            } else {
-                try std.posix.mprotect(committed_slice, std.posix.PROT.READ | std.posix.PROT.WRITE);
-            }
+            if (darwin or self.end == 0) return;
+            if (windows) return win.protect(self.mem.ptr, self.end, executable);
+            const mode: c_int = if (executable) c_headers.PROT_EXEC else c_headers.PROT_WRITE;
+            if (c_headers.mprotect(self.mem.ptr, self.end, c_headers.PROT_READ | mode) != 0)
+                return error.ProtectionFailed;
         }
 
         fn link(self: *Image, code: []u32) []u8 {
+            return self.linkArgs(code, 0);
+        }
+
+        fn linkArgs(self: *Image, code: []u32, arity: usize) []u8 {
             const len: usize = code.len * @sizeOf(u32);
-            // Grow until we have enough committed space
-            while (self.end + len > self.committed) {
-                self.grow() catch @panic("failed to grow image");
-            }
+            if (len > self.mem.len - self.end) @panic("fy image exhausted");
             if (!darwin) {
                 self.protect(false) catch @panic("failed to set image writable");
             }
             const new = self.end;
+            if (x86) {
+                self.end += X86.lower(self.mem, new, code, arity);
+                self.protect(true) catch @panic("failed to set image executable");
+                if (windows) self.invalidate(new, self.end);
+                return self.mem[new..self.end];
+            }
             self.end += len;
             if (darwin) {
                 // Set pages RWX so both write and execute are allowed process-wide.
@@ -7701,7 +7697,7 @@ pub const Fy = struct {
 
         fn mapRwx(self: *Image) void {
             if (self.rwx) return;
-            _ = darwin_c.mprotect(self.mem.ptr, self.committed, darwin_c.PROT_READ | darwin_c.PROT_WRITE | darwin_c.PROT_EXEC);
+            _ = darwin_c.mprotect(self.mem.ptr, self.mem.len, darwin_c.PROT_READ | darwin_c.PROT_WRITE | darwin_c.PROT_EXEC);
             self.rwx = true;
         }
 
@@ -7718,12 +7714,12 @@ pub const Fy = struct {
                 }
                 return;
             }
-            __clear_cache(@intFromPtr(self.mem.ptr) + lo, @intFromPtr(self.mem.ptr) + hi);
+            publishCode(@intFromPtr(self.mem.ptr) + lo, @intFromPtr(self.mem.ptr) + hi);
         }
 
         fn flushPending(self: *Image) void {
             if (self.pending_hi == self.pending_lo) return;
-            __clear_cache(@intFromPtr(self.mem.ptr) + self.pending_lo, @intFromPtr(self.mem.ptr) + self.pending_hi);
+            publishCode(@intFromPtr(self.mem.ptr) + self.pending_lo, @intFromPtr(self.mem.ptr) + self.pending_hi);
             self.pending_lo = 0;
             self.pending_hi = 0;
         }
@@ -7747,10 +7743,10 @@ pub const Fy = struct {
             } else {
                 self.protect(false) catch @panic("failed to set image writable for patch");
                 const ptr: *u32 = @ptrCast(@alignCast(self.mem.ptr + offset));
-                ptr.* = instr;
+                if (x86) X86.patch(self.mem[offset..self.end], instr) else ptr.* = instr;
                 self.protect(true) catch @panic("failed to set image executable after patch");
             }
-            __clear_cache(addr, addr + 4);
+            publishCode(addr, addr + (if (x86) X86.body + 5 else 4));
         }
 
         /// Allocate a 1-instruction B trampoline in the image targeting target_addr.
@@ -7770,7 +7766,7 @@ pub const Fy = struct {
     };
 
     const Fn = struct {
-        call: *const fn () Value,
+        call: *const fn () callconv(.c) Value,
     };
 
     fn jit(self: *Fy, code: []u32) !Fn {
@@ -7778,7 +7774,7 @@ pub const Fy = struct {
         // free the original code buffer as we already have machine code in executable memory
         self.fyalloc.free(code);
         // cast the memory to a function pointer and call
-        const fun: *const fn () Value = @ptrCast(@alignCast(executable));
+        const fun: *const fn () callconv(.c) Value = @ptrCast(@alignCast(executable));
         return Fn{ .call = fun };
     }
 
@@ -7978,7 +7974,7 @@ pub const Fy = struct {
                             const saved = Builtins.compilerPtr;
                             Builtins.compilerPtr = @intFromPtr(&c);
                             self.image.flushPending(); // a macro may be newly linked
-                            const macro_fn: *const fn () Value = @ptrFromInt(addr);
+                            const macro_fn: *const fn () callconv(.c) Value = @ptrFromInt(addr);
                             _ = macro_fn();
                             Builtins.compilerPtr = saved;
                         } else {
@@ -8221,7 +8217,7 @@ fn fySignalHandler(_: c_int, info: *const std.posix.siginfo_t, ctx: ?*anyopaque)
     // Try to diagnose stack overflow/underflow from guard page hits
     if (fy_global) |fy| {
         if (fy.data_stack_mem) |mem_ptr| {
-            const page = std.heap.page_size_min;
+            const page = std.heap.pageSize();
             const base = @intFromPtr(mem_ptr);
             const usable = Fy.DATA_STACK_PAGES * page;
             // Bottom guard: [base, base+page)

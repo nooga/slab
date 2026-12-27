@@ -6,6 +6,15 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+## 0.0.27 — 2026-12-27
+
+- Try the experimental Linux ARM64, Linux x86-64 and Windows x86-64
+  desktops. Each archive includes the factory sounds and two demo songs.
+  Open a project, try live playback or render a WAV from the command line.
+  Both x86-64 builds require SSE4.1, AVX and FMA3.
+- On Windows, use native file dialogs and set `SLAB_NULL_AUDIO=1` for
+  silent editing on machines without a sound device.
+
 - Play four velocity layers of recorded snare taps with Night Brushes
   in Session Kit. Each layer cycles through three takes.
 - Try Pryzmat on Ju-Know, Horyzont on Juniper-8, Zenit on C-Beam and

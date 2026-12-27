@@ -1,0 +1,95 @@
+name: ReleaseFast desktop packages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/windows-x86_64, master]
+    tags: ['v*']
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: ReleaseFast / ${{ matrix.target }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-arm64
+            runner: ubuntu-24.04-arm
+            zig: aarch64-linux
+            sha: 9e8d11661d4ae3bd57702a3832781e23ad151dde5798e16a5ccd503f65234ff8
+          - target: linux-x86_64
+            runner: ubuntu-24.04
+            zig: x86_64-linux
+            sha: 1cbe9df9f27e6b78d14ccbca43b6703a404ef79ef1c463de901d7f088d4e2026
+          - target: windows-x86_64
+            runner: windows-2025
+            zig: x86_64-windows
+            sha: b5663f69581dcf391293fbf16c06cb80d81d806545ce618b4d0bab7f0eb8c428
+          - target: macos-tests
+            runner: macos-15
+            zig: aarch64-macos
+            sha: b607e9b9234790a008116ae5bdb71c6243b84b9fb42a53a9e70fde41c06c536a
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Zig 0.17.0
+        env:
+          PLATFORM: ${{ matrix.zig }}
+          SHA256: ${{ matrix.sha }}
+        run: |
+          cd "$RUNNER_TEMP"
+          dir="zig-$PLATFORM-0.17.0"
+          ext=tar.xz
+          if [[ $RUNNER_OS == Windows ]]; then ext=zip; fi
+          curl -fsSL --retry 3 "https://ziglang.org/download/0.17.0/$dir.$ext" -o "$dir.$ext"
+          python -c 'import hashlib,sys; sys.exit(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest()!=sys.argv[2])' "$dir.$ext" "$SHA256"
+          if [[ $RUNNER_OS == Windows ]]; then
+            python -m zipfile -e "$dir.zip" .
+            cygpath -w "$PWD/$dir" >> "$GITHUB_PATH"
+          else
+            tar xf "$dir.tar.xz"
+            echo "$PWD/$dir" >> "$GITHUB_PATH"
+          fi
+      - name: Test fy on the runner CPU
+        working-directory: fy
+        run: zig build test -Doptimize=ReleaseFast --summary all
+      - name: Run the full Slab suite
+        if: runner.os == 'macOS'
+        run: |
+          brew install raylib lame mpg123
+          zig build test -Doptimize=ReleaseFast --summary all
+      - name: Install X11 and graphics dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev
+      - name: Build Linux desktop
+        if: runner.os == 'Linux'
+        run: tools/build_linux_native.sh
+      - name: Build Windows desktop
+        if: runner.os == 'Windows'
+        run: bash tools/windows_desktop.sh
+      - name: Package and test extracted desktop
+        if: runner.os != 'macOS'
+        run: |
+          if [[ $RUNNER_OS == Linux ]]; then ulimit -s 65536; fi
+          python tools/package_desktop.py "${{ matrix.target }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os != 'macOS'
+        with:
+          name: slab-${{ matrix.target }}-${{ github.sha }}
+          path: zig-out/packages/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30

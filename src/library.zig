@@ -422,21 +422,13 @@ fn stem(name: []const u8) []const u8 {
 // The std.fs surface moved in zig 0.16; like presets.zig, the codebase
 // reads directories through libc.
 
-const DIR = opaque {};
-const Dirent = extern struct {
-    d_ino: u64,
-    d_seekoff: u64,
-    d_reclen: u16,
-    d_namlen: u16,
-    d_type: u8,
-    d_name: [1024]u8,
-};
-extern fn opendir(path: [*:0]const u8) ?*DIR;
-extern fn readdir(dir: *DIR) ?*Dirent;
-extern fn closedir(dir: *DIR) c_int;
-extern fn open(path: [*:0]const u8, flags: c_int, ...) c_int;
-extern fn read(fd: c_int, buf: [*]u8, n: usize) isize;
-extern fn write(fd: c_int, buf: [*]const u8, n: usize) isize;
+const DIR = @import("platform.zig").DIR;
+const opendir = @import("platform.zig").opendir;
+const readdir = @import("platform.zig").readdir;
+const closedir = @import("platform.zig").closedir;
+const open = @import("platform.zig").open;
+const read = @import("platform.zig").read;
+const write = @import("platform.zig").write;
 extern fn close(fd: c_int) c_int;
 
 const DT_DIR: u8 = 4;
@@ -457,8 +449,8 @@ const Dir = struct {
 
     fn next(self: *Dir) ?Entry {
         const e = readdir(self.d) orelse return null;
-        const name = e.d_name[0..e.d_namlen];
-        return .{ .name = name, .dir = e.d_type == DT_DIR };
+        const name = std.mem.sliceTo(&e.name, 0);
+        return .{ .name = name, .dir = e.type == DT_DIR };
     }
 
     fn close(self: *Dir) void {
@@ -493,10 +485,7 @@ fn readAll(alloc: std.mem.Allocator, path: []const u8) ?[]u8 {
 
 fn writeAll(path: []const u8, data: []const u8) void {
     var zb: [storage.MAX_PATH:0]u8 = undefined;
-    const O_WRONLY = 0x1;
-    const O_CREAT = 0x200;
-    const O_TRUNC = 0x400;
-    const fd = open(zpath(&zb, path) orelse return, O_WRONLY | O_CREAT | O_TRUNC, @as(c_int, 0o644));
+    const fd = open(zpath(&zb, path) orelse return, @import("platform.zig").output_flags, @as(c_int, 0o644));
     if (fd < 0) return;
     defer _ = close(fd);
     _ = write(fd, data.ptr, data.len);

@@ -237,6 +237,7 @@ pub const Updater = struct {
 
     /// The release page in the browser.
     pub fn openPage(alloc: std.mem.Allocator) void {
+        if (@import("builtin").os.tag != .macos) return @import("native_dialog.zig").open(PAGE);
         _ = sh(alloc, "open \"$1\"", &.{PAGE}, false);
     }
 };
@@ -319,6 +320,7 @@ fn downloadJob(self: *Updater, alloc: std.mem.Allocator) void {
 
 /// Where this Slab lives decides how it updates.
 fn installMode(self: *Updater) Mode {
+    if (@import("builtin").os.tag != .macos) return .page;
     var buf: [storage.MAX_PATH]u8 = undefined;
     var n: u32 = buf.len;
     if (_NSGetExecutablePath(&buf, &n) != 0) return .page;

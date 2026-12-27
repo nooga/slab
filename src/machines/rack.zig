@@ -1767,6 +1767,7 @@ fn beforeEdit(self: *Rack) void {
 }
 
 fn drawPanelImpl(state: *anyopaque, ui: *Ui, rect: Rect) void {
+    if (!@import("../c.zig").desktop) return;
     const self: *Rack = @ptrCast(@alignCast(state));
     self.collect();
     defer self.publishLanes();
