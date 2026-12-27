@@ -188,6 +188,12 @@ the jazz preset to switch an older part to the new jazz recordings.
 All maps now play the ride bow and bell independently. A bow strike no
 longer adds a pitched bell or skips the first 9 ms at high velocities.
 
+The [Night Brushes map](../machines/kit/assets/night-brushes.sfz)
+replaces the wires-on snare with 12 recorded brush taps. MIDI 38 and
+40 share four velocity layers with three takes each. Keep WIRES at
+maximum for brushes alone or lower it to blend in the dry stage snare.
+Selecting another factory kit restores that preset’s own map.
+
 The voice selects its layers at note-on and uses Sampler's band-limited
 reader. STICK biases velocity selection and shapes attack brightness.
 WIRES crossfades the recorded snare takes. BLOOM shapes cymbal sustain

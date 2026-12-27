@@ -6,6 +6,12 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Play four velocity layers of recorded snare taps with Night Brushes
+  in Session Kit. Each layer cycles through three takes.
+- Try Pryzmat on Ju-Know, Horyzont on Juniper-8, Zenit on C-Beam and
+  Turbina on SM-24 for glassy pulses, wide strings, an expressive lead
+  and filtered wind.
+
 - Session Kit pairs a Wilkinson ride for funk or a DRSKit ride for jazz
   with a Muldjord crash and the original hi-hats. Play 53 for the bell.
   These cymbals require attribution under CC BY 4.0 (see NOTICE). Choose
