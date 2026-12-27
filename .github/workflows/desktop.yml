@@ -55,7 +55,7 @@ jobs:
           curl -fsSL --retry 3 "https://ziglang.org/download/0.17.0/$dir.$ext" -o "$dir.$ext"
           python -c 'import hashlib,sys; sys.exit(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest()!=sys.argv[2])' "$dir.$ext" "$SHA256"
           if [[ $RUNNER_OS == Windows ]]; then
-            unzip -q "$dir.zip"
+            python -m zipfile -e "$dir.zip" .
             cygpath -w "$PWD/$dir" >> "$GITHUB_PATH"
           else
             tar xf "$dir.tar.xz"
