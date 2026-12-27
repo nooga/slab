@@ -6,6 +6,28 @@ generated for their own architecture. The x86-64 build needs SSE4.1,
 AVX and FMA3. Windows x86-64 supports offline rendering and an experimental
 desktop with the same CPU requirements.
 
+## ReleaseFast packages on GitHub Actions
+
+The **ReleaseFast desktop packages** workflow runs on pushes to
+`codex/windows-x86_64` and `master`, pull requests to `master`, and
+release tags matching `v*`. It also supports manual dispatch once it
+is on the default branch. The workflow has read-only repository access.
+It leaves public release assets and the Mac release script unchanged.
+
+Download the artifact for your CPU from the run summary. Extract the
+artifact and verify the included SHA-256 checksum against the inner
+archive. Unpack that archive and keep its contents together. In a
+terminal opened in the extracted folder, run `./slab songs/organ_demo.slab`
+on Linux or `.\slab.exe songs/organ_demo.slab` in Windows PowerShell.
+Linux builds target glibc 2.39 and need X11 or XWayland, OpenGL and
+a working audio backend. Use a writable directory for the demo projects.
+
+Each native package runner tests fy and renders the organ and Rhodes
+demos from an extracted package without a display or audio device.
+The checks cover format, duration, finite samples and signal in both
+channels. The full Slab unit suite runs on Apple Silicon macOS. All
+jobs use ReleaseFast. Check UI, live playback and latency on hardware.
+
 ## Run the Linux desktop on this Mac
 
 Use Lima, Python 3 and SoX (`brew install sox`) on the Mac. The local

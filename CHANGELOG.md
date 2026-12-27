@@ -6,6 +6,9 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- GitHub Actions builds experimental ReleaseFast desktop packages for
+  Linux ARM64, Linux x86-64 and Windows x86-64 with two demo songs.
+
 - The experimental Windows x86-64 desktop adds native file dialogs and
   a silent mode for opening projects in a VM without an audio device.
 
