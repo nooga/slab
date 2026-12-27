@@ -34,6 +34,7 @@ const open = @import("platform.zig").open;
 extern "c" fn close(fd: c_int) c_int;
 const read = @import("platform.zig").read;
 const write = @import("platform.zig").write;
+extern fn slab_replace(from: [*:0]const u8, to: [*:0]const u8) c_int;
 extern "c" fn rename(from: [*:0]const u8, to: [*:0]const u8) c_int;
 extern "c" fn access(path: [*:0]const u8, mode: c_int) c_int;
 const opendir = @import("platform.zig").opendir;
@@ -122,7 +123,7 @@ pub fn writeDoc(pkg: []const u8, bytes: []const u8) !void {
     try writeAll(tmp, bytes);
     var za: [MAX_PATH]u8 = undefined;
     var zc: [MAX_PATH]u8 = undefined;
-    if (rename(z(&za, tmp).?, z(&zc, doc).?) != 0) return error.RenameFailed;
+    if ((if (@import("builtin").os.tag == .windows) slab_replace else rename)(z(&za, tmp).?, z(&zc, doc).?) != 0) return error.RenameFailed;
 }
 
 fn copyFile(src: []const u8, dst: []const u8) !u64 {

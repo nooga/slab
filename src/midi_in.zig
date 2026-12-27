@@ -124,7 +124,7 @@ var changed = false;
 
 /// Open CoreMIDI and connect every source. Safe to call again.
 pub fn start() void {
-    if (@import("builtin").os.tag == .linux) return;
+    if (@import("builtin").os.tag != .macos) return;
     if (started) return;
     started = slab_midi_start() == 0;
     log_all = std.c.getenv("SLAB_MIDI_LOG") != null;
@@ -169,7 +169,7 @@ fn rescan() void {
 /// live state. The messages (up to `out.len`) are copied to `out` for the
 /// layers above (learn, mappings); returns how many.
 pub fn poll(out: []Msg) usize {
-    if (@import("builtin").os.tag == .linux) return 0;
+    if (@import("builtin").os.tag != .macos) return 0;
     if (!started) return 0;
     if (slab_midi_take_rescan() != 0) rescan();
     var n: usize = 0;

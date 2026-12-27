@@ -63,7 +63,7 @@ const Posix = struct {
     extern "c" fn mkdir(path: [*:0]const u8, mode: c_uint) c_int;
 };
 const Win = struct {
-    extern fn slab_open(path: [*:0]const u8, flags: c_int, ...) c_int;
+    extern fn slab_file_open(path: [*:0]const u8, flags: c_int, ...) c_int;
     extern fn slab_read(fd: c_int, buf: [*]u8, count: usize) isize;
     extern fn slab_write(fd: c_int, buf: [*]const u8, count: usize) isize;
     extern "c" fn _lseeki64(fd: c_int, offset: i64, whence: c_int) i64;
@@ -73,7 +73,7 @@ const Win = struct {
     extern "kernel32" fn QueryPerformanceFrequency(value: *i64) i32;
 };
 
-pub const open = if (windows) Win.slab_open else Posix.open;
+pub const open = if (windows) Win.slab_file_open else Posix.open;
 pub const read = if (windows) Win.slab_read else Posix.read;
 pub const write = if (windows) Win.slab_write else Posix.write;
 pub const lseek = if (windows) Win._lseeki64 else Posix.lseek;
@@ -100,3 +100,11 @@ pub const opendir = if (windows) slab_opendir else PosixDir.opendir;
 pub const readdir = if (windows) slab_readdir else PosixDir.readdir;
 pub const closedir = if (windows) slab_closedir else PosixDir.closedir;
 pub extern "c" fn close(fd: c_int) c_int;
+
+extern "kernel32" fn Sleep(ms: u32) void;
+
+pub fn sleepMs(ms: u32) void {
+    if (windows) return Sleep(ms);
+    const ts = std.c.timespec{ .sec = ms / 1000, .nsec = (ms % 1000) * std.time.ns_per_ms };
+    _ = std.c.nanosleep(&ts, null);
+}

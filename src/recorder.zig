@@ -427,8 +427,7 @@ pub const Recorder = struct {
                 }
                 break;
             }
-            const ts = timespec{ .sec = 0, .nsec = std.time.ns_per_ms };
-            _ = nanosleep(&ts, null);
+            @import("platform.zig").sleepMs(1);
         }
         // Frames still owed when the take stopped: silence, to the end.
         var owed = self.gap.load(.acquire) * self.input.channels();

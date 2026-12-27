@@ -10,7 +10,7 @@ static int wide(const char *path, wchar_t *out) {
     return MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, out, 32768);
 }
 
-int slab_open(const char *path, int flags, ...) {
+int slab_file_open(const char *path, int flags, ...) {
     wchar_t w[32768];
     if (!wide(path, w)) return -1;
     return _wopen(w, flags | _O_BINARY, _S_IREAD | _S_IWRITE);
@@ -79,4 +79,20 @@ int slab_closedir(struct Directory *d) {
     int ok = FindClose(d->handle);
     free(d);
     return ok ? 0 : -1;
+}
+
+// Resolve drive paths and normalize separators for Slab's portable references.
+int slab_absolute(const char *path, char *out, int size) {
+    wchar_t w[32768], full[32768];
+    if (!wide(path, w)) return 0;
+    DWORD len = GetFullPathNameW(w, 32768, full, NULL);
+    if (!len || len >= 32768) return 0;
+    for (DWORD i = 0; i < len; ++i) if (full[i] == L'\\') full[i] = L'/';
+    return WideCharToMultiByte(CP_UTF8, 0, full, -1, out, size, NULL, NULL);
+}
+
+int slab_replace(const char *from, const char *to) {
+    wchar_t src[32768], dst[32768];
+    if (!wide(from, src) || !wide(to, dst)) return -1;
+    return MoveFileExW(src, dst, MOVEFILE_REPLACE_EXISTING) ? 0 : -1;
 }

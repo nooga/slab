@@ -1076,8 +1076,8 @@ fn num(v: std.json.Value) f32 {
     };
 }
 
-extern fn open(path: [*:0]const u8, flags: c_int, ...) c_int;
-extern fn read(fd: c_int, buf: [*]u8, n: usize) isize;
+const open = @import("../platform.zig").open;
+const read = @import("../platform.zig").read;
 extern fn close(fd: c_int) c_int;
 
 fn readFile(alloc: std.mem.Allocator, path: []const u8) ?[]u8 {

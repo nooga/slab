@@ -6,6 +6,9 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- The experimental Windows x86-64 desktop adds native file dialogs and
+  a silent mode for opening projects in a VM without an audio device.
+
 - Experimental Windows x86-64 builds can run fy DSP kernels, bench
   complete machines and render saved songs to WAV on one thread.
 

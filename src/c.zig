@@ -8,7 +8,7 @@ pub const rl = if (!desktop) struct {
 pub const ma = @import("miniaudio_c");
 
 pub fn commandDown() bool {
-    if (@import("builtin").os.tag == .linux)
+    if (@import("builtin").os.tag != .macos)
         return rl.IsKeyDown(rl.KEY_LEFT_CONTROL) or rl.IsKeyDown(rl.KEY_RIGHT_CONTROL);
     return rl.IsKeyDown(rl.KEY_LEFT_SUPER) or rl.IsKeyDown(rl.KEY_RIGHT_SUPER);
 }

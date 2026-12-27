@@ -17,19 +17,20 @@ const TAG = "SLAB-RECOVERY 1";
 const MAX_AGE: i64 = 14 * 24 * 3600;
 
 extern "c" fn getpid() c_int;
+extern fn slab_process_alive(pid: c_int) c_int;
 extern "c" fn kill(pid: c_int, sig: c_int) c_int;
 extern "c" fn time(t: ?*i64) i64;
-extern "c" fn open(path: [*:0]const u8, flags: c_int, ...) c_int;
+const open = @import("platform.zig").open;
 extern "c" fn close(fd: c_int) c_int;
-extern "c" fn write(fd: c_int, buf: [*]const u8, count: usize) isize;
+const write = @import("platform.zig").write;
+extern fn slab_replace(from: [*:0]const u8, to: [*:0]const u8) c_int;
 extern "c" fn rename(from: [*:0]const u8, to: [*:0]const u8) c_int;
 extern "c" fn unlink(path: [*:0]const u8) c_int;
 extern "c" fn rmdir(path: [*:0]const u8) c_int;
-extern "c" fn opendir(path: [*:0]const u8) ?*anyopaque;
-extern "c" fn closedir(d: *anyopaque) c_int;
-extern "c" fn readdir(d: *anyopaque) ?*const Dirent;
+const opendir = @import("platform.zig").opendir;
+const closedir = @import("platform.zig").closedir;
+const readdir = @import("platform.zig").readdir;
 
-const Dirent = std.c.dirent;
 
 /// What a crashed session left.
 pub const Recovered = struct {
@@ -86,7 +87,7 @@ fn writeFileAtomic(path: []const u8, parts: []const []const u8) bool {
     _ = close(fd);
     var qb: [MAX_PATH + 8]u8 = undefined;
     const zq = zpath(&qb, path) orelse return false;
-    if (!ok or rename(zt, zq) != 0) {
+    if (!ok or (if (@import("builtin").os.tag == .windows) slab_replace else rename)(zt, zq) != 0) {
         _ = unlink(zt);
         return false;
     }
@@ -120,6 +121,7 @@ fn clearIn(folder: []const u8, pid: c_int) void {
 }
 
 fn alive(pid: c_int) bool {
+    if (@import("builtin").os.tag == .windows) return slab_process_alive(pid) != 0;
     if (pid <= 0) return false;
     if (kill(pid, 0) == 0) return true;
     // EPERM: it exists, and isn't ours to signal.

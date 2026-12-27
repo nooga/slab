@@ -18,7 +18,7 @@ extern fn slab_take_pinch() f64;
 
 /// Wake the UI loop out of an event wait. Any thread.
 pub fn wakeUi() void {
-    if (@import("builtin").os.tag == .linux) return;
+    if (@import("builtin").os.tag != .macos) return;
     slab_wake_ui();
 }
 
@@ -26,14 +26,14 @@ pub fn wakeUi() void {
 /// a drop on the Dock icon). Call before InitWindow: a double-click that
 /// launches slab is delivered while the window comes up.
 pub fn installOpenHandler() void {
-    if (@import("builtin").os.tag == .linux) return;
+    if (@import("builtin").os.tag != .macos) return;
     slab_install_open_handler();
 }
 
 /// The path Finder asked slab to open since the last call, or null.
 /// Caller owns the returned slice.
 pub fn takeOpenedPath(alloc: std.mem.Allocator) !?[]u8 {
-    if (@import("builtin").os.tag == .linux) return null;
+    if (@import("builtin").os.tag != .macos) return null;
     const raw = slab_take_opened_path() orelse return null;
     defer slab_free_path(raw);
     return try alloc.dupe(u8, std.mem.sliceTo(raw, 0));
@@ -64,32 +64,32 @@ pub const Commands = struct {
 
 /// Add File, Edit and View to the menu bar. After InitWindow.
 pub fn installMenus() void {
-    if (@import("builtin").os.tag == .linux) return;
+    if (@import("builtin").os.tag != .macos) return;
     slab_install_menus();
     slab_install_pinch();
 }
 
 /// The trackpad pinch since the last call: fractional, positive spreading.
 pub fn takePinch() f32 {
-    if (@import("builtin").os.tag == .linux) return 0;
+    if (@import("builtin").os.tag != .macos) return 0;
     return @floatCast(slab_take_pinch());
 }
 
 /// The menu items chosen since the last call.
 pub fn takeCommands() Commands {
-    if (@import("builtin").os.tag == .linux) return .{};
+    if (@import("builtin").os.tag != .macos) return .{};
     return .{ .bits = slab_take_menu_commands() };
 }
 
 pub fn setBrowserChecked(on: bool) void {
-    if (@import("builtin").os.tag == .linux) return;
+    if (@import("builtin").os.tag != .macos) return;
     slab_set_browser_checked(@intFromBool(on));
 }
 
 /// Open the license files (the app's Licenses folder, or NOTICE in a dev
 /// build) in Finder.
 pub fn showLicenses() void {
-    if (@import("builtin").os.tag == .linux) return @import("native_dialog.zig").open("NOTICE");
+    if (@import("builtin").os.tag != .macos) return @import("native_dialog.zig").open("NOTICE");
     slab_show_licenses();
 }
 
@@ -117,7 +117,7 @@ pub const TitleBar = struct {
         const name = if (!chosen) "Untitled" else if (std.mem.endsWith(u8, base, ".slab")) base[0 .. base.len - 5] else base;
         var tbuf: [256]u8 = undefined;
         const title = std.mem.printSentinel(&tbuf, "SLAB \u{2014} {s}", .{name}, 0) catch "SLAB";
-        if (@import("builtin").os.tag == .linux) {
+        if (@import("builtin").os.tag != .macos) {
             var label: [260]u8 = undefined;
             const text = std.mem.printSentinel(&label, "{s}{s}", .{ title, if (dirty) " *" else "" }, 0) catch title;
             return @import("c.zig").rl.SetWindowTitle(text.ptr);

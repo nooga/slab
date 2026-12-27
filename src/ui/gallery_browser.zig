@@ -369,11 +369,10 @@ fn groupKey(it: *const Item) u64 {
 
 // ── Data ─────────────────────────────────────────────────────────────
 
-const DIR = opaque {};
-const Dirent = std.c.dirent;
-extern fn opendir(path: [*:0]const u8) ?*DIR;
-extern fn readdir(dir: *DIR) ?*Dirent;
-extern fn closedir(dir: *DIR) c_int;
+const DIR = @import("../platform.zig").DIR;
+const opendir = @import("../platform.zig").opendir;
+const readdir = @import("../platform.zig").readdir;
+const closedir = @import("../platform.zig").closedir;
 
 /// Every machine's presets, with the Project and User banks; generated
 /// pack presets (cmi-*, vcsl-*) are listed as the pack's.

@@ -3,7 +3,8 @@
 Linux ARM64 and x86-64 have experimental X11 desktops with live miniaudio
 playback and separate static builds for offline work. Both run fy code
 generated for their own architecture. The x86-64 build needs SSE4.1,
-AVX and FMA3. Windows x86-64 supports offline rendering with the same CPU requirements.
+AVX and FMA3. Windows x86-64 supports offline rendering and an experimental
+desktop with the same CPU requirements.
 
 ## Run the Linux desktop on this Mac
 
@@ -208,9 +209,58 @@ bindings and callbacks support up to eight scalar arguments. DLL lookup
 uses LoadLibraryA and GetProcAddress. Slab's existing libSystem math
 imports resolve from the linked C runtime.
 
-This is a single-threaded offline port. Desktop UI, live audio, MIDI,
-sheet images and Apple codecs are unavailable. Wine exercises Windows
-executables and the Win64 ABI on this Mac. Native Windows remains untested.
+### QEMU on the Mac
+
+On Windows Server 2022 Standard Evaluation with Desktop Experience
+under QEMU on Apple Silicon, all 83 Windows fy tests passed. Debug
+builds produced byte-identical WAVs to macOS for the kick probe,
+seven machine cases and both full songs listed below. The guest
+checked each file with `fc /b` and macOS checked the copies with `cmp`.
+These comparisons cover offline output only.
+
+`tools/windows_vm.sh` starts a **provisioned**, offline x86-64 guest.
+It expects a BIOS Windows installation named `desktop.qcow2` and an
+MBR data disk named `fixtures.img` under `~/.local/share/slab-win64`.
+Set `SLAB_WINDOWS_VM` to change this directory. The launcher uses
+software emulation with four virtual CPUs and 8192 MiB of RAM.
+Override these with `SLAB_VM_CPUS` and `SLAB_VM_RAM`. Use a Windows
+edition with a desktop for the UI test. Shut down the guest before
+changing either disk from the Mac.
+
+For the comparison, put the four console executables, `machines`,
+`kernels`, `songs/organ_demo.slab`, `songs/rhodes_demo.slab` and
+`tools/check_windows_vm.cmd` in the same folder on the data disk,
+retaining the project subdirectories. Put the ten macOS reference WAVs
+under `mac` in that folder, using the paths in the script. Run
+`check_windows_vm.cmd` inside Windows. Each run creates a fresh output
+directory, compares the full files with `fc /b` and runs the fy tests.
+Render times in QEMU include x86 CPU emulation.
+
+### Experimental Windows desktop
+
+Run `tools/windows_desktop.sh` on macOS to build ReleaseFast. The script
+downloads and checks raylib 6.0 and uses its OpenGL 1.1 backend for
+the Windows software display driver. It enables software pixel formats
+in GLFW's legacy WGL path so the VM can use GDI Generic. Set `RAYLIB_ARCHIVE` to reuse a
+local source archive. Copy `zig-out/win-desktop/bin/slab.exe` to the
+fixture directory as `slab-ui.exe` so the console build stays available.
+Copy `splash.png` and `slab.png` alongside it for the startup artwork
+and transport logo. The ReleaseFast desktop opened `organ_demo.slab`
+on the 1024×768 QEMU display using the null backend. Software rendering
+under emulation can take seconds per frame. Live audio remains untested.
+
+For a UI check without a sound device, run the following in cmd.exe.
+
+```bat
+set SLAB_NULL_AUDIO=1
+slab-ui.exe songs/organ_demo.slab
+```
+
+Omit the environment variable for normal miniaudio device discovery.
+The null backend is silent. The Windows build uses one render thread.
+MIDI, pack import, sheet images, Core ML and MP3/AAC/ALAC export are
+unavailable. The default content folder is `%USERPROFILE%/Music/Slab`
+and settings live at `%APPDATA%/Slab/settings.json`.
 
 ## Compare with macOS
 
@@ -263,6 +313,6 @@ and safe retirement after readers finish.
    and desktop packaging.
 2. **x86-64 Linux** — Expand the machine corpus, measure native performance,
    reduce register spills and verify desktop playback on native hardware.
-3. **x86-64 Windows** — Check the fixtures on native Windows. Extend
-   path and asset coverage, then bring up the desktop, WASAPI, threads,
-   sockets, dialogs and MIDI. Verify device latency separately on hardware.
+3. **x86-64 Windows** — Extend path, asset and file dialog coverage.
+   Test WASAPI playback, recording and device latency on physical hardware.
+   Add render workers, sockets and MIDI.

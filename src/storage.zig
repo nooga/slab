@@ -16,6 +16,8 @@
 //! UI thread only.
 
 const std = @import("std");
+const windows = @import("builtin").os.tag == .windows;
+extern fn slab_absolute(path: [*:0]const u8, out: [*]u8, size: c_int) c_int;
 
 pub const PROJECT = "project:";
 pub const USER = "user:";
@@ -55,6 +57,10 @@ fn copyOut(buf: []u8, s: []const u8) []const u8 {
 pub fn home(buf: []u8) []const u8 {
     if (env("SLAB_HOME")) |s| return copyOut(buf, s);
     if (home_setting_len > 0) return copyOut(buf, home_setting_buf[0..home_setting_len]);
+    if (windows) {
+        var path: [MAX_PATH]u8 = undefined;
+        return absolute(buf, std.fmt.bufPrint(&path, "{s}/Music/Slab", .{env("USERPROFILE") orelse "."}) catch return "");
+    }
     const h = env("HOME") orelse "";
     return std.fmt.bufPrint(buf, "{s}/Music/Slab", .{h}) catch "";
 }
@@ -69,6 +75,7 @@ pub fn library(buf: []u8) []const u8 {
 /// What slab ships: $SLAB_FACTORY, else the working directory.
 pub fn factory(buf: []u8) []const u8 {
     if (env("SLAB_FACTORY")) |s| return absolute(buf, s);
+    if (windows) return absolute(buf, ".");
     const p = getcwd(buf.ptr, buf.len) orelse return "";
     return std.mem.span(p);
 }
@@ -141,7 +148,7 @@ pub fn resolve(buf: []u8, reference: []const u8) []const u8 {
         const root = rootPath(&rb, pre);
         const rest = std.mem.trimStart(u8, reference[pre.len..], "/");
         break if (root.len == 0) rest else std.fmt.bufPrint(&jb, "{s}/{s}", .{ root, rest }) catch return reference;
-    } else if (reference[0] == '/' or project_dir_len == 0)
+    } else if (std.fs.path.isAbsolute(reference) or project_dir_len == 0)
         reference
     else
         std.fmt.bufPrint(&jb, "{s}/{s}", .{ projectDir(), reference }) catch return reference;
@@ -184,6 +191,12 @@ fn under(path: []const u8, root: []const u8) bool {
 /// `path` made absolute against the working directory, with `.` and `..`
 /// collapsed.
 pub fn absolute(buf: []u8, path: []const u8) []const u8 {
+    if (windows) {
+        var zb: [MAX_PATH * 2]u8 = undefined;
+        const z = std.mem.printSentinel(&zb, "{s}", .{path}, 0) catch return path;
+        const len = slab_absolute(z.ptr, buf.ptr, @intCast(buf.len));
+        return if (len > 0) buf[0..@intCast(len - 1)] else path;
+    }
     var joined: [MAX_PATH * 2]u8 = undefined;
     const full = if (path.len > 0 and path[0] == '/') path else blk: {
         var cb: [MAX_PATH]u8 = undefined;
@@ -279,6 +292,10 @@ pub fn makeParents(path: []const u8) void {
 /// ~/Library/Application Support/Slab/settings.json ($SLAB_SETTINGS).
 pub fn settingsPath(buf: []u8) []const u8 {
     if (env("SLAB_SETTINGS")) |s| return copyOut(buf, s);
+    if (windows) {
+        var path: [MAX_PATH]u8 = undefined;
+        return absolute(buf, std.fmt.bufPrint(&path, "{s}/Slab/settings.json", .{env("APPDATA") orelse "."}) catch return "");
+    }
     const h = env("HOME") orelse "";
     return std.fmt.bufPrint(buf, "{s}/Library/Application Support/Slab/settings.json", .{h}) catch "";
 }

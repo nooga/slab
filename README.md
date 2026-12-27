@@ -148,7 +148,10 @@ For x86-64 use `-Dtarget=x86_64-linux-musl` and a CPU with SSE4.1, AVX and FMA3.
 The [Windows x86-64 headless build](docs/55-portability.md#windows-x86-64-on-apple-silicon)
 uses the same CPU features. Cross-compile with
 `zig build headless -Dtarget=x86_64-windows-gnu --prefix zig-out/win`.
-The Windows executables have been tested under Wine on Apple Silicon.
+The console builds run under Wine and in [Windows Server 2022 on QEMU](docs/55-portability.md#qemu-on-the-mac)
+on Apple Silicon. Build the [experimental Windows desktop](docs/55-portability.md#experimental-windows-desktop)
+with `tools/windows_desktop.sh`. Set `SLAB_NULL_AUDIO=1` for a silent UI
+test in a guest without an audio device.
 
 `tools/package_app.sh` builds `Slab.app` (and `--dmg`, `--zip`);
 `tools/release.sh` publishes a release and updates the Homebrew cask.

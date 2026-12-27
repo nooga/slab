@@ -18,12 +18,11 @@ const IdleWaker = struct {
     const STALL_TICKS = 5 * IDLE_FPS;
 
     fn run() void {
-        const ts = std.c.timespec{ .sec = 0, .nsec = std.time.ns_per_s / IDLE_FPS };
         var seen: u64 = 0;
         var still: usize = 0;
         var flagged = false;
         while (!quit.load(.acquire)) {
-            _ = std.c.nanosleep(&ts, null);
+            @import("platform.zig").sleepMs(1000 / IDLE_FPS);
             if (on.load(.acquire)) native_app.wakeUi();
             const f = frames.load(.monotonic);
             if (f != seen) {
@@ -800,8 +799,8 @@ fn enterBundleResources() void {
 }
 
 pub fn main(init: std.process.Init) !void {
-    const linux = @import("builtin").os.tag == .linux;
-    if (@import("builtin").os.tag == .macos) enterBundleResources();
+    const mac = @import("builtin").os.tag == .macos;
+    if (mac) enterBundleResources();
     var cli: Cli = .{};
     {
         var args = try std.process.Args.Iterator.initAllocator(init.minimal.args, init.arena.allocator());
@@ -901,7 +900,7 @@ pub fn main(init: std.process.Init) !void {
     defer _ = gpa.deinit();
     const alloc = gpa.allocator();
 
-    if (linux or !desktop) {
+    if (!mac) {
         if (!desktop and (cli.gallery or cli.describe != null)) return error.HeadlessOnly;
         if ((cli.threads orelse 1) != 1) return error.SingleThreadOnly;
     }
@@ -915,7 +914,7 @@ pub fn main(init: std.process.Init) !void {
 
     if (!desktop) return error.HeadlessOnly;
     storage.ensureHome();
-    if (!linux) diag.start(build_options.version);
+    if (mac) diag.start(build_options.version);
 
     native_app.installOpenHandler();
     c.rl.SetConfigFlags(c.rl.FLAG_WINDOW_RESIZABLE | c.rl.FLAG_VSYNC_HINT | c.rl.FLAG_WINDOW_HIGHDPI);
@@ -923,7 +922,7 @@ pub fn main(init: std.process.Init) !void {
     if (!c.rl.IsWindowReady()) return error.WindowInitFailed;
     defer c.rl.CloseWindow();
     fitWindowToMonitor();
-    if (!linux) logGl();
+    if (mac) logGl();
     var metrics: DisplayMetrics = .{};
     native_app.installMenus();
     var title_bar: native_app.TitleBar = .{};
@@ -1028,8 +1027,8 @@ pub fn main(init: std.process.Init) !void {
     engine.click.setGain(storage.click_gain);
     try engine.initPdc(alloc);
     defer engine.deinitPdc(alloc);
-    if (!linux) try engine.initPool(alloc, cli.workers(), if (cli.rt_workers) .{ .period_ns = audio_mod.blockPeriodNs(storage.buffer_frames) } else null);
-    defer if (!linux) engine.deinitPool(alloc);
+    if (mac) try engine.initPool(alloc, cli.workers(), if (cli.rt_workers) .{ .period_ns = audio_mod.blockPeriodNs(storage.buffer_frames) } else null);
+    defer if (mac) engine.deinitPool(alloc);
 
     // The browser's preview data: declared before the device so it is
     // freed after the audio thread stops.
@@ -1048,7 +1047,7 @@ pub fn main(init: std.process.Init) !void {
     audio.setRender(&engine, engine_mod.Engine.renderCallback);
     var audio_gen = audio.device_gen;
     var watchdog_seen: u32 = 0;
-    const live_workers = if (linux) null else engine.pool;
+    const live_workers = if (!mac) null else engine.pool;
     if (live_workers) |p| {
         audio.stop();
         const wg = audio.workgroup();
@@ -1126,7 +1125,7 @@ pub fn main(init: std.process.Init) !void {
     var about_card: about.State = .{};
     var update_card: update_dialog.State = .{};
     var updater: updater_mod.Updater = .{};
-    if (!linux and storage.check_updates and std.c.getenv("SLAB_NO_UPDATE") == null) updater.check(alloc);
+    if (mac and storage.check_updates and std.c.getenv("SLAB_NO_UPDATE") == null) updater.check(alloc);
     var uni_panel: unison_panel.State = .{};
     var color_pick: color_picker.State = .{};
     // A track awaiting the delete confirmation, and the dialog's text.
@@ -2324,7 +2323,7 @@ pub fn main(init: std.process.Init) !void {
             .updates => {
                 update_card.active = true;
                 switch (updater.get()) {
-                    .idle, .current, .failed => updater.check(alloc),
+                    .idle, .current, .failed => if (mac) updater.check(alloc) else updater_mod.Updater.openPage(alloc),
                     else => {},
                 }
             },
@@ -2336,9 +2335,9 @@ pub fn main(init: std.process.Init) !void {
                 storage.saveSettings(alloc);
             },
             .never => storage.saveSettings(alloc),
-            .download => updater.download(alloc),
-            .restart => updater.restart(alloc),
-            .brew => updater.brewUpgrade(alloc),
+            .download => if (mac) updater.download(alloc),
+            .restart => if (mac) updater.restart(alloc),
+            .brew => if (mac) updater.brewUpgrade(alloc),
             .page => updater_mod.Updater.openPage(alloc),
             else => {},
         }
@@ -2356,7 +2355,7 @@ pub fn main(init: std.process.Init) !void {
         if (want_idle != fps_idle and waker != null) {
             fps_idle = want_idle;
             IdleWaker.on.store(fps_idle, .release);
-            if (linux) {
+            if (!mac) {
                 c.rl.SetTargetFPS(if (fps_idle) IDLE_FPS else 120);
             } else if (fps_idle) c.rl.EnableEventWaiting() else c.rl.DisableEventWaiting();
         }
@@ -2594,10 +2593,9 @@ pub fn main(init: std.process.Init) !void {
         render_job.cancel.store(true, .monotonic);
         bounce_job.cancel.store(true, .monotonic);
         var waited: usize = 0;
-        const ts = std.c.timespec{ .sec = 0, .nsec = 50 * std.time.ns_per_ms };
         while (waited < QUIT_WAIT_MS / 50 and
             (render_job.active and !render_job.done.load(.acquire) or bounce_job.active and !bounce_job.done.load(.acquire))) : (waited += 1)
-            _ = std.c.nanosleep(&ts, null);
+            @import("platform.zig").sleepMs(50);
         if (render_job.active and !render_job.done.load(.acquire) or bounce_job.active and !bounce_job.done.load(.acquire)) {
             std.log.err("quit: the render worker did not stop in {d} s; saving for recovery and exiting", .{QUIT_WAIT_MS / 1000});
             if (dirty) autosave.write(alloc, tracks_buf[0..track_count], &transport, project_path, project_path_chosen, true);

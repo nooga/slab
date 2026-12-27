@@ -126,14 +126,16 @@ pub const Audio = struct {
         self.* = .{ .device = undefined, .block_frames = requestedBlockFrames(block_frames) };
         self.timebase = @import("platform.zig").timebase();
         // A persistent context backs both device init and enumeration.
-        if (c.ma.ma_context_init(null, 0, null, &self.context) != c.ma.MA_SUCCESS)
+        const silent = @import("builtin").os.tag == .windows and std.c.getenv("SLAB_NULL_AUDIO") != null;
+        const backend: c.ma.ma_backend = c.ma.ma_backend_null;
+        if (c.ma.ma_context_init(if (silent) &backend else null, @intFromBool(silent), null, &self.context) != c.ma.MA_SUCCESS)
             return error.AudioInitFailed;
         self.has_context = true;
         errdefer {
             _ = c.ma.ma_context_uninit(&self.context);
             self.has_context = false;
         }
-        if (!mac and self.context.backend == c.ma.ma_backend_null) return error.NoAudioBackend;
+        if (!mac and !silent and self.context.backend == c.ma.ma_backend_null) return error.NoAudioBackend;
         std.log.info("audio backend: {s}", .{c.ma.ma_get_backend_name(self.context.backend)});
         try self.openDevice();
     }
