@@ -14,7 +14,7 @@ include "../lib/manifest.fy"
   KitState.size  state-size!
   KitParams.size params-size!
   "drums" KitParams.pool KitParams.zones KitParams.zone-count KitParams.edits
-    "assets/stage.sfz" keymap
+    "assets/funk.sfz" keymap
   36 "KICK" note-label  38 "SNARE" note-label  37 "SIDE" note-label
   41 "LT" note-label  45 "MT" note-label  48 "HT" note-label
   42 "CH" note-label  44 "PH" note-label  46 "OH" note-label

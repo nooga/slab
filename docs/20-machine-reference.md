@@ -1632,11 +1632,12 @@ Drum notes: kick = 36, snare = 38, side = 37, lt = 41, mt = 45, ht = 48, ch = 42
 
 Presets:
 
-- `default` — A studio kit: 18-inch kick, 14-inch snare, three toms, hats, crash and ride
-- `funk-dry` — Tight and dead: short heads, crisp snare, closed hats up front
-- `gong-wash` — Cymbals left to bloom: heavy coupling and long decays for swells
-- `jazz` — Small kit tuned high, light sticks, long washy cymbals, loose wires
-- `rock` — Big low tuning, hard sticks, the toms drop in pitch when hit hard
+- `default` — A studio kit: 18-inch kick, 14-inch snare, three toms, hats, crash and ride. Naked Drums ride and Muldjord crash (CC BY 4.0, see NOTICE).
+- `funk-dry` — Tight and dead: short heads, crisp snare, closed hats up front. Naked Drums ride and Muldjord crash (CC BY 4.0, see NOTICE).
+- `gong-wash` — Cymbals left to bloom: heavy coupling and long decays for swells. Naked Drums ride and Muldjord crash (CC BY 4.0, see NOTICE).
+- `jazz` — Small kit tuned high, light sticks, long washy cymbals, loose wires. DRSKit ride and Muldjord crash (CC BY 4.0, see NOTICE).
+- `rock` — Big low tuning, hard sticks, the toms drop in pitch when hit hard. Naked Drums ride and Muldjord crash (CC BY 4.0, see NOTICE).
+- `vcsl` — Original VCSL recordings throughout, including hats, crash, ride and bell (CC0).
 
 ## ms20
 

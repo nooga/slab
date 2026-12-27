@@ -1,7 +1,7 @@
 Slab
 Copyright (C) 2026 Marcin Gasperowicz and the Slab contributors.
 Licensed under the GNU General Public License v3.0 or later, with the
-Slab Machine Exception; factory presets, sounds and demos under CC0 1.0.
+Slab Machine Exception. Most factory sounds are CC0. Exceptions follow.
 See COPYING.md.
 
 Slab includes or is derived from the following third-party work.
@@ -68,6 +68,29 @@ under CC0 1.0. Each voice's preset names the model, prompt and seed. No
 Stability AI model or code is part of Slab.
 
 ------------------------------------------------------------------------
+Session Kit cymbals (machines/kit/assets/cymbals/)
+These third-party recordings remain under CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/
+See LICENSES/CC-BY-4.0.txt. Slab converted the SFZ editions mapped by
+kinwie to 48 kHz mono FLAC, trimmed starts and tails, matched gain and
+adapted velocity and take mappings. The VCSL-only kit uses none of these.
+
+Credits for recordings (use the applicable lines and note further changes)
+
+Crash (muldjord/) from MuldjordKit 1.0 by Lars Muldjord, DrumGizmo,
+SFZ by kinwie, edited for Slab. https://github.com/sfzinstruments/DrumGizmo.MuldjordKit
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+
+Funk ride and bell (naked-drums/) from Naked Drums by Wilkinson Audio,
+SFZ by kinwie, edited for Slab. https://github.com/sfzinstruments/WilkinsonAudio.NakedDrums
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+
+Jazz ride and bell (drskit/) from DRSKit 1.0 by Lars Muldjord and
+Bent Bisballe Nyeng, DrumGizmo and Jes Eiler, SFZ by kinwie, edited for Slab.
+https://github.com/sfzinstruments/DrumGizmo.DRSKit
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+
+------------------------------------------------------------------------
 Versilian Community Sample Library (VCSL)
 https://github.com/sgossner/VCSL
 CC0 1.0 / public domain. A few instruments ship with Slab as 16-bit mono
@@ -75,7 +98,7 @@ FLAC (machines/sampler/assets/vcsl/: two pianos, the TX81Z FM piano, a
 harpsichord, marimba, kalimba, ocarina and three drum kits made from its
 percussion); the rest is the VCSL pack, which downloads it into the user's
 library. Session Kit reuses the acoustic-kit and studio-kit recordings
-via machines/kit/assets/stage.sfz. Factory sounds made from VCSL recordings are credited in their
+via the maps in machines/kit/assets/. Factory sounds made from VCSL recordings are credited in their
 assets' notes.
 
 ------------------------------------------------------------------------
