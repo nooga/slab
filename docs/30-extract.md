@@ -431,6 +431,9 @@ on any audio clip played forward, warped or not:
   - **SPEED**, 0–400 ms: 0 snaps at once (the effect), 100 and up is a
     gentle correction.
   - **HUMAN**, 0–100%.
+  - **FORM**, ±12 semitones: moves the voice's formants (its
+    resonances) and leaves the pitch alone. Up thins and sharpens it
+    toward a synthetic voice; down darkens it.
 - **On the waveform**: the sung pitch is drawn dim and the tuned pitch
   bright, on a semitone scale fitted to what's in view. The scale's
   notes are ruled, and the key's root is ruled brighter.
@@ -457,11 +460,30 @@ and VOICE, so a tuned clip plays live like a warped one:
   mark nearest where the maps put it, and read at the source's own
   speed. That is why the formants stay where they were and the voice
   doesn't turn into a chipmunk.
-- Pitch marks are found on the worker with the pitch: one a period,
-  each on the waveform's highest peak within a quarter period of where
-  the last one's period puts it, refined between samples by a
-  parabola. Without that refinement the grains jitter by up to half a
-  sample, and the noise between the harmonics rises to −34 dB.
+- **FORM** reads each grain faster or slower by φ = 2^(FORM/12), so it
+  covers two source periods in 2·period/φ output samples. That moves the
+  grain's spectrum, which is the voice's envelope, by φ. The grains stay
+  a target period apart, so the pitch doesn't change. With the formant
+  up past the pitch change, the grains no longer overlap, which is fine:
+  the output is still periodic at the hop. Read at another speed,
+  neighbouring grains no longer line up, so their gain keeps the level
+  as energy rather than amplitude (within 1 dB, with or without a pitch
+  change). A formant down lengthens the grains, so it is held back where
+  a grain's half would pass 1024 samples: at −12 that is voices under
+  about 94 Hz, and under 47 Hz a formant down does nothing. Unsung
+  grains move too, so consonants match the vowels.
+- Pitch marks are found on the worker with the pitch: one a period.
+  The first is on the waveform's highest peak; each next is within a
+  quarter period of where the last one's period puts it, where the
+  waveform best matches the period just marked (normalized
+  cross-correlation), refined between samples by a parabola through the
+  match scores, and carrying the last mark's fraction so the marks
+  don't drift. Marking the highest peak instead jumps between the
+  near-equal ripples on a voice's crest, and grains a few percent of a
+  period off put the upper harmonics out of phase from grain to grain:
+  heard as grit, seen as noise between the harmonics above 1.5 kHz.
+  Without the refinement the grains jitter by up to half a sample, and
+  the noise between the harmonics rises to −34 dB.
 - Unsung frames get 10 ms grains 5 ms apart, at the source's pitch.
 - A warped clip's time comes from its map, so Tune replaces its MODE's
   stretching while it is on, and TRANSPOSE and FINE still apply. An
@@ -481,14 +503,62 @@ Measured on rendered songs (slabkit, `slab --render`):
   - SPEED 120 with HUMAN 60% puts them within 3 cents and keeps ±16 of
     the vibrato.
 
+### Audio piano roll
+
+Open a forward audio clip and switch on **TUNE**. After pitch analysis,
+**ROLL** shows detected notes on piano keys, with the waveform inside
+each note. The overview keeps the full signal visible, including breaths.
+Pinch to zoom and scroll to pan. Switch **ROLL** off for the pitch trace.
+For a vocal, record a single dry voice. Overlapping singers or strong
+room reflections can lead to incorrect note boundaries.
+
+- **PITCH** moves a note vertically in semitones, up to an octave from
+  its detected pitch. A line marks the original row. A manual target
+  holds that pitch on voiced frames, overriding the scale, speed and
+  humanize settings there. The engine limits the shift to one octave.
+- **DB** or Shift-drag adjusts the note from −24 to +12 dB in 1 dB
+  steps, with 5 ms ramps at the boundaries. This multiplies the clip
+  gain and any automatic LEVEL correction. Double-click in PITCH or DB
+  to clear both manual values for that note.
+- **TIME** moves the nearer end of the note horizontally. Drag the left
+  half for its onset or the right half for its end. The first drag
+  enables Warp if needed. The opposite end and the neighboring note's
+  far edge are pinned. The two sides of the moved boundary stretch
+  together. Option bypasses grid snap. Use the marker strip to move or
+  remove the resulting anchors.
+
+Pitch and gain edits follow source time through Warp. Switching TUNE
+off bypasses them and keeps the edits. Timing belongs to Warp and
+continues to apply. Copying or splitting a clip keeps independent
+edits. The source recording is untouched. The playback snapshot holds
+up to 4096 edited ranges per track across its active tuned clips.
+
 Later:
 
-- **Per-note editing** (Melodyne-style): the notes from *Audio to notes*
-  drawn over the waveform, each draggable in pitch, with drift and
-  vibrato amount per note.
+- Split or join detected notes, follow a MIDI guide, and control pitch
+  drift and vibrato on individual notes.
 - A **live** tune effect on an input, as a separate machine. It needs
   pitch detection inside a `dsp:` kernel, and that waits.
 - A reversed clip can't be tuned.
+
+## Vocal leveling
+
+Open a solo vocal clip and press **LEVEL** beside **TUNE**. You can leave
+TUNE off. While LISTENING is visible the original dynamics play. Drag the
+percentage to move the sung notes toward a common level. Start at 50%
+and ±6 dB, then adjust LIMIT to protect softer passages. Double-click
+the percentage to hear the dry dynamics. Switching LEVEL off omits its
+settings on save.
+
+The pitch worker measures the voiced body of each detected note using
+RMS above a floor and within 12 dB of its peak. Nearby notes contribute
+60% of the target and the whole source contributes 40%. A single trim
+preserves the movement inside each note. Ramps ease back toward unity in
+unvoiced gaps. The two channels share a boost cap based on local sample
+peaks. Leave headroom for clip gain and downstream processing. Detection
+works best on one singer without accompaniment and can misclassify noise.
+
+Use `audio(..., vocal_level=50, level_limit=6)` in slabkit.
 
 ## In the project
 
@@ -497,10 +567,11 @@ Later:
 - Extracted results are ordinary clips, tracks and files, and save as
   they always do.
 - A tuned clip saves `"tune": {"key": "A", "scale": "minor", "speed":
-  20, "humanize": 0}` beside its warp (omitted when off). Opening it
+  20, "humanize": 0}` beside its warp (omitted when off), with
+  `"formant": n` when FORM isn't 0. Opening it
   asks for the source's pitch, and a headless render waits for it, like
   hits. slabkit: `audio(…, tune="A", scale="minor", speed=20,
-  humanize=0)`.
+  humanize=0, formant=0)`.
 
 ## Phasing
 

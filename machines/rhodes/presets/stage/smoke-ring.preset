@@ -1,0 +1,1 @@
+{"slab": "preset", "schema": 1, "machine": "rhodes", "note": "Softly beating long chords for the back of a mix.", "params": {"rd-touch": 1, "rd-tine-q": 0.44, "rd-bark": 0.03, "rd-bark-decay": 0.35, "rd-bar-q": 0.74, "rd-bar-detune": 0.18, "rd-pickup-drive": 0.32, "rd-voicing": 0.56, "rd-warmth": 0.47, "rd-damper": 0.44, "rd-level": 0.548}}

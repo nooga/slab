@@ -68,7 +68,7 @@ fn rowH(t: *const Track) f32 {
 // Display order (docs/23 §Arrangement, ui/track_order.zig): tracks with
 // their groups above them, then a RETURNS divider and the returns. Members
 // of a folded group aren't shown. It follows index order; a header drag
-// renumbers the tracks (headerDrop). Cheap enough (32 tracks) to rebuild
+// renumbers the tracks (headerDrop). Cheap enough (64 tracks) to rebuild
 // on every call.
 
 /// Height of the strip that opens the returns section.
@@ -582,7 +582,7 @@ pub fn joinSelectedClips(tracks: []Track, alloc: std.mem.Allocator, selected_tra
                 // The earliest-found one becomes the joined clip.
                 joined = ci;
                 const shift = cl.start_beat - lo;
-                for (cl.notes.items) |*n| n.start_beat += shift;
+                for (cl.editNotes()) |*n| n.start_beat += shift;
                 for (cl.lanes.items) |*l| for (l.points.items) |*pt| {
                     pt.beat += shift;
                 };
@@ -595,7 +595,7 @@ pub fn joinSelectedClips(tracks: []Track, alloc: std.mem.Allocator, selected_tra
             defer other.deinit(alloc);
             const dst = &t.clips.items[joined.?];
             const shift = other.start_beat - lo;
-            for (other.notes.items) |n| {
+            for (other.notes()) |n| {
                 var q = n;
                 q.start_beat += shift;
                 dst.addNote(alloc, q) catch {};
@@ -1000,7 +1000,7 @@ pub fn copySelectedClips(tracks: []Track, alloc: std.mem.Allocator, out: *std.Ar
             };
             copied.start_beat -= min_start;
             copied.selected = true;
-            for (copied.notes.items) |*n| n.selected = false;
+            copied.deselectAll();
             out.append(alloc, .{
                 // By audio rank, so a paste lays clips out over tracks, not buses.
                 .rel_track = audioRank(tracks, ti) - audioRank(tracks, base_track),
@@ -1332,7 +1332,7 @@ pub fn duplicateSelectedClips(tracks: []Track, alloc: std.mem.Allocator, selecte
             const snapped_start = snap_mod.snapPositive(edit_snap, raw_start, false);
             dup.start_beat = if (snapped_start > src.start_beat) snapped_start else raw_start;
             dup.selected = true;
-            for (dup.notes.items) |*n| n.selected = false;
+            dup.deselectAll();
             t.addClip(alloc, dup) catch |err| {
                 std.log.err("duplicate clip append failed: {s}", .{@errorName(err)});
                 dup.deinit(alloc);
@@ -2017,7 +2017,7 @@ fn limits(content_beats: f64, timeline_w: f32) timeline.Limits {
 fn handleWheel(zone: c.rl.Rectangle, timeline_x0: f32, content_beats: f64, timeline_w: f32, m: pane.Mouse) void {
     if (!pane.contains(zone, m.x, m.y)) return;
     if (m.y < zone.y + overviewH()) return;
-    view.wheel(timeline_x0, zone.y, m, gesture.mods(), limits(content_beats, timeline_w), c.rl.GetTime());
+    view.wheel(m, gesture.mods(), limits(content_beats, timeline_w), c.rl.GetTime());
     view.pinchZoom(timeline_x0, zone.y, m, gesture.mods(), limits(content_beats, timeline_w), c.rl.GetTime());
 }
 
@@ -2232,7 +2232,7 @@ fn leaveCopies(tracks: []Track, alloc: std.mem.Allocator) void {
 /// Move a note clip's notes and lane points `by` beats within it.
 fn shiftContent(clip: *Clip, by: f64) void {
     if (by == 0) return;
-    for (clip.notes.items) |*n| n.start_beat += by;
+    for (clip.editNotes()) |*n| n.start_beat += by;
     for (clip.lanes.items) |*l| for (l.points.items) |*p| {
         p.beat += by;
     };
@@ -2243,8 +2243,8 @@ fn shiftContent(clip: *Clip, by: f64) void {
 /// it dropped.
 fn trimFront(clip: *Clip) void {
     var i: usize = 0;
-    while (i < clip.notes.items.len) {
-        const n = &clip.notes.items[i];
+    while (i < clip.notes().len) {
+        const n = &clip.editNotes()[i];
         if (n.start_beat >= 0) {
             i += 1;
         } else if (n.start_beat + n.length_beats > 1e-9) {
@@ -2685,13 +2685,13 @@ const METER_CHOICES = [_]MeterChoice{
     .{ .label = "12/8", .num = 12, .den = 8 },
 };
 
-// Algorithmic meter generators (docs/07 §generators). These REPLACE the
+// Algorithmic meter generators (docs/07 §generators). Except Fibonacci, these replace the
 // whole meter map (materialize-on-run), so they ignore the target bar.
 const METER_GEN_BASE: u32 = 2000;
 const GenKind = enum { fib, euclid3, euclid5, additive223, additive332 };
 const MeterGen = struct { label: []const u8, kind: GenKind };
 const METER_GENS = [_]MeterGen{
-    .{ .label = "Generate: Fibonacci /8", .kind = .fib },
+    .{ .label = "Repeat Fibonacci /8 here", .kind = .fib },
     .{ .label = "Generate: Euclid 3/8", .kind = .euclid3 },
     .{ .label = "Generate: Euclid 5/8", .kind = .euclid5 },
     .{ .label = "Generate: Additive 2+2+3", .kind = .additive223 },
@@ -2710,7 +2710,7 @@ fn meterMenuTick(meter_state: *meter_mod.MeterState, result: *Result) void {
     const seg = meter_state.liveMap().segmentForBar(meter_menu_bar); // the edited map, not the one playing
     const can_remove = meter_menu_bar > 0 and seg.start_bar == meter_menu_bar;
     // Grouping of the meter this bar is in: 7/8 as 2+2+3, 3+2+2, ...
-    const n_groups = meter_mod.groupingChoices(seg.numerator, &group_choices);
+    const n_groups = if (seg.fibonacci) 0 else meter_mod.groupingChoices(seg.numerator, &group_choices);
     const title = std.fmt.bufPrint(&group_title, "Grouping of {d}/{d}", .{ seg.numerator, seg.denominator }) catch "Grouping";
     items[METER_CHOICES.len] = .{ .separator = true };
     items[METER_CHOICES.len + 1] = .{ .label = title, .id = METER_GROUPS_ID, .submenu = true, .enabled = n_groups > 0 };
@@ -2740,8 +2740,12 @@ fn meterMenuTick(meter_state: *meter_mod.MeterState, result: *Result) void {
             meter_state.removeChange(meter_menu_bar);
         } else if (id >= METER_GEN_BASE) {
             const g = METER_GENS[id - METER_GEN_BASE];
+            if (g.kind == .fib) {
+                meter_state.insertFibonacci(meter_menu_bar);
+                return;
+            }
             const pts = switch (g.kind) {
-                .fib => meter_gen.fibonacci(&gen_pts, &gen_nums, 8, 8, 13),
+                .fib => unreachable,
                 .euclid3 => meter_gen.euclidean(&gen_pts, 3, 8, 8),
                 .euclid5 => meter_gen.euclidean(&gen_pts, 5, 8, 8),
                 .additive223 => meter_gen.additive(&gen_pts, &gen_nums, &.{ 2, 2, 3 }, 8, 4),
@@ -3442,7 +3446,7 @@ fn drawTempoMarks(ui: *Ui, ruler: c.rl.Rectangle, timeline_x: f32, timeline_w: f
             var nb: [8]u8 = undefined;
             off += f.measure(std.fmt.bufPrint(&nb, "{d}", .{pos.bar + 1}) catch "") + 4;
             const seg = cur_meter.segmentForBar(pos.bar);
-            if (seg.start_bar == pos.bar) {
+            if (seg.fibonacci or seg.start_bar == pos.bar) {
                 var mb: [12]u8 = undefined;
                 off += f.measure(std.fmt.bufPrint(&mb, "{d}/{d}", .{ seg.numerator, seg.denominator }) catch "") + 4;
             }
@@ -3951,12 +3955,12 @@ fn drawClip(ui: *Ui, r_: c.rl.Rectangle, clip: Clip, color_: c.rl.Color, selecte
                 ui.rect(Rect.xywh(out_x - 3, r.y, 6, 4), ui_style.chassis);
             }
         }
-    } else if (clip.notes.items.len > 0 and body.h > 2) {
+    } else if (clip.notes().len > 0 and body.h > 2) {
         // Note ticks over the clip's own pitch range (at least an octave,
         // centered), so a bass line and a lead each fill their clip.
         var lo: f32 = 127;
         var hi: f32 = 0;
-        for (clip.notes.items) |note| {
+        for (clip.notes()) |note| {
             lo = @min(lo, @as(f32, @floatFromInt(note.pitch)));
             hi = @max(hi, @as(f32, @floatFromInt(note.pitch)));
         }
@@ -3969,7 +3973,7 @@ fn drawClip(ui: *Ui, r_: c.rl.Rectangle, clip: Clip, color_: c.rl.Color, selecte
         const bh: f32 = @floatFromInt(body.h);
         // Thick enough to read when the range is narrow, a hairline when wide.
         const th: f32 = std.math.clamp(@floor(bh / (span + 1)), 1, 3);
-        for (clip.notes.items) |note| {
+        for (clip.notes()) |note| {
             const nx = r_.x + @as(f32, @floatCast(note.start_beat / note_rate)) * view.px_per_beat;
             const nw = @max(@as(f32, @floatCast(note.length_beats / note_rate)) * view.px_per_beat, 1);
             const x0 = @max(ipx(nx), body.x);
@@ -4134,7 +4138,7 @@ test "a time selection: duplicate after itself over what was there, clear, paste
     try std.testing.expectEqual(@as(f64, 4), time_range.?.a);
     var notes_at: [16]f64 = undefined;
     var n: usize = 0;
-    for (tracks[0].clips.items) |*cl| for (cl.notes.items) |nt| {
+    for (tracks[0].clips.items) |*cl| for (cl.notes()) |nt| {
         notes_at[n] = cl.start_beat + nt.start_beat;
         n += 1;
     };
@@ -4163,7 +4167,7 @@ test "a time selection: duplicate after itself over what was there, clear, paste
     time_range = .{ .a = 0, .b = 2, .lo = 0, .hi = 0 };
     try std.testing.expect(clearRange(tracks[0..], alloc, &fc));
     n = 0;
-    for (tracks[0].clips.items) |*cl| for (cl.notes.items) |nt| {
+    for (tracks[0].clips.items) |*cl| for (cl.notes()) |nt| {
         if (cl.start_beat + nt.start_beat < 8) n += 1;
     };
     try std.testing.expectEqual(@as(usize, 6), n);
@@ -4188,8 +4192,8 @@ test "join: the selected note clips on a track become one" {
     const j = tracks[0].clips.items[0];
     try std.testing.expectEqual(@as(f64, 0), j.start_beat);
     try std.testing.expectEqual(@as(f64, 12), j.length_beats);
-    try std.testing.expectEqual(@as(usize, 2), j.notes.items.len);
-    var at: [2]f64 = .{ j.notes.items[0].start_beat, j.notes.items[1].start_beat };
+    try std.testing.expectEqual(@as(usize, 2), j.notes().len);
+    var at: [2]f64 = .{ j.notes()[0].start_beat, j.notes()[1].start_beat };
     std.mem.sort(f64, &at, {}, std.sort.asc(f64));
     try std.testing.expectEqualSlices(f64, &.{ 1, 10 }, &at);
 }

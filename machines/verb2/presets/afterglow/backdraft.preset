@@ -1,0 +1,29 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "verb2",
+  "note": "A rising gated room for a snare pickup or a reversed chord.",
+  "params": {
+    "verb-algo": 1,
+    "verb-dens": 2,
+    "verb-size": 1.32,
+    "verb-decay": 7.6,
+    "verb-predelay": 0.003,
+    "verb-lowcut": 136,
+    "verb-tone": 10600,
+    "verb-damp": 6500,
+    "verb-bass": 0.85,
+    "verb-xover": 413,
+    "verb-diff": 0.96,
+    "verb-bloom": 0.61,
+    "verb-early": 0.09,
+    "verb-mod": 13,
+    "verb-mod-rate": 0.83,
+    "verb-width": 1.35,
+    "verb-mix": 0.41,
+    "verb-mode": 1,
+    "verb-gate-thr": -38,
+    "verb-gate-hold": 0.46,
+    "verb-gate-shape": 0.92
+  }
+}

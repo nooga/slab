@@ -109,7 +109,7 @@ test "placeNotes: cut at the clip's edges, slivers left out" {
         .{ .sec = 2.0, .end = 2.5, .pitch = 64, .velocity = 90 },
     };
     try testing.expectEqual(@as(usize, 2), try placeNotes(alloc, &c, 1, &m, &ns, &out));
-    try testing.expectApproxEqAbs(@as(f64, 0.5), out.notes.items[0].start_beat, 1e-9);
-    try testing.expectApproxEqAbs(@as(f64, 1), out.notes.items[0].length_beats, 1e-9);
-    try testing.expectApproxEqAbs(@as(f64, 0.5), out.notes.items[1].length_beats, 1e-9);
+    try testing.expectApproxEqAbs(@as(f64, 0.5), out.notes()[0].start_beat, 1e-9);
+    try testing.expectApproxEqAbs(@as(f64, 1), out.notes()[0].length_beats, 1e-9);
+    try testing.expectApproxEqAbs(@as(f64, 0.5), out.notes()[1].length_beats, 1e-9);
 }

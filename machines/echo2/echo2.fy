@@ -15,7 +15,7 @@ include "../lib/manifest.fy"
   "tapeecho-prepare"       prepare!
   "tapeecho-block-prepare" block-prepare!
   TeState.size state-size!  TeParams.size params-size!
-  760.0 panel-w!
+  512.0 panel-w!
   stereo
 
   ( LENGTH 4 s at SPEED 0.5 is an 8 s loop )
@@ -58,6 +58,9 @@ include "../lib/manifest.fy"
   "OUT" "MIX" "echo-mix" TeParams.mix 0.0 1.0 0.35 curve-pow knob
   "OUT" 1 strip
 
+  "TIMES" "echo" TeState.lph heads-display
+  0.4 row
+    1.0 cell "TIMES" 1.0 item
   1.0 row
     1.0 cell "LOOP" 1.0 item
     1.0 cell "HEADS" 1.0 item

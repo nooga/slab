@@ -22,6 +22,8 @@
     CLEAN   1       250p 100n 47n, 250k 250k 10k 100k     blackface
     BRIT    2       470p 22n 22n, 220k 1M 22k 33k         JCM800
     HIGAIN  3       470p 22n 22n, 220k 1M 22k 33k         a hot-rodded JCM
+    STACK   3       HIGAIN stack, offset second grid, hotter final stage
+    PORT    1       BASS stack, 25 Hz coupling and voiced 4x10
 
   The tone stack is the passive three-knob network, from its analog
   transfer function [Yeh and Smith, "Discretization of the '59 Fender
@@ -39,6 +41,7 @@
     1x15   45 Hz        +3 @ 90, +2 @ 500, -3 @ 1.5k   2.5 kHz  bass
     8x10   55 Hz peak   +3 @ 100, -2 @ 400, +4 @ 1.8k  4 kHz    bass, growl
     4x10   50 Hz        +2 @ 110, +1 @ 800, +3 @ 3.5k  9 kHz    with a horn
+    PORT 4x10 65 Hz     +3.8 @ 235, -3 @ 700, +9 @ 1.75k  6.1 kHz
 
   BLEND mixes the clean input back in, delayed by the oversampler's
   latency so the two line up [a bass player's DI + amp].  Dual mono. )
@@ -71,7 +74,7 @@ ustruct: AmpState
 
 ustruct: AmpParams
   ( user-facing )
-  f64 voice      ( 0 BASS, 1 CLEAN, 2 BRIT, 3 HIGAIN )
+  f64 voice      ( 0 BASS, 1 CLEAN, 2 BRIT, 3 HIGAIN, 4 STACK, 5 PORT )
   f64 gain       ( 0..1 preamp gain )
   f64 tight      ( Hz: input coupling high-pass )
   f64 bass       ( 0..1 )
@@ -84,6 +87,7 @@ ustruct: AmpParams
   f64 mic        ( 0 center .. 1 edge )
   f64 blend      ( 0 amp .. 1 DI )
   f64 level-db
+  f64 distance    ( 0 close .. 1 far, compensated level )
   ( derived - amp-block-prepare )
   f64 lat
   f64 tight-G
@@ -95,6 +99,7 @@ ustruct: AmpParams
   SvfK hpk  SvfK lpk  SvfK lp2k
   Bell cb1  Bell cb2  Bell cb3
   f64 wet  f64 dry
+  f64 family  f64 coupling2  f64 bias  f64 idle-plate
 ;
 
 ( v k0 k1 k2 k3 -- k : the entry for VOICE v. )
@@ -127,13 +132,13 @@ dsp: svf-lphp | st:Svf k:SvfK x -- lp hp |
 ( The tone stack's analog coefficients [Yeh and Smith 2006], t m l the
   treble, mid and bass pot positions, then the bilinear transform at fs. )
 dsp: amp-stack-set | params:AmpParams t m l fs -- |
-  params.voice 0.00000000025 0.00000000025 0.00000000047 0.00000000047 amp-by-voice | C1 |
-  params.voice 0.00000002 0.0000001 0.000000022 0.000000022 amp-by-voice | C2 |
-  params.voice 0.00000002 0.000000047 0.000000022 0.000000022 amp-by-voice | C3 |
-  params.voice 250000.0 250000.0 220000.0 220000.0 amp-by-voice | R1 |
-  params.voice 1000000.0 250000.0 1000000.0 1000000.0 amp-by-voice | R2 |
-  params.voice 25000.0 10000.0 22000.0 22000.0 amp-by-voice | R3 |
-  params.voice 56000.0 100000.0 33000.0 33000.0 amp-by-voice | R4 |
+  params.family 0.00000000025 0.00000000025 0.00000000047 0.00000000047 amp-by-voice | C1 |
+  params.family 0.00000002 0.0000001 0.000000022 0.000000022 amp-by-voice | C2 |
+  params.family 0.00000002 0.000000047 0.000000022 0.000000022 amp-by-voice | C3 |
+  params.family 250000.0 250000.0 220000.0 220000.0 amp-by-voice | R1 |
+  params.family 1000000.0 250000.0 1000000.0 1000000.0 amp-by-voice | R2 |
+  params.family 25000.0 10000.0 22000.0 22000.0 amp-by-voice | R3 |
+  params.family 56000.0 100000.0 33000.0 33000.0 amp-by-voice | R4 |
   C1 C2 f* C3 f* | c123 |
   t C1 f* R1 f*  m C3 f* R3 f* f+  l C1 R2 f* C2 R2 f* f+ f* f+  C1 R3 f* C2 R3 f* f+ f+ | b1 |
   t  C1 C2 f* R1 f* R4 f*  C1 C3 f* R1 f* R4 f* f+  f*
@@ -182,26 +187,39 @@ dsp: amp-stack-set | params:AmpParams t m l fs -- |
 dsp: amp-cab-set | params:AmpParams sr -- |
   params.cab | c |
   params.mic | mic |
-  params.hpk&  c 80.0 95.0 45.0 55.0 50.0 amp-by-cab
-    c 0.7 0.35 0.5 0.38 0.45 amp-by-cab  sr svf-k-set
-  c 5500.0 5000.0 2500.0 4000.0 9000.0 amp-by-cab  1.0 mic 0.45 f* f-  f* | lpf |
+  ( Normalized distance softens proximity and top without adding latency. )
+  params.distance | far |
+  params.voice 4.5 f> c 0.0 select 4.5 f> | port |
+  params.hpk&  c 80.0 95.0 45.0 55.0 port 65.0 50.0 select amp-by-cab
+    c 0.7 0.35 0.5 0.38 port 0.4 0.45 select amp-by-cab  sr svf-k-set
+  c 5500.0 5000.0 2500.0 4000.0 port 6100.0 9000.0 select amp-by-cab  1.0 mic 0.45 f* f-  f*  1.0 far 0.18 f* f- f* | lpf |
   ( 4th-order Butterworth: two sections at Q 0.54 and 1.31 )
   params.lpk&  lpf 0.924 sr svf-k-set
   params.lp2k& lpf 0.383 sr svf-k-set
-  params.cb1&  c 120.0 120.0 90.0 100.0 110.0 amp-by-cab
-    c 2.0 2.0 3.0 3.0 2.0 amp-by-cab  1.0 sr bell-set
-  params.cb2&  c 500.0 700.0 500.0 400.0 800.0 amp-by-cab
-    c -3.0 -3.0 2.0 -2.0 1.0 amp-by-cab  0.8 sr bell-set
+  params.cb1&  c 120.0 120.0 90.0 100.0 port 235.0 110.0 select amp-by-cab
+    c 2.0 2.0 3.0 3.0 port 3.8 2.0 select amp-by-cab  far 5.0 f* f-  1.0 sr bell-set
+  params.cb2&  c 500.0 700.0 500.0 400.0 port 700.0 800.0 select amp-by-cab
+    c -3.0 -3.0 2.0 -2.0 port -3.0 1.0 select amp-by-cab  port 1.8 0.8 select sr bell-set
   ( the cone's bite falls off toward its edge )
-  params.cb3&  c 2500.0 2800.0 1500.0 1800.0 3500.0 amp-by-cab
-    c 5.0 6.0 -3.0 4.0 3.0 amp-by-cab  1.0 mic f- f*  mic 3.0 f* f-  1.2 sr bell-set
+  params.cb3&  c 2500.0 2800.0 1500.0 1800.0 port 1750.0 3500.0 select amp-by-cab
+    c 5.0 6.0 -3.0 4.0 port 9.0 3.0 select amp-by-cab  1.0 mic f- f*  mic 3.0 f* f-  1.2 sr bell-set
+;
+
+( x -- y : a triode's grid-to-plate curve, inverted: grid current clips
+  a positive swing hard, cutoff a negative one softly and later. )
+dsp: amp-tube | x -- y |
+  x tanh-fast | p |
+  x 0.55 f* tanh-fast 1.8181818181818181 f* | n |
+  x 0.0 f< n p select fneg
 ;
 
 dsp: amp-block-prepare | ctx:Ctx state params:AmpParams |
   ctx.sr | sr |  sr 4.0 f* | fs4 |
   OS4-LATENCY -> params.lat
   params.tight sr pole-G -> params.tight-G
-  params.voice | v |
+  ( The two extra voices reuse the existing stack families. )
+  params.voice 4.5 f> 0.0 params.voice 3.0 fmin select | v |
+  v -> params.family
   params.gain | k |
   ( stage gains: the first takes GAIN, the later ones are fixed )
   v  1.0 k 14.0 f* f+  0.6 k 5.0 f* f+  1.0 k 24.0 f* f+  2.0 k 60.0 f* f+  amp-by-voice -> params.g1
@@ -209,6 +227,18 @@ dsp: amp-block-prepare | ctx:Ctx state params:AmpParams |
   v  1.0 1.0 1.0 4.0 amp-by-voice -> params.g3
   v  11000.0 12000.0 7500.0 6500.0 amp-by-voice  fs4 pole-G -> params.miller-G
   v  25.0 50.0 110.0 160.0 amp-by-voice  fs4 pole-G -> params.cpl-G
+  params.voice 4.0 f- fabs 0.5 f< | hot |
+  ( STACK biases stage two away from the symmetric operating point.
+    Remove its idle voltage before the coupling cap, including at startup. )
+  hot -0.7 0.0 select -> params.bias
+  params.bias amp-tube -> params.idle-plate
+  hot 175.0 fs4 pole-G params.cpl-G select -> params.coupling2
+  hot params.g1 0.65 f* params.g1 select -> params.g1
+  hot 5.0 params.g2 select -> params.g2
+  hot 7.0 params.g3 select -> params.g3
+  hot 8200.0 fs4 pole-G params.miller-G select -> params.miller-G
+  hot 125.0 fs4 pole-G params.cpl-G select -> params.cpl-G
+  params.voice 4.5 f> 25.0 fs4 pole-G params.cpl-G select -> params.cpl-G
   ( tone stack: BASS is a log pot )
   params params.treble params.mid  params.bass 1.0 f- 4.905 f* exp2  fs4 amp-stack-set
   ( power amp: MASTER drives it; makeup keeps the level near the input's )
@@ -230,14 +260,6 @@ dsp: amp-block-prepare | ctx:Ctx state params:AmpParams |
   params.blend out f* -> params.dry
 ;
 
-( x -- y : a triode's grid-to-plate curve, inverted: grid current clips
-  a positive swing hard, cutoff a negative one softly and later. )
-dsp: amp-tube | x -- y |
-  x tanh-fast | p |
-  x 0.55 f* tanh-fast 1.8181818181818181 f* | n |
-  x 0.0 f< n p select fneg
-;
-
 ( m c params x g -- y : one stage at 4x. )
 dsp: amp-stage | m:Pole c:Pole params:AmpParams x g -- y |
   m params.miller-G  x g f*  pole-lp  amp-tube | t |
@@ -248,11 +270,13 @@ dsp: amp-stage | m:Pole c:Pole params:AmpParams x g -- y |
   and the power amp, at 4x. )
 dsp: amp-core | state:AmpState params:AmpParams x -- y |
   state.m1& state.c1& params x params.g1 amp-stage | y |
-  params.voice 1.5 f>
-    [ state.m2& state.c2& params y params.g2 amp-stage ]
+  params.family 1.5 f>
+    [ state.m2& params.miller-G y params.g2 f* pole-lp | grid |
+      grid params.bias f+ amp-tube params.idle-plate f- | plate |
+      plate state.c2& params.coupling2 plate pole-lp f- ]
     [ y ]
   ifte | y |
-  params.voice 2.5 f>
+  params.family 2.5 f>
     [ state.m3& state.c3& params y params.g3 amp-stage ]
     [ y ]
   ifte | y |

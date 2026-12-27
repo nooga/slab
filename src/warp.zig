@@ -421,6 +421,29 @@ pub fn addMarkerAt(alloc: std.mem.Allocator, clip: *clip_mod.Clip, sec: f64) !?u
     return addMarker(alloc, clip, map.beatAt(sec));
 }
 
+/// Hold the other edge and the neighboring note steady while a Tune edge moves.
+pub fn pinNoteEdge(alloc: std.mem.Allocator, clip: *clip_mod.Clip, sec: f64, other: f64, anchor: f64) !?usize {
+    if (!valid(clip.warp_markers.items)) return null;
+    try clip.warp_markers.ensureUnusedCapacity(alloc, 3);
+    _ = try addMarkerAt(alloc, clip, anchor);
+    _ = try addMarkerAt(alloc, clip, other);
+    return addMarkerAt(alloc, clip, sec);
+}
+
+test "audio roll: moving a shared edge leaves surrounding beats fixed" {
+    const alloc = std.testing.allocator;
+    var c = try testClip(alloc);
+    defer c.deinit(alloc);
+    const i = (try pinNoteEdge(alloc, &c, 2, 3, 1)).?;
+    moveMarker(&c, i, 4.5);
+    const map = Map.init(c.warp_markers.items);
+    try std.testing.expectEqual(@as(f64, 4.5), map.beatAt(2));
+    try std.testing.expectEqual(@as(f64, 2), map.beatAt(1));
+    try std.testing.expectEqual(@as(f64, 6), map.beatAt(3));
+    try std.testing.expectEqual(i, (try pinNoteEdge(alloc, &c, 2, 3, 1)).?);
+    try std.testing.expectEqual(@as(usize, 5), c.warp_markers.items.len);
+}
+
 /// Move marker `i` to content beat `beat`, its audio with it: the
 /// segments on either side stretch. Kept between its neighbors.
 pub fn moveMarker(clip: *clip_mod.Clip, i: usize, beat: f64) void {

@@ -14,7 +14,7 @@ include "../lib/manifest.fy"
   "k-folder-tick" render!  "folder-block-prepare" block-prepare!
   FoldState.size state-size!  FoldParams.size params-size!
   FoldParams.lat latency!
-  480.0 panel-w!
+  288.0 panel-w!
 
   "FOLD" "FOLD" "fold-fold" FoldParams.fold-db 0.0 40.0 12.0 curve-lin knob
   "FOLD" "SYMM" "fold-symm" FoldParams.symm -1.0 1.0 0.0 curve-lin knob

@@ -25,6 +25,7 @@
   center/depth/rate. )
 
 include "../00-primitives/ctx.fy"  ( kernel ABI: Ctx, Io )
+include "../00-primitives/math.fy"
 ustruct: ChorusState
   f64 buf        ( host-injected ring base pointer )
   f64 buf-len    ( host-injected element count )
@@ -52,6 +53,7 @@ ustruct: ChorusParams
   f64 tone-a
   f64 hp-a
   f64 wet-sign
+  f64 lpf          ( 0 original coefficient, 1 calibrated cutoff )
 ;
 
 ( ctx state params -- : mode voicing times the musical multipliers. )
@@ -67,8 +69,15 @@ dsp: chorus-block-prepare
   mode 1.5  1.80  0.20  fsel-lt  0.001 f* sr f*
   params.depth-mul f*
   -> params.depth-spl
-  params.tone-hz 6.2831853 f* sr f/ 0.0 1.0 fclamp
-  -> params.tone-a
+  ( Set the wet pole to -3 dB at TONE. Solve a² = 2[1-cos w][1-a]
+    at block rate. OLD keeps the original Euler coefficient, including
+    its bypass above sr/2pi. )
+  params.lpf 0.5 f< [
+    params.tone-hz 6.2831853 f* sr f/ 0.0 1.0 fclamp
+  ] [
+    1.0 params.tone-hz sr f/ 0.49 fmin 6.283185307179586 f* cos f- | u |
+    u u 2.0 f+ f* fsqrt u f-
+  ] ifte -> params.tone-a
   params.hp-hz 6.2831853 f* sr f/ 0.0 1.0 fclamp
   -> params.hp-a
   1.0  params.invert 2.0 f*  f-

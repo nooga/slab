@@ -53,8 +53,15 @@ copies of the files only the project has: into the home folder's
 - Switches store the **option index** (0-based), not the option's
   value. `jn-pwmod: 1` is `LFO` in `MAN/LFO/ENV`.
 - Values are clamped into the param's range on apply. Unknown ids are
-  ignored. Params the preset leaves out keep their current value, which
-  is the manifest default on a fresh instance.
+  ignored. Applying a preset resets unspecified controls to their defaults.
+  In projects, racks and presets, missing `jn-model`, `chorus-lpf`,
+  `cr-vco`, `cr-ladder`, `jp-model`, `cb-board` and `p5-ftype` select the original sound (index 0).
+  Set `cb-board` to 1 for C-Beam M BOARD.
+  Profit-5 adds REV 3 at index 3 after P5, OB and OB BP.
+  Write `jn-model` as 2 or `jp-model` as 1 for IR3109,
+  `chorus-lpf` as 1 for calibrated TONE, and both Passenger switches
+  as 1 for ANALOG and SWEET. Slab and slabkit write these
+  choices explicitly for fresh instances.
 - `unison` (top level, same form as `instrument.unison`) is the stack
   the sound needs. A preset without one plays one voice a note.
 - `slab` and `schema` tag the format (docs/25 §Formats). `machine` and
@@ -129,13 +136,13 @@ The document is JSON. Top level:
 | `transport.tempo` | tempo changes after the start, `[{"beat": 64, "bpm": 140, "ramp": true}]`; `ramp` glides linearly to the next change (docs/28 §Tempo map); left out for a constant tempo |
 | `transport.ramp` | the starting tempo glides to the first change |
 | `transport.loop` | loop region in **beats**; `on` sets whether playback loops. The render ignores it. |
-| `meter` | meter map: `{bar, num, den}` points. The first point is forced to bar 0. Missing = 4/4. It changes the bar grid and what machines get as `bar`/`beat_in_bar`; note times are always in beats. |
+| `meter` | meter map: `{bar, num, den}` points. Optional `"fibonacci":true` repeats 2, 3, 5, 8, 13 over 8 from the given numerator until the next point. Older readers see a fixed signature there. The first point is forced to bar 0. Missing = 4/4. It changes the bar grid and what machines get as `bar`/`beat_in_bar`; note times are always in beats. |
 | `sections` | the section lane, `[{"beat": 0, "name": "INTRO", "color": 4}]`, back to back; `color` indexes the twelve track hues (docs/28 §Locators and sections) |
 | `locators` | named points, `[{"beat": 32, "name": "VOCAL IN"}]` |
 | `end` | the END marker in beats: the song's end and the export's PROJECT range |
 | `groove` | the song's groove and the seed of its random timing, `{"song": "MPC 58 1/16", "seed": 1234}` (docs/28 §Groove); missing: straight |
 | `grooves` | the project's own grooves (extracted from clips): `name`, `cycle` (beats; 0 follows the meter's groups), `sub`, `cells` of `steps` with per-step `shift`, `vel`, `rand` |
-| `tracks` | at most 32, including buses; the master is separate (`src/routing.zig`) |
+| `tracks` | at most 64, including buses; the master is separate (`src/routing.zig`) |
 | `assets` | written on save: every file the project names, by its reference, with its `sha256`, the `origin` a collected copy came from, and an SFZ's or a folder's member `files` ([25-storage.md](25-storage.md) §The asset table). The loader doesn't need it. |
 | `master` | the master bus: `volume` (linear gain, default 1.0), `pan` (a balance control, not a pan law), `subsonic` (`true` turns on the 30 Hz subsonic filter, default `false`), `effects` |
 | `export` | the Export sheet's last settings ([27-bounce-export.md](27-bounce-export.md) §Export): `preset` (its name, or `CUSTOM`), what's written (`mix`, `mix_channels`, `stems`, `stem_signal` `instr`\|`fx`\|`fader`, `stem_channels` `stereo`\|`mono`\|`auto`), the range (`range`, `tail_auto`, `tail_sec`, `wrap`), the format (`container`, `bits`, `rate`, `flac_level`, `aac_kbps`, `dither`), the level (`normalize`, `lufs_target`, `peak_target`, `ceiling`, `stem_gain`), the names (`folder`, `mix_name`, `stem_name`, `exists`) and the tags (`title`, `artist`, `album`, `year`), and `reveal`. Indexes pick from the sheet's lists. Missing = the defaults (MASTER). |
@@ -240,6 +247,14 @@ A **note clip**:
   A note plays at `clip.start + note.start`. Only notes inside
   `[0, len)` play.
 - `pitch` is MIDI (C4 = 60) and `vel` is 1–127.
+- `chance` is an optional integer from 0 to 100 (default 100). A fresh
+  play or offline render starts on pass zero. Each transport loop wrap
+  advances the pass. Each draw depends on pass, track index, played
+  onset in beats and pitch. With `"chance_link": true` (default false),
+  the draw omits pitch, so linked notes starting together share it.
+  Different percentages still use their own thresholds. Editing chance
+  on a sounding note leaves its scheduled release intact. In slabkit
+  use `clip.note("D4", 0, chance=60, chance_link=True)`.
 - `expr` (optional): per-note expression, one point list per
   dimension, at most 8 points each, beats from the note's start, point
   shapes as in automation. After the note ends each holds its last
@@ -271,11 +286,25 @@ An **audio clip**:
  "gain": 1.0, "start_sec": 0.0, "dur_sec": 7.5, "fade_in": 0.01, "fade_out": 0.2}
 ```
 
+An audio clip can include `"tune_edits":[[100,225,55,-8]]`. Each
+entry is a source interval in 10 ms frames (start inclusive, end
+exclusive), a MIDI target (1–127, or 0 for automatic Tune), and integer
+gain in dB (−24 to +12). Intervals are sorted and disjoint. The example
+sets G3 and −8 dB from 1.00 to 2.25 seconds into the recording.
+Absent or empty means automatic behavior. Edits are saved even when
+Tune is off. TIME uses ordinary warp markers. See [Audio piano
+roll](30-extract.md#audio-piano-roll).
+
 `source` is the WAV, as a reference (§File references). `start_sec` is where in the file playback begins, `dur_sec`
 is how much plays, and the fades are in seconds. `"reversed": true`
 plays that window from its end back to its start; the fades and the
 gain stay in clip time (a fade-in still fades the clip's first
 moments). A missing file keeps the clip, which then plays silent.
+
+An optional `"vocal_level": {"amount": 50, "limit": 6}` enables vocal
+leveling. Amount is 0–100 percent and limit is 0–12 dB in either direction.
+Omission leaves the original dynamics intact. Slab rebuilds the gain curve
+from the source on load. See [Vocal leveling](30-extract.md#vocal-leveling).
 
 ### File references
 
@@ -342,6 +371,22 @@ project is.
   Up to 256 zones. Stereo files are folded to mono. One-shot zones
   ignore note-off. A kit's keys are named after its zones in the piano
   roll; a preset that carries `assets` can carry `zones` too.
+
+  Sampler stores the optional roll display override under
+  `instrument.zones["slab.sampler.piano-roll.gutter-mode"]` as `"piano"`
+  or `"names"`. This key exceeds the 31-byte zone name limit. Missing or
+  unknown values mean automatic selection. Single-key maps use named
+  lanes unless their non-release samples are gated and the names identify
+  at least three pitches matching the keys modulo octaves.
+
+  Sampler stores optional range overrides per region under the sound
+  name in `instrument.zones`. For example, `"map":[null,[48,60,64,127,55]]`
+  keeps the first region of that name unchanged and remaps the second.
+  Entries follow occurrence order within the name. The five integers are
+  low key, high key, low velocity, high velocity and root, all inclusive
+  MIDI values from 0 to 127. Root −1 follows the machine ROOT control.
+  A missing map, null entry or invalid range uses the source mapping.
+  Gain, tuning, decay, tone and choke still apply to the whole sound.
 
 ## Where loading fails silently
 

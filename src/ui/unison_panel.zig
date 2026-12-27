@@ -1,10 +1,5 @@
-//! Unison panel (docs/08 §Unison): the context panel an instrument's UNI
-//! chip opens. A small faceplate hung under the chip with the stack's
-//! knobs: VOICES (a poly machine's pool), UNISON (voices per note), DETUNE,
-//! SPREAD, BLEND and the WALL switch, over a readout of what the pool plays. Modal like a
-//! dialog (main suppresses the input behind it while `active`); Esc or a
-//! click outside closes it.
-
+//! Host unison (docs/08). Top markers show nominal pitch, lower markers
+//! show stereo placement. The lines trace the same voice between them.
 const std = @import("std");
 const c = @import("../c.zig");
 const core = @import("core.zig");
@@ -31,7 +26,7 @@ pub const State = struct {
 };
 
 const TITLE_H: i32 = 20;
-const READOUT_H: i32 = 24;
+const MAP_H: i32 = 88;
 const PAD: i32 = 8;
 const KNOB: ctl.Size = .m;
 
@@ -43,11 +38,11 @@ pub fn draw(ui: *Ui, screen: Rect, st: *State, u: *Unison) bool {
     defer ui.popId();
 
     const poly = !u.mono();
-    const cols: i32 = if (poly) 6 else 5;
+    const cols: i32 = if (poly) 4 else 3;
     const cell = ctl.knobCell(KNOB, true);
-    const cw = cell[0] + 8;
+    const cw = @max(cell[0], @divFloor(320, cols));
     const w = cols * cw + 2 * PAD;
-    const h = TITLE_H + cell[1] + READOUT_H + 2 * PAD;
+    const h = TITLE_H + cell[1] + MAP_H + 36 + 2 * PAD;
     var x = st.x - w;
     if (x + w > screen.right() - 4) x = screen.right() - 4 - w;
     if (x < screen.x + 4) x = screen.x + 4;
@@ -69,6 +64,14 @@ pub fn draw(ui: *Ui, screen: Rect, st: *State, u: *Unison) bool {
     body = body.insetXY(PAD, 4);
 
     var changed = false;
+    const map = body.cutTop(MAP_H);
+    _ = body.cutTop(8);
+    var stack = u.voices() - 1;
+    if (ctl.segmented(ui, body.cutTop(20), "stack", &stack, &.{ "1", "2", "3", "4", "5", "6", "7", "8" })) {
+        u.resizeStack(stack + 1);
+        changed = true;
+    }
+    _ = body.cutTop(8);
     var row = body.cutTop(cell[1]);
     var buf: [16]u8 = undefined;
 
@@ -77,17 +80,8 @@ pub fn draw(ui: *Ui, screen: Rect, st: *State, u: *Unison) bool {
         var v: f32 = @as(f32, @floatFromInt(pool - 1)) / @as(f32, Unison.MAX_POOL - 1);
         const s = std.fmt.bufPrint(&buf, "{d}", .{pool}) catch "";
         const def: f32 = @as(f32, @floatFromInt(u.native - 1)) / @as(f32, Unison.MAX_POOL - 1);
-        if (ctl.knob(ui, row.cutLeft(cw), "voices", &v, .{ .size = KNOB, .variant = .stepped, .steps = Unison.MAX_POOL, .label = "VOICES", .readout = s, .default = def })) {
+        if (ctl.knob(ui, row.cutLeft(cw), "voices", &v, .{ .size = KNOB, .variant = .stepped, .steps = Unison.MAX_POOL, .label = "POOL", .readout = s, .default = def })) {
             u.setPool(@intFromFloat(@round(v * (Unison.MAX_POOL - 1)) + 1));
-            changed = true;
-        }
-    }
-    {
-        const n = u.voices();
-        var v: f32 = @as(f32, @floatFromInt(n - 1)) / @as(f32, Unison.MAX_COUNT - 1);
-        const s = std.fmt.bufPrint(&buf, "{d}", .{n}) catch "";
-        if (ctl.knob(ui, row.cutLeft(cw), "count", &v, .{ .size = KNOB, .variant = .stepped, .steps = Unison.MAX_COUNT, .label = "UNISON", .readout = s, .default = 0 })) {
-            u.setCount(@intFromFloat(@round(v * (Unison.MAX_COUNT - 1)) + 1));
             changed = true;
         }
     }
@@ -118,24 +112,40 @@ pub fn draw(ui: *Ui, screen: Rect, st: *State, u: *Unison) bool {
         }
     }
 
-    {
-        var on = u.isWall();
-        if (ctl.latch(ui, row.cutLeft(cw), "wall", &on, .{ .label = "WALL", .led = style.accent })) {
-            u.setWall(on);
-            changed = true;
-        }
-    }
-
-    // What the pool plays now.
-    _ = body.cutTop(4);
-    var lbuf: [40]u8 = undefined;
     const n = u.voices();
-    const line = if (!poly)
-        (if (n == 1) "MONO" else std.fmt.bufPrint(&lbuf, "MONO  {d} VOICES", .{n}) catch "")
-    else if (n == 1)
-        std.fmt.bufPrint(&lbuf, "{d} NOTES", .{u.poolSize()}) catch ""
-    else
-        std.fmt.bufPrint(&lbuf, "{d} NOTE{s} x {d} VOICES", .{ u.notes(), if (u.notes() == 1) "" else "S", n }) catch "";
-    ctl.display(ui, body.cutTop(ctl.displayHeight(false)), line, .{});
+    var lbuf: [64]u8 = undefined;
+    const mode = if (u.isWall()) "WALL" else if (!u.isWide() and n > 1) "CLASSIC" else "";
+    const line = std.fmt.bufPrint(&lbuf, "{s}   {d} NOTE{s} x {d}   /   {d} VOICES", .{ mode, u.notes(), if (u.notes() == 1) "" else "S", n, u.poolSize() }) catch "";
+    ui.textIn(&ui.fonts.legend, head.insetXY(8, 0), line, style.text, .right, false);
+    drawMap(ui, map, u);
     return changed;
+}
+
+fn drawMap(ui: *Ui, bounds: Rect, u: *const Unison) void {
+    var r = ui.well(bounds, style.well).insetXY(8, 4);
+    const top = r.cutTop(16);
+    const bottom = r.cutBottom(16);
+    const font = &ui.fonts.legend;
+    ui.textIn(font, top, "-200", style.text_mute, .left, false);
+    ui.textIn(font, top, "PITCH  /  CT", style.text_dim, .center, false);
+    ui.textIn(font, top, "+200", style.text_mute, .right, false);
+    ui.textIn(font, bottom, "L", style.text_dim, .left, false);
+    ui.textIn(font, bottom, "PAN", style.text_dim, .center, false);
+    ui.textIn(font, bottom, "R", style.text_dim, .right, false);
+    const cx = r.x + @divFloor(r.w, 2);
+    const span: f64 = @floatFromInt(@divFloor(r.w, 2) - 4);
+    const y = r.y + 4;
+    const end = r.bottom() - 4;
+    ui.rect(Rect.xywh(cx, y, 1, end - y), style.well_hi);
+    const n = u.voices();
+    for (0..n) |k| {
+        const pos = Unison.placement(k, n, u.spread(), u.blend(), u.isWide(), u.isWall());
+        const a = cx + @as(i32, @intFromFloat(@round(span * pos.pitch * u.detune() / Unison.MAX_DETUNE)));
+        const b = cx + @as(i32, @intFromFloat(@round(span * pos.pan)));
+        const col = if (pos.gain == 0) style.well_hi else style.vfd;
+        ui.line(@floatFromInt(a), @floatFromInt(y), @floatFromInt(b), @floatFromInt(end), col);
+        ui.rect(Rect.xywh(a - 1, y - 3, 3, 6), col);
+        const h: i32 = 2 + @as(i32, @intFromFloat(@round(6 * @min(pos.gain, 1))));
+        ui.rect(Rect.xywh(b - 2, end + 3 - h, 5, h), col);
+    }
 }

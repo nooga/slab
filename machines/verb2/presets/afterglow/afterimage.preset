@@ -1,0 +1,25 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "verb2",
+  "note": "Slowly moving high wash for a pluck that should outlive the bar.",
+  "params": {
+    "verb-algo": 2,
+    "verb-dens": 2,
+    "verb-size": 1.5,
+    "verb-decay": 23,
+    "verb-predelay": 0.086,
+    "verb-lowcut": 390,
+    "verb-tone": 11500,
+    "verb-damp": 6200,
+    "verb-bass": 0.65,
+    "verb-xover": 770,
+    "verb-diff": 1,
+    "verb-bloom": 0.97,
+    "verb-early": 0.04,
+    "verb-mod": 23,
+    "verb-mod-rate": 0.29,
+    "verb-width": 1.38,
+    "verb-mix": 0.29
+  }
+}

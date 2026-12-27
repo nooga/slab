@@ -198,6 +198,7 @@ pub fn serialize(
             try appendFmt(alloc, &out, "{{\"bar\":{d},\"num\":{d},\"den\":{d}", .{
                 p.start_bar, p.numerator, p.denominator,
             });
+            if (p.fibonacci) try out.appendSlice(alloc, ",\"fibonacci\":true");
             if (p.hasGroups()) {
                 try out.appendSlice(alloc, ",\"groups\":[");
                 for (p.groups.slice(), 0..) |g, gi| {
@@ -369,9 +370,24 @@ pub fn appendClip(alloc: std.mem.Allocator, out: *std.ArrayList(u8), t: *const t
             }
             try out.appendSlice(alloc, "]},");
         }
+        if (clip.tune_edits.items.len > 0) {
+            try out.appendSlice(alloc, "\"tune_edits\":[");
+            for (clip.tune_edits.items, 0..) |e, i| {
+                if (i != 0) try out.append(alloc, ',');
+                try appendFmt(alloc, out, "[{d},{d},{d},{d}]", .{ e.start, e.end, e.target, e.db });
+            }
+            try out.appendSlice(alloc, "],");
+        }
+        if (clip.audio.level.on) {
+            const level = clip.audio.level;
+            try appendFmt(alloc, out, "\"vocal_level\":{{\"amount\":{d},\"limit\":{d}}},", .{ level.amount, level.limit });
+        }
         if (clip.audio.tune.on) {
             const tn = clip.audio.tune;
-            try appendFmt(alloc, out, "\"tune\":{{\"key\":\"{s}\",\"scale\":\"{s}\",\"speed\":{d},\"humanize\":{d}}},", .{ tune_mod.KEYS[tn.key % 12], @tagName(tn.scale), tn.speed_ms, tn.humanize });
+            try appendFmt(alloc, out, "\"tune\":{{\"key\":\"{s}\",\"scale\":\"{s}\",\"speed\":{d},\"humanize\":{d}", .{ tune_mod.KEYS[tn.key % 12], @tagName(tn.scale), tn.speed_ms, tn.humanize });
+            // Omitted at 0, so files that don't use it read as they did.
+            if (tn.formant != 0) try appendFmt(alloc, out, ",\"formant\":{d}", .{tn.formant});
+            try out.appendSlice(alloc, "},");
         }
         if (o.identity) try appendIdentity(alloc, out, clip);
         try out.appendSlice(alloc, "\"source\":");
@@ -384,11 +400,13 @@ pub fn appendClip(alloc: std.mem.Allocator, out: *std.ArrayList(u8), t: *const t
     try appendFmt(alloc, out, ",\"start\":{d},\"len\":{d},", .{ clip.start_beat, clip.length_beats });
     if (o.identity) try appendIdentity(alloc, out, clip);
     try out.appendSlice(alloc, "\"notes\":[");
-    for (clip.notes.items, 0..) |note, ni| {
+    for (clip.notes(), 0..) |note, ni| {
         if (ni > 0) try out.append(alloc, ',');
         try appendFmt(alloc, out, "{{\"pitch\":{d},\"start\":{d},\"len\":{d},\"vel\":{d}", .{
             note.pitch, note.start_beat, note.length_beats, note.velocity,
         });
+        if (note.chance != 100) try appendFmt(alloc, out, ",\"chance\":{d}", .{note.chance});
+        if (note.chance_link) try out.appendSlice(alloc, ",\"chance_link\":true");
         if (note.hasExpression()) {
             try out.appendSlice(alloc, ",\"expr\":{");
             var first_dim = true;
@@ -1102,10 +1120,17 @@ pub fn applyReusing(
                         groups.len += 1;
                     }
                 };
+                const num: u8 = @intFromFloat(asF64(objGet(po, "num") orelse continue));
+                const den: u8 = @intFromFloat(asF64(objGet(po, "den") orelse continue));
+                const fib = if (objGet(po, "fibonacci")) |v| asBool(v) else false;
                 ms.append(.{
                     .start_bar = if (ms.len == 0) 0 else @intFromFloat(asF64(objGet(po, "bar") orelse continue)),
-                    .numerator = @intFromFloat(asF64(objGet(po, "num") orelse continue)),
-                    .denominator = @intFromFloat(asF64(objGet(po, "den") orelse continue)),
+                    .numerator = num,
+                    .denominator = den,
+                    .fibonacci = fib and den == 8 and switch (num) {
+                        2, 3, 5, 8, 13 => true,
+                        else => false,
+                    },
                     .groups = groups,
                 });
             }
@@ -1193,6 +1218,7 @@ fn parseTrack(alloc: std.mem.Allocator, reg: *registry_mod.Registry, to: std.jso
             if (reg.findById(mid)) |idx| {
                 mach = try reg.instantiate(idx);
                 machine_idx = @intCast(idx);
+                mach.restoreLegacySwitches(iv.object);
                 if (objGet(iv.object, "params")) |pv| applyParams(mach, pv);
                 if (objGet(iv.object, "assets")) |av| applyAssets(mach, av);
                 if (objGet(iv.object, "zones")) |zv| if (mach.apply_zones_json) |f| f(mach.state, zv);
@@ -1303,6 +1329,7 @@ fn applyEffects(alloc: std.mem.Allocator, reg: *registry_mod.Registry, t: *track
         const fxmach = reg.instantiate(idx) catch continue;
         fxmach.reset(fxmach.state);
         try t.addEffect(alloc, fxmach, @intCast(idx));
+        fxmach.restoreLegacySwitches(fo);
         if (objGet(fo, "params")) |pv| applyParams(fxmach, pv);
         if (objGet(fo, "assets")) |av| applyAssets(fxmach, av);
         if (objGet(fo, "state")) |sv| if (fxmach.apply_state_json) |f| f(fxmach.state, sv);
@@ -1500,6 +1527,23 @@ fn applyClip(alloc: std.mem.Allocator, t: *track_mod.Track, co: std.json.ObjectM
             // A map that isn't one plays as its window.
             aclip.audio.warp = warp_mod.valid(aclip.warp_markers.items);
         };
+        if (objGet(co, "tune_edits")) |ev| if (ev == .array) for (ev.array.items) |pv| {
+            if (pv != .array or pv.array.items.len != 4) continue;
+            const a = pv.array.items;
+            const s = asF64(a[0]);
+            const end = asF64(a[1]);
+            const target = asF64(a[2]);
+            const db = asF64(a[3]);
+            if (!(s >= 0 and end > s and end <= 4294967295 and target >= 0 and target <= 127 and db >= -24 and db <= 12)) continue;
+            try tune_mod.put(alloc, &aclip.tune_edits, .{ .start = @intFromFloat(s), .end = @intFromFloat(end), .target = @intFromFloat(target), .db = @intFromFloat(db) });
+        };
+        if (objGet(co, "vocal_level")) |lv| if (lv == .object) {
+            const level = &aclip.audio.level;
+            level.on = true;
+            if (objGet(lv.object, "amount")) |v| level.amount = @intFromFloat(std.math.clamp(asF64(v), 0, 100));
+            if (objGet(lv.object, "limit")) |v| level.limit = @intFromFloat(std.math.clamp(asF64(v), 0, 12));
+            if (active_pool) |p| p.requestPitch(source);
+        };
         if (objGet(co, "tune")) |tv| if (tv == .object and !aclip.audio.reversed) {
             const to = tv.object;
             const tn = &aclip.audio.tune;
@@ -1511,6 +1555,7 @@ fn applyClip(alloc: std.mem.Allocator, t: *track_mod.Track, co: std.json.ObjectM
             tn.scale = warp_mod.parseEnum(tune_mod.Scale, strOf(objGet(to, "scale")) orelse "") orelse .chromatic;
             tn.speed_ms = if (objGet(to, "speed")) |x| @intFromFloat(std.math.clamp(asF64(x), 0, tune_mod.MAX_SPEED_MS)) else 20;
             tn.humanize = if (objGet(to, "humanize")) |x| @min(asU8(x), 100) else 0;
+            tn.formant = if (objGet(to, "formant")) |x| @intFromFloat(std.math.clamp(asF64(x), -tune_mod.MAX_FORMANT, tune_mod.MAX_FORMANT)) else 0;
             // Its pitch, found while the project opens.
             if (active_pool) |p| p.requestPitch(source);
         };
@@ -1531,6 +1576,8 @@ fn applyClip(alloc: std.mem.Allocator, t: *track_mod.Track, co: std.json.ObjectM
                 .start_beat = if (objGet(no, "start")) |x| asF64(x) else 0,
                 .length_beats = if (objGet(no, "len")) |x| asF64(x) else 0,
                 .velocity = asU8(objGet(no, "vel") orelse continue),
+                .chance = if (objGet(no, "chance")) |v| @intFromFloat(std.math.clamp(asF64(v), 0, 100)) else 100,
+                .chance_link = if (objGet(no, "chance_link")) |v| v == .bool and v.bool else false,
             };
             if (objGet(no, "expr")) |ev| if (ev == .object) {
                 if (objGet(ev.object, "pitch")) |pv| if (pv == .array) {
@@ -1610,7 +1657,7 @@ test "project snapshot round-trips tracks clips notes and loop" {
     defer active_export = null;
     var clip = clip_mod.Clip.init("Clip A", 2.0, 4.0);
     clip.muted = true;
-    try clip.addNote(alloc, .{ .pitch = 64, .start_beat = 0.5, .length_beats = 1.25, .velocity = 91 });
+    try clip.addNote(alloc, .{ .pitch = 64, .start_beat = 0.5, .length_beats = 1.25, .velocity = 91, .chance = 37, .chance_link = true });
     try tracks[0].addClip(alloc, clip);
 
     var pool = audio_pool_mod.AudioPool.init(alloc);
@@ -1641,9 +1688,11 @@ test "project snapshot round-trips tracks clips notes and loop" {
     try std.testing.expectEqualStrings("Clip A", loaded_buf[0].clips.items[0].name());
     try std.testing.expectApproxEqAbs(@as(f64, 2.0), loaded_buf[0].clips.items[0].start_beat, 0.0001);
     try std.testing.expect(loaded_buf[0].clips.items[0].muted);
-    try std.testing.expectEqual(@as(usize, 1), loaded_buf[0].clips.items[0].notes.items.len);
-    try std.testing.expectEqual(@as(u8, 64), loaded_buf[0].clips.items[0].notes.items[0].pitch);
-    try std.testing.expectEqual(@as(u8, 91), loaded_buf[0].clips.items[0].notes.items[0].velocity);
+    try std.testing.expectEqual(@as(usize, 1), loaded_buf[0].clips.items[0].notes().len);
+    try std.testing.expectEqual(@as(u8, 64), loaded_buf[0].clips.items[0].notes()[0].pitch);
+    try std.testing.expectEqual(@as(u8, 37), loaded_buf[0].clips.items[0].notes()[0].chance);
+    try std.testing.expect(loaded_buf[0].clips.items[0].notes()[0].chance_link);
+    try std.testing.expectEqual(@as(u8, 91), loaded_buf[0].clips.items[0].notes()[0].velocity);
     try std.testing.expectEqual(true, loaded_transport.loopEnabled());
     try std.testing.expectApproxEqAbs(@as(f64, 1.0), loaded_transport.loopStartBeats(), 0.0001);
     try std.testing.expectApproxEqAbs(@as(f64, 9.0), loaded_transport.loopEndBeats(), 0.0001);
@@ -1749,8 +1798,8 @@ test "a clip saved as a .slabclip comes back on another track where it's put; a 
     try std.testing.expectEqualStrings("riff", got.name());
     try std.testing.expectEqual(@as(f64, 16), got.start_beat);
     try std.testing.expectEqual(@as(f64, 4), got.length_beats);
-    try std.testing.expectEqual(@as(u8, 90), got.notes.items[0].velocity);
-    try std.testing.expectEqual(@as(usize, 1), got.notes.items[0].bendPoints().len);
+    try std.testing.expectEqual(@as(u8, 90), got.notes()[0].velocity);
+    try std.testing.expectEqual(@as(usize, 1), got.notes()[0].bendPoints().len);
 
     // An audio clip whose file lives in the project's package.
     var pkb: [storage.MAX_PATH]u8 = undefined;
@@ -1891,6 +1940,11 @@ test "JSON project round-trips a sampler's loaded keymap path" {
     const inst = try reg.instantiate(idx);
     // The bundled folder, loaded as a kit: a path other than the default.
     try std.testing.expect(inst.load_asset.?(inst.state, "smp", "machines/sampler/assets"));
+    var maps = try std.json.parseFromSlice(std.json.Value, alloc,
+        \\{"default":{"map":[[45,77,32,115,55]]}}
+    , .{});
+    defer maps.deinit();
+    inst.apply_zones_json.?(inst.state, maps.value);
     var tracks = [_]track_mod.Track{
         try track_mod.Track.init(alloc, "Kit", .{ .r = 1, .g = 2, .b = 3, .a = 255 }, inst),
     };
@@ -1911,6 +1965,9 @@ test "JSON project round-trips a sampler's loaded keymap path" {
     defer got.deinit(alloc);
     try loaded_buf[0].machine.write_assets_json.?(loaded_buf[0].machine.state, &got, alloc);
     try std.testing.expectEqualStrings("{\"smp\":\"factory:machines/sampler/assets\"}", got.items);
+    got.clearRetainingCapacity();
+    try loaded_buf[0].machine.write_zones_json.?(loaded_buf[0].machine.state, &got, alloc);
+    try std.testing.expect(std.mem.indexOf(u8, got.items, "\"map\":[[45,77,32,115,55]]") != null);
 }
 
 test "JSON project round-trips an effect's loaded assets" {
@@ -2236,7 +2293,7 @@ test "automation lanes round-trip in real units, effects by chain position" {
     const lclip = l0.clips.items[0].findLane(automation.Target.control(.inst, 0, "cutoff")).?;
     try std.testing.expectEqual(@as(f64, 2), lclip.points.items[0].beat);
     try std.testing.expectApproxEqAbs(@as(f32, 0.3), lclip.points.items[0].value, 1e-5);
-    const ln = l0.clips.items[0].notes.items[0];
+    const ln = l0.clips.items[0].notes()[0];
     try std.testing.expectEqual(@as(u8, 2), ln.bend_n);
     try std.testing.expectEqual(@as(f32, -7), ln.bend[1].value);
     try std.testing.expectEqual(automation.Shape.curve, ln.bend[1].shape);
@@ -2280,7 +2337,9 @@ test "audio clips round-trip through the pool by path" {
     wclip.audio.decay = 40;
     wclip.audio.transpose = -7;
     wclip.audio.fine = 12;
-    wclip.audio.tune = .{ .on = true, .key = 9, .scale = .harmonic, .speed_ms = 120, .humanize = 35 };
+    try wclip.tune_edits.append(alloc, .{ .start = 4, .end = 24, .target = 54, .db = -4 });
+    wclip.audio.level = .{ .on = true, .amount = 87, .limit = 4 };
+    wclip.audio.tune = .{ .on = true, .key = 9, .scale = .harmonic, .speed_ms = 120, .humanize = 35, .formant = -3 };
     try wclip.warp_markers.appendSlice(alloc, &.{ .{ .sec = 0, .beat = 0 }, .{ .sec = 0.75, .beat = 2 }, .{ .sec = 1.5, .beat = 3.5 } });
     try tracks[0].addClip(alloc, wclip);
 
@@ -2307,7 +2366,10 @@ test "audio clips round-trip through the pool by path" {
     try std.testing.expectEqual(@as(u8, 40), w.audio.decay);
     try std.testing.expectEqual(@as(i8, -7), w.audio.transpose);
     try std.testing.expectEqual(@as(i8, 12), w.audio.fine);
-    try std.testing.expectEqual(tune_mod.Settings{ .on = true, .key = 9, .scale = .harmonic, .speed_ms = 120, .humanize = 35 }, w.audio.tune);
+    try std.testing.expectEqual(tune_mod.Settings{ .on = true, .key = 9, .scale = .harmonic, .speed_ms = 120, .humanize = 35, .formant = -3 }, w.audio.tune);
+    try std.testing.expectEqual(@as(i8, -4), w.tune_edits.items[0].db);
+    try std.testing.expect(w.audio.level.on and w.audio.level.amount == 87 and w.audio.level.limit == 4);
+    try std.testing.expect(!loaded_buf[0].clips.items[0].audio.level.on);
     try std.testing.expect(!loaded_buf[0].clips.items[0].audio.tune.on);
     try std.testing.expectApproxEqAbs(@as(f64, 0.5), w.audio.offset_beats, 1e-9);
     try std.testing.expectEqual(@as(usize, 3), w.warp_markers.items.len);
@@ -2342,6 +2404,7 @@ test "meter map round-trips through serialize/apply" {
         ls.append(.{ .start_bar = 0, .numerator = 4, .denominator = 4 });
         ls.append(.{ .start_bar = 4, .numerator = 7, .denominator = 8, .groups = meter_mod.Groups.of(&.{ 3, 2, 2 }) });
     }
+    src_state.insertFibonacci(9);
     setMeterState(&src_state);
     defer active_meter = null;
 
@@ -2373,7 +2436,8 @@ test "meter map round-trips through serialize/apply" {
 
     // Adopted immediately on load — both the live and audio maps match.
     const pts = dst_state.map().points;
-    try std.testing.expectEqual(@as(usize, 2), pts.len);
+    try std.testing.expectEqual(@as(usize, 3), pts.len);
+    try std.testing.expectEqual(@as(u8, 13), dst_state.map().segmentForBar(1013).numerator);
     try std.testing.expectEqual(@as(u32, 0), pts[0].start_bar);
     try std.testing.expectEqual(@as(u8, 4), pts[0].numerator);
     try std.testing.expectEqual(@as(u8, 4), pts[0].denominator);

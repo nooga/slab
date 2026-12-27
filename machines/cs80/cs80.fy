@@ -98,7 +98,7 @@ include "../lib/manifest.fy"
   stereo
   CbState.size  state-size!
   CbParams.size params-size!
-  1090.0 panel-w!
+  1220.0 panel-w!
   "bbd" CbState.buf CbState.buf-len 0.02 buffer
 
   cb-chan-i
@@ -145,13 +145,19 @@ include "../lib/manifest.fy"
   "SUSTAIN" "MODE" "cb-sus-mode" CbParams.sus-mode 0 switch
     "OFF" 0.0 opt  "I" 1.0 opt  "II" 2.0 opt  as-list
   "SUSTAIN" "TIME" "cb-sus-t"    CbParams.sus-t 0.01 10.24 2.0 curve-exp knob
+  "MASTER" "VOICE" "cb-board" CbParams.board 1 switch
+    "CLASSIC" 0.0 opt  "M BOARD" 1.0 opt  as-list
   "MASTER" "AGE"   "cb-age"      CbParams.age 0.0 1.0 0.5 curve-lin knob
 
   "VCO I" 7 strip  "VCF I" 9 strip  "VCA I" 7 strip  "TOUCH I" 2 strip
   "VCO II" 7 strip  "VCF II" 9 strip  "VCA II" 7 strip  "TOUCH II" 2 strip
   "SUB OSC" 5 strip  "TOUCH RESPONSE" 4 strip  "KEYBOARD" 4 strip
-  "RING MOD" 5 strip  "CHORUS" 3 strip  "MASTER" 5 strip
+  "RING MOD" 5 strip  "CHORUS" 3 strip  "MASTER" 6 strip
   "PITCH" 4 strip  "SUSTAIN" 2 strip
+  "VCF I EG" "VCF I" CbState.c1 CbChan.fy + CbState.c1 CbChan.fstage + cb-env-display
+  "VCA I EG" "VCA I" CbState.c1 CbChan.ay + CbState.c1 CbChan.astage + cb-env-display
+  "VCF II EG" "VCF II" CbState.c2 CbChan.fy + CbState.c2 CbChan.fstage + cb-env-display
+  "VCA II EG" "VCA II" CbState.c2 CbChan.ay + CbState.c2 CbChan.astage + cb-env-display
   "SCOPE" scope-display
 
   ( VOICE: the two channels as the CS-80's top panel stacks them )
@@ -161,11 +167,13 @@ include "../lib/manifest.fy"
       0.9 cell  "VCF I" 1.0 item
       0.7 cell  "VCA I" 1.0 item
       0.26 cell  "TOUCH I" 1.0 item
+      0.75 cell  "VCF I EG" 1.0 item  "VCA I EG" 1.0 item
     1.0 row
       0.7 cell  "VCO II" 1.0 item
       0.9 cell  "VCF II" 1.0 item
       0.7 cell  "VCA II" 1.0 item
       0.26 cell  "TOUCH II" 1.0 item
+      0.75 cell  "VCF II EG" 1.0 item  "VCA II EG" 1.0 item
   ( CONTROL: the levers under the keyboard lid )
   "CONTROL" page
     1.0 row
@@ -175,7 +183,7 @@ include "../lib/manifest.fy"
       1.0 cell  "RING MOD" 1.0 item
     1.0 row
       0.55 cell  "CHORUS" 1.0 item
-      0.75 cell  "MASTER" 1.0 item
+      0.95 cell  "MASTER" 1.0 item
       0.75 cell  "PITCH" 1.0 item
       0.55 cell  "SUSTAIN" 1.0 item
       0.6 cell  "SCOPE" 1.0 item

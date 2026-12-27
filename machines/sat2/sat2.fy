@@ -21,7 +21,7 @@ include "../lib/manifest.fy"
   SatState.size  state-size!
   SatParams.size params-size!
   SatParams.lat latency!
-  300.0 panel-w!
+  244.0 panel-w!
 
   "STAGE" "DRIVE" "sat-drive" SatParams.drive-db 0.0   48.0   6.0    curve-lin knob
   "STAGE" "MODE"  "sat-mode"  SatParams.mode 0.0 switch

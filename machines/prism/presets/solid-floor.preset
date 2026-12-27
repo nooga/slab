@@ -1,0 +1,16 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "prism",
+  "note": "Narrow the low end and lift existing stereo detail.",
+  "params": {
+    "pr-bass": 105,
+    "pr-cross": 540,
+    "pr-low": 0.68,
+    "pr-high": 1.22,
+    "pr-air": 0,
+    "pr-motion": 0,
+    "pr-rate": 0.1,
+    "pr-out": 0
+  }
+}

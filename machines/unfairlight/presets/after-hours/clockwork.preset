@@ -1,0 +1,26 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "unfairlight",
+  "note": "Metal percussion with an eight-segment ratchet loop.",
+  "params": {
+    "cmi-rate": 8192,
+    "cmi-root": 60,
+    "cmi-tune": 0,
+    "cmi-start": 0,
+    "cmi-loop": 1,
+    "cmi-loop-start": 4,
+    "cmi-loop-end": 11,
+    "cmi-edit": 3,
+    "cmi-filter": 225,
+    "cmi-atk": 0.002,
+    "cmi-damp": 0.062,
+    "cmi-vib-depth": 0,
+    "cmi-vib-rate": 5.5,
+    "cmi-vel": 0.44,
+    "cmi-vol": 0.7
+  },
+  "assets": {
+    "voice": "factory:machines/unfairlight/assets/metal-loop.wav"
+  }
+}

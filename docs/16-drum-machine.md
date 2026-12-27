@@ -1,5 +1,56 @@
 # 16 — The drum machine
 
+## Playing DS-404 (drum2)
+
+Start with the same groove on each kit. Use 36 for kick, 38 for snare,
+39 for clap, 42 and 46 for closed and open hats, and 45 for tom.
+
+- **Long Wire** starts with a long 808-style fundamental. Shorten DEC
+  under KICK to leave room for a bass line. CLICK sets attack level and
+  TICK sets its duration independently of the pitch sweep.
+- **Warehouse** puts the 909-style punch up front. Raise AIR to blend
+  filtered noise into the metallic hats. The closed hat still cuts off
+  the open hat.
+- **Studio Cut** takes its short, dry articulation from early digital
+  kits. Reduce SHELL while keeping SNAP high to isolate the snare wires.
+  For a Linn-inspired treatment, load **studio-cut-rack** on an instrument
+  rack. Era processes three lanes independently. Only the backbeat runs
+  through a bright plate and Gate. All drum sources are synthesized.
+- **Paper Room** pairs brushed hats with a tuned tom. TOM BEND controls
+  how long the pitch falls and CLICK adds attack without increasing the
+  sweep depth.
+
+### Short Fuse Arc
+
+Load `short-fuse-arc` on an instrument rack and play D2 (MIDI 38).
+This preset layers four synthesized DS-404 voices on one key. Use
+HEAD for the 144 Hz strike and RETURN for the delayed 132 Hz tail.
+Reduce CHEST if the low thump competes with the bass. Turn WIRES down
+to hear the body alone, then bring it back until the rattle sits just
+behind the strike. Each macro controls the level of its own lane.
+
+### Dialling in the first few milliseconds
+
+On KICK, raise HIT for a short band of beater noise after the body drive.
+It falls by 60 dB in 24 ms. CLICK still feeds the drive stage and TICK
+sets the length of that brighter noise. If a kick sounds too springy,
+raise CURVE. At full travel the pitch envelope falls three times faster
+while keeping the same starting pitch and final tuning. BEND sets the
+underlying pitch envelope time.
+
+On SNARE, turn down BEND to reduce the shell pitch sweep, all the way to
+a fixed pitch at zero. CRACK brings out a 40 ms band of noise around TONE.
+It has its own envelope, so you can shorten SDEC or turn SNAP down and
+keep a distinct attack. To hear the wires alone, set SHELL and CRACK to
+zero. Try different velocities before adding compression.
+
+Controls are appended to preserve automation indices. Patches saved
+without these controls keep their original response. HIT, CURVE and
+CRACK default to zero and snare BEND defaults to full depth.
+See [the machine reference](20-machine-reference.md#drum2) for ranges.
+
+## Original design notes
+
 A synthesized drum machine (`drum2`, working name) built the MS-20 way:
 every component is a pure-fy `dsp:` kernel developed and ratcheted in the
 workbench (docs/13) — rendered, plotted, measured, and *listened to* —

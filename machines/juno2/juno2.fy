@@ -6,7 +6,7 @@
   note data is per-voice, params are shared.  ctx.chan carries the
   voice index, which DETUNE uses for the analog-spread cents offsets.
 
-  Panel follows the 106: LFO | DCO | HPF | VCF | ENV | VCA.
+  Panel follows the 106: LFO | DCO | HPF | FILTER over FILTER MOD | VCA | ENV.
   Chain it into chorus2 mode I — that is THE sound. )
 
 include "../../kernels/06-voices/juno.fy"
@@ -22,7 +22,7 @@ include "../lib/manifest.fy"
   8 voices!
   JunoState.size  state-size!
   JunoParams.size params-size!
-  560.0 panel-w!
+  680.0 panel-w!
 
 
   "LFO" "RATE" "jn-lfo-rate" JunoParams.lfo-rate 0.3 20.0 1.5 curve-exp knob as-fader
@@ -48,12 +48,12 @@ include "../lib/manifest.fy"
     "0" 0.0 opt  "1" 1.0 opt  "2" 2.0 opt  "3" 3.0 opt  as-list
   "HPF" 1 strip
 
-  "VCF" "FREQ" "jn-cutoff" JunoParams.cutoff-hz 30.0 16000.0 1800.0 curve-exp knob as-fader
-  "VCF" "RES"  "jn-res"    JunoParams.resonance 0.0  1.0     0.10   curve-lin knob as-fader
-  "VCF" "ENV"  "jn-env"    JunoParams.env-amount -1.0 1.0    0.17   curve-lin knob as-fader
-  "VCF" "LFO"  "jn-lfovcf" JunoParams.lfo-vcf   0.0  1.0     0.0    curve-pow knob as-fader
-  "VCF" "KYBD" "jn-kybd"   JunoParams.kybd      0.0  1.0     0.5    curve-lin knob as-fader
-  "VCF" 5 strip
+  "FILTER" "CUTOFF" "jn-cutoff" JunoParams.cutoff-hz 30.0 16000.0 1800.0 curve-exp knob as-fader
+  "FILTER" "RES"    "jn-res"    JunoParams.resonance 0.0  1.0     0.10   curve-lin knob as-fader
+  "FILTER MOD" "ENV"  "jn-env"    JunoParams.env-amount -1.0 1.0    0.17   curve-lin knob as-fader
+  "FILTER MOD" "LFO"  "jn-lfovcf" JunoParams.lfo-vcf   0.0  1.0     0.0    curve-pow knob as-fader
+  "FILTER MOD" "KYBD" "jn-kybd"   JunoParams.kybd      0.0  1.0     0.5    curve-lin knob as-fader
+  "FILTER MOD" 3 strip
 
   "ENV" "ATK" "jn-atk" JunoParams.atk-s 0.001 3.0 0.01 curve-exp knob as-fader
   "ENV" "DEC" "jn-dec" JunoParams.dec-s 0.002 12.0 0.30 curve-exp knob as-fader
@@ -65,9 +65,17 @@ include "../lib/manifest.fy"
     "ENV" 0.0 opt  "GATE" 1.0 opt
   "VCA" "LEVEL" "jn-level" JunoParams.level 0.0 1.0 0.6 curve-pow knob as-fader
   "VCA" "AGE"   "jn-age"   JunoParams.age-amt 0.0 1.0 0.3 curve-lin knob
-  "VCA" 3 strip
+  "VCA" "COLOR" "jn-color" JunoParams.color 0.0 1.0 0.0 curve-lin knob as-fader
+  "VCA" 4 strip
 
-  "ENV ADSR" "ENV" adsr-display
+  ( Keep MODE last in parameter order, beside CUTOFF and RES on the panel. )
+  "FILTER" "MODE" "jn-model" JunoParams.model 2 switch
+    "SOFT" 0.0 opt  "OPEN" 1.0 opt  "IR3109" 2.0 opt  as-display
+  "FILTER" 3 strip
+
+  "ENV EG" "ENV"
+    JunoState.env EnvRc.level + JunoState.env EnvRc.stage +
+    JunoState.env EnvRc.gate + JunoState.env EnvRc.timer + rc-env-display
 
   ( The 106 face in two rows: the sources over the shaping, the ADSR
     beside its faders.  Range is a column of LED buttons, the PWM source
@@ -76,11 +84,12 @@ include "../lib/manifest.fy"
     1.0 cell  "LFO" 1.0 item
     1.0 cell  "DCO" 1.0 item
     1.0 cell  "HPF" 1.0 item
+    1.0 cell  "FILTER" 1.0 item
   1.0 row
-    1.0 cell  "VCF" 1.0 item
+    1.0 cell  "FILTER MOD" 1.0 item
     1.0 cell  "VCA" 1.0 item
     1.0 cell  "ENV" 1.0 item
-    1.0 cell  "ENV ADSR" 1.0 item
+    1.0 cell  "ENV EG" 1.0 item
 
   machine-desc
 ;

@@ -14,7 +14,7 @@ piano roll, join, insert and delete time, ⌥-drag duplicate, ⌘-drag to
 draw a clip; hearing notes as they are pressed and dragged, playing or
 not, a playable keyboard column, keys and notes lit while they sound.
 editing several note clips at once: tabs, ghosts, one song-time axis.
-docs/12 states those rules. Phase 5 (cross-clip tools, pinch) is later. docs/12 stays the interaction contract; as each phase lands,
+docs/12 states those rules. Native pinch navigation is available. docs/12 stays the interaction contract; as each phase lands,
 its rules move there and this doc keeps the plan and the reasons.
 
 ## What musicians expect (and other DAWs do)
@@ -22,8 +22,7 @@ its rules move there and this doc keeps the plan and the reasons.
 - **One grammar.** In Live, Bitwig, Logic and Reaper the arrangement and
   the editors share scroll, zoom, select, move, resize and duplicate.
   Learning one teaches the others.
-- **⌘-wheel or pinch zooms; the wheel scrolls.** Live: ⌘-scroll zooms,
-  ⌥-scroll sizes tracks; Logic: ⌘/⌥ scroll zoom; Bitwig: ⌘/pinch. Shift
+- **Pinch to zoom, scroll to pan.** Shift
   turns a mouse wheel horizontal, as macOS does everywhere. The trackpad
   pinch is built: `native_app.m` sums the OS magnify events, the app hands
   the total to `timeline.pinch` each frame and `View.pinchZoom` zooms time
@@ -91,9 +90,9 @@ note, a point, a warp marker.
 |---|---|
 | wheel / two-finger swipe | scroll both axes (an editor with no vertical axis scrolls time with either) |
 | ⇧-wheel | scroll time (a mouse wheel's horizontal) |
-| ⌘-wheel, pinch | zoom time around the pointer |
-| ⌥-wheel | zoom height around the pointer: piano-roll rows (track height later) |
-| wheel over the minimap | zoom time around the beat under the pointer |
+| pinch | zoom time around the pointer |
+| ⌥-pinch | zoom height around the pointer: piano-roll rows (track height later) |
+| minimap | pinch to zoom around a beat, scroll to pan |
 | drag the minimap's window | pan; press outside it jumps there and keeps dragging |
 | drag the minimap window's edges | zoom by setting the visible range |
 | `Z` | zoom to the selection (or the whole clip/song when nothing is) |
@@ -126,8 +125,40 @@ with ⌘.
 - **Every object has two ends**, notes and note clips included.
 - **Snap:** moving and resizing existing things snaps the *delta* (off-
   grid stays off-grid); creating snaps *absolutely*. ⌥ frees both.
-- **DRAW** stays as a latch in the piano roll for people who like a
-  pencil; with it on, a plain drag on empty space is ⌘-drag.
+- **SELECT** drags a box. Hold ⌘ to draw a note. **DRAW** starts with
+  the pencil active. Existing notes move and resize the same way in each tool.
+- **CHORD** on pitched lanes previews the voicing under the pointer. Drag
+  to hear it with HEAR on and set its duration. Release to select all the
+  inserted notes. AUTO stacks alternate degrees of the current scale, or
+  a major triad with scale off. Fixed shapes snap only the root. Tones
+  above the top row are omitted.
+- **COMP** in the CHORD picker suggests accompaniment. Select the guide
+  clips and a destination clip together, then click the destination tab.
+  Toggle +/− on each other tab to include or ignore it without hiding
+  its notes. Exclude percussion and any layers unrelated to the harmony.
+  These choices last while those clips remain in the editor.
+- Hover over empty space in the active layer. COMP uses the written notes
+  sounding at the snapped beat in the included clips, including muted
+  guides. Zero-chance notes are ignored. The lowest pitch suggests a bass.
+  COMP ranks chord shapes by how well they include the guide tones, match
+  the chosen scale and support that bass. With no guide tones it uses AUTO.
+- The pointer sets the middle of the register. Nearby inversions favor
+  small moves from the most recent chord in the active clip. A ninth chord
+  may leave the bass note to the guide. The label describes the suggested
+  harmony including the bass. Suggestions are best fits and can omit
+  conflicting notes. They never alter the guides.
+- With HEAR on, pause over a suggestion to audition it briefly. Press
+  backslash to cycle forward and Shift-backslash to cycle backward while
+  hovering. The numbered button beside COMP also advances. Click to write
+  one grid step or drag to set the length. The voicing is held from the
+  first press, even if the drag crosses a chord change.
+- Click **SMOOTH** to cycle through OFF, PAGE and SMOOTH. PAGE holds
+  the view until the playhead crosses an edge. Pan or zoom horizontally
+  during playback to pause following until RESUME or transport stop.
+- Mirror time reflects each selected note's full interval inside the
+  selection. Mirror pitch exchanges the highest and lowest pitches and
+  reflects the others around their midpoint. Durations and expression
+  stay with each note. All three new commands are in the context menu.
 
 ### Keys
 
@@ -149,6 +180,8 @@ greyed in its menu and its key does nothing there.
 | ⌘I, ⌘⇧⌫ | insert time, delete time (the time selection's, song-wide) |
 | ↩ | rename |
 | 0 | mute the selection |
+| ⇧H | humanize velocity alone using the current VEL amount |
+| ⇧T / ⇧P | mirror selected notes in time / pitch |
 | Q H S | quantize, humanize, snap to scale (notes; audio: quantize hits) |
 | E | expression mode (notes) |
 | Z | zoom to the selection |
@@ -242,6 +275,26 @@ an empty lane draws a clip (a click makes one bar).
 
 ## Note editing (phase 3, built)
 
+- Click **VEL** to switch the stems to **%**. Drag to set chance for
+  one note or the selection. Shift-drag for single steps. The small
+  line at the bottom of a note shows a chance below 100%. Hover the
+  note or stem for its exact value. **LK** links the draws of selected
+  notes with matching start times. Give a chord one percentage and
+  turn LK on to have it play or skip as a unit.
+- **HUMAN** previews selected notes as white outlines, with a white
+  marker in the velocity lane. TIME sets the maximum shift either side
+  of the original attack in percent of one snap step (a quarter beat
+  when snap is off). VEL sets the maximum change in MIDI velocity.
+  Drag either value vertically or double-click to reset. CHORDS keeps
+  simultaneous attacks together. RESEED changes the preview. CANCEL
+  discards it. APPLY writes the changes in one edit. The preview is
+  visual and playback uses the original notes until Apply.
+- **H** uses the current amounts (initially 25% and 14). **Shift-H**
+  leaves timing untouched. Both take a fresh draw on repeated use.
+- **ENV** chooses a clip automation lane. **OVR** puts it on the note
+  grid for editing. Press OVR again to return to the strip.
+
+
 - **Left edge** (built in phase 1): drag moves the start, keeps the end;
   on every selected note.
 - **⌥-drag duplicates.** ⌘-drag on an edge scales the selection in time
@@ -298,8 +351,9 @@ an empty lane draws a clip (a click makes one bar).
   and the follow cover them all; outside the edited clip the grid is
   dimmed, not hidden, its start and end red lines. Each clip's stretch
   shows as a bar along the ruler's top.
-- Clicking a tab or a ghost note edits that clip; the view stays on the
-  same song time. Selecting, ⌘A, box select, the time selection and every
+- Only the tabs switch the edited clip, keeping the same song time.
+  Ghost notes are visual guides. Draw notes or chords and start box
+  selections directly over them. Selecting, ⌘A, box select and every
   command act in the edited clip only.
 - Tracks with their own tempo (docs/28 §Polytempo) count in their own
   beats and are edited alone.
@@ -327,8 +381,8 @@ an empty lane draws a clip (a click makes one bar).
    playing or not, the HEAR latch, the keyboard column, lit keys and
    notes.
 4. **Multi-clip editing** (built): tabs, ghosts, the song-time axis,
-   focus by tab or ghost. Audio clips among them are later.
-5. Later: pinch zoom through a native gesture hook, cross-clip tools.
+   focus by tab only. Audio clips among them are later.
+5. Pinch zoom uses a native gesture hook.
 
 The accessibility tree (docs/32) leans on phase 1: one command table
 and one gesture layer give every element a known set of actions.

@@ -24,7 +24,7 @@ const OUT_RESERVE = 4 * MAX_HELD;
 const ID_BASE: i32 = 1 << 24;
 
 pub const Mode = enum(u8) { up, down, up_down, down_up, converge, diverge, random, played, chord };
-pub const MODE_LABELS = [_][]const u8{ "UP", "DOWN", "UP-DN", "DN-UP", "CONV", "DIV", "RAND", "PLAYED", "CHORD" };
+pub const MODE_LABELS = [_][]const u8{ "UP", "DOWN", "UP-DOWN", "DOWN-UP", "CONVERGE", "DIVERGE", "RANDOM", "PLAYED", "CHORD" };
 
 /// Step lengths in beats (quarter notes).
 pub const RATE_BEATS = [_]f64{ 1.0, 0.75, 0.5, 1.0 / 3.0, 0.375, 0.25, 1.0 / 6.0, 0.125 };
@@ -36,7 +36,7 @@ pub const VEL_LABELS = [_][]const u8{ "PLAYED", "FIXED" };
 
 /// What one step of the pattern does.
 pub const Cell = enum(u2) { rest, note, accent, tie };
-pub const CELL_LABELS = [_][]const u8{ "-", "o", "O", "~" };
+pub const CELL_LABELS = [_][]const u8{ "REST", "NOTE", "ACCENT", "TIE" };
 
 pub const ALL_NOTES: u32 = blk: {
     var p: u32 = 0;
@@ -64,6 +64,9 @@ pub const Arp = struct {
     /// The track has the slot (the bay shows it, the engine runs it).
     present: std.atomic.Value(u32) = .init(0),
 
+    /// One coherent UI snapshot. High byte is the one-based pattern cursor
+    /// (zero when idle), low seven bytes are recent outputs, newest first.
+    display: std.atomic.Value(u64) = .init(0),
     // ── Audio-thread state ───────────────────────────────────────────
     held: [MAX_HELD]Held = undefined,
     held_n: usize = 0,
@@ -79,6 +82,15 @@ pub const Arp = struct {
     rng: u32 = 0x9E3779B9,
     was_on: bool = false,
     out: [MAX_OUT]NoteEvent = undefined,
+
+    pub const rest_mark = 129;
+    pub const tie_mark = 130;
+    pub const chord_mark = 131;
+
+    fn showStep(self: *Arp, pos: u32, mark: u8) void {
+        const history = (self.display.load(.monotonic) << 8) & 0x00ff_ffff_ffff_ffff;
+        self.display.store((@as(u64, pos + 1) << 56) | history | mark, .monotonic);
+    }
 
     pub const Held = struct { pitch: u8, vel: u8, down: bool };
     const Sounding = struct { id: i32, pitch: u8 };
@@ -126,6 +138,7 @@ pub const Arp = struct {
         self.step_n = 0;
         self.last_end = -1;
         self.was_on = false;
+        self.display.store(0, .monotonic);
     }
 
     fn rand(self: *Arp) u32 {
@@ -346,6 +359,7 @@ pub const Arp = struct {
                 self.playStep(&n, at, k, step, gate, .{ .mode = mode, .octaves = octaves, .plen = plen, .accent = accent, .fixed = fixed, .fixed_vel = fixed_vel, .human = human }, ppq + t * bps);
             }
         }
+        if (!self.busy() and self.display.load(.monotonic) != 0) self.display.store(0, .monotonic);
         // Any input events past the loop's end can't exist (offsets < frames).
         return self.out[0..n];
     }
@@ -354,8 +368,10 @@ pub const Arp = struct {
 
     fn playStep(self: *Arp, n: *usize, at: u32, k: i64, step: f64, gate: f32, p: StepParams, now: f64) void {
         _ = k;
-        const c = self.cell(self.step_n % p.plen);
+        const pos = self.step_n % p.plen;
+        const c = self.cell(pos);
         if (c == .tie and self.act_n > 0) {
+            self.showStep(pos, tie_mark);
             // The sounding notes hold through this step.
             self.off_beat = now + step * @as(f64, gate);
             self.step_n +%= 1;
@@ -365,12 +381,16 @@ pub const Arp = struct {
         const len = self.build(p.mode, p.octaves, &seq);
         if (len == 0) return;
         self.step_n +%= 1;
-        if (c == .rest or c == .tie) return;
+        if (c == .rest or c == .tie) {
+            self.showStep(pos, rest_mark);
+            return;
+        }
 
         // The previous step's notes end where this one starts.
         self.releaseAll(n, at);
         const rnd = self.rand();
         const first = index(p.mode, self.step_n - 1, len, rnd);
+        self.showStep(pos, if (p.mode == .chord) chord_mark else seq[first].pitch + 1);
         const count: usize = if (p.mode == .chord) len else 1;
         for (0..count) |j| {
             const h = seq[if (p.mode == .chord) j else first];
@@ -660,4 +680,18 @@ test "pass-through expression never crowds out the arp's own notes" {
     try testing.expect(evs.len < MAX_OUT);
     var buf: [4]f32 = undefined;
     try testing.expectEqual(@as(usize, 1), pitches(evs, &buf).len);
+}
+
+test "arp display tracks actual note order, rest, wrap and reset" {
+    var a: Arp = .{};
+    a.steps.store(2, .monotonic);
+    a.setCell(1, .rest);
+    _ = a.process(&chordC(), 0, 120, SR, 12001);
+    const v = a.display.load(.monotonic);
+    try testing.expectEqual(1, v >> 56);
+    try testing.expectEqual(61, (v >> 16) & 255);
+    try testing.expectEqual(Arp.rest_mark, (v >> 8) & 255);
+    try testing.expectEqual(68, v & 255);
+    a.reset();
+    try testing.expectEqual(0, a.display.load(.monotonic));
 }

@@ -133,10 +133,12 @@ pub fn Pool(comptime Ctx: type, comptime Scratch: type, comptime work: fn (*Ctx,
         rejoin: std.atomic.Value(bool) = .init(false),
         /// Watchdog (rendering thread only). A live block's waits on
         /// helpers, in mach ticks; `wait_limit` is a quarter of the block
-        /// period. STRIKES blocks in a row over it and live blocks render
+        /// period. Count it only when the parallel render also uses at least
+        /// three quarters of the period. After STRIKES in a row render
         /// serially until the workers move again (a demoted worker gives
         /// no other sign).
         live_block: bool = false,
+        block_start: u64 = 0,
         block_wait: u64 = 0,
         wait_limit: u64 = std.math.maxInt(u64),
         strikes: u8 = 0,
@@ -243,6 +245,7 @@ pub fn Pool(comptime Ctx: type, comptime Scratch: type, comptime work: fn (*Ctx,
             const k = @min(cap, nodes -| 1);
             if (k == 0) return false;
             self.live_block = realtime;
+            if (realtime) self.block_start = mach_absolute_time();
             self.block_wait = 0;
             self.active.store(true, .seq_cst);
             for (0..k) |_| _ = semaphore_signal(self.sem);
@@ -258,15 +261,18 @@ pub fn Pool(comptime Ctx: type, comptime Scratch: type, comptime work: fn (*Ctx,
                 if (n == 0) break;
                 self.waitForChange(&self.inflight, n);
             }
-            if (self.live_block) self.judgeBlock();
+            if (self.live_block) self.judgeBlock(mach_absolute_time() - self.block_start);
         }
 
         /// Live block closed: count it against the watchdog. Tripping
         /// clears workgroup admission, so `liveReady` fails from the next
         /// block on, and asks the UI to move the workers (which re-requests
         /// their real-time policy and re-admits them).
-        fn judgeBlock(self: *Self) void {
-            if (self.block_wait <= self.wait_limit) {
+        fn judgeBlock(self: *Self, elapsed: u64) void {
+            // An uneven graph can leave the I/O thread waiting on one busy
+            // instrument with plenty of headroom. Restarting audio to rejoin
+            // workers in that case causes the very dropout we want to avoid.
+            if (self.block_wait <= self.wait_limit or elapsed < self.wait_limit *| 3) {
                 self.strikes = 0;
                 return;
             }
@@ -452,16 +458,23 @@ test "realtime: watchdog drops slow live blocks to serial and asks for a rejoin"
 
     // One slow block, then a quick one: no trip.
     p.wg_ready.store(all, .seq_cst);
-    p.judgeBlock();
+    p.judgeBlock(p.wait_limit * 4);
     p.block_wait = 0;
-    p.judgeBlock();
+    p.judgeBlock(p.wait_limit * 4);
+    try std.testing.expectEqual(all, p.wg_ready.load(.seq_cst));
+    try std.testing.expect(!p.rejoinRequested());
+
+    // A worker carries most of the graph but finishes well inside budget.
+    p.block_wait = p.wait_limit + 1;
+    for (0..STRIKES + 1) |_| p.judgeBlock(p.wait_limit * 2);
+    try std.testing.expectEqual(@as(u8, 0), p.strikes);
     try std.testing.expectEqual(all, p.wg_ready.load(.seq_cst));
     try std.testing.expect(!p.rejoinRequested());
 
     // STRIKES slow blocks in a row: admission cleared, rejoin requested.
     for (0..STRIKES) |_| {
         p.block_wait = p.wait_limit + 1;
-        p.judgeBlock();
+        p.judgeBlock(p.wait_limit * 4);
     }
     try std.testing.expectEqual(@as(u32, 0), p.wg_ready.load(.seq_cst));
     try std.testing.expect(p.rejoinRequested());

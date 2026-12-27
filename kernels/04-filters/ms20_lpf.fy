@@ -97,3 +97,8 @@ dsp: ms20-lpf-step | f:Ms20Lpf pr:Ms20LpfProfile x g -- y |
   odc -> f.out-dc
   c odc f-
 ;
+
+( ACID: hot input with extra feedback near the top of PEAK. )
+dsp: ms20-acid-return | pr:Ms20LpfProfile peak -- |
+  peak 8.1 peak 1.4 f* f+ f* -> pr.fb-amt
+;

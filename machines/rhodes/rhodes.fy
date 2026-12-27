@@ -23,7 +23,7 @@ include "../lib/manifest.fy"
   8 voices!
   RhodesState.size  state-size!
   RhodesParams.size params-size!
-  520.0 panel-w!
+  580.0 panel-w!
 
 
   "TINE" "BELL"  "rd-tine-q"     RhodesParams.tine-q     0.0 1.0 0.7 curve-lin knob
@@ -33,7 +33,9 @@ include "../lib/manifest.fy"
 
   "BODY" "DECAY"  "rd-bar-q"      RhodesParams.bar-q       0.0 1.0 0.4 curve-lin knob
   "BODY" "CHORUS" "rd-bar-detune" RhodesParams.bar-detune  0.0 1.0 0.3 curve-lin knob
-  "BODY" 2 strip
+  "BODY" "TOUCH" "rd-touch" RhodesParams.stage 0 switch
+    "ORIG" 0.0 opt "STAGE" 1.0 opt as-list
+  "BODY" 3 strip
 
   "PICKUP" "DRIVE" "rd-pickup-drive" RhodesParams.pickup-drive 0.0 1.0 0.3 curve-lin knob
   "PICKUP" "VOICE" "rd-voicing"      RhodesParams.voicing      0.0 1.0 0.4 curve-lin knob

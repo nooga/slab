@@ -160,7 +160,7 @@ dsp: cn-taps | m -- c0 c1 c2 c3 c4 |
 ( sync rate -- inc : an LFO's cycles per control step: RATE in Hz, or
   one cycle per `sync` beats at the host tempo. )
 dsp: cn-lfo-inc | ctx:Ctx sync rate -- inc |
-  sync 0.5 f<  rate  ctx.tempo 60.0 f/  sync 0.0625 fmax f/  select
+  sync 0.0 f<=  rate  ctx.tempo 60.0 f/  sync 0.0625 fmax f/  select
   CN-CP f* ctx.inv-sr f*
 ;
 
@@ -231,9 +231,9 @@ dsp: concoction-note-on | ctx:Ctx state:ConcoctionState params:ConcoctionParams 
   fresh  1.0  state.pe  select -> state.pe
   ( LFOs: RETRIG and ENV restart; FREE in sync locks to the bar )
   params.l1-mode 0.5 f>  0.0
-    params.l1-sync 0.5 f>  ctx.beat params.l1-sync f/ ffrac  state.l1-ph  select  select | p1 |
+    params.l1-sync 0.0 f>  ctx.beat params.l1-sync 0.0625 fmax f/ ffrac  state.l1-ph  select  select | p1 |
   params.l2-mode 0.5 f>  0.0
-    params.l2-sync 0.5 f>  ctx.beat params.l2-sync f/ ffrac  state.l2-ph  select  select | p2 |
+    params.l2-sync 0.0 f>  ctx.beat params.l2-sync 0.0625 fmax f/ ffrac  state.l2-ph  select  select | p2 |
   fresh p1 state.l1-ph select -> state.l1-ph
   fresh p2 state.l2-ph select -> state.l2-ph
   state.e1& params.e1c& legato env-d-trigger
@@ -308,8 +308,8 @@ dsp: k-concoction-control | ctx:Ctx state:ConcoctionState params:ConcoctionParam
     LFO can move the other's rate, or its own. )
   state.macc& 16.0 f@i 4.0 f* exp2 | r1 |
   state.macc& 17.0 f@i 4.0 f* exp2 | r2 |
-  params.l1-rate r1 f* -> state.l1-hz
-  params.l2-rate r2 f* -> state.l2-hz
+  params.l1-inc ctx.sr f* CN-CP f/ r1 f* -> state.l1-hz
+  params.l2-inc ctx.sr f* CN-CP f/ r2 f* -> state.l2-hz
   state.l1-ph params.l1-inc r1 f* params.l1-mode cn-lfo-adv | p1 w1 |
   p1 -> state.l1-ph
   state cn-rand | r1 |

@@ -18,6 +18,20 @@ destroys a retired object, or spins waiting for those operations.
    acknowledgement for context lifetime. The rendering thread adopts track
    snapshots before latency calculation;
    every worker holds that same version until the chunk is finished.
+
+   For straight, normal-speed note tracks, the UI compares playable clip
+   headers, note revisions and resolved automation with the last version
+   it published. That version stays immutable even if audio has yet to
+   adopt it. The comparison never reads the consumer's slot index. An
+   unchanged track skips the note copy and slot exchange. Machine updates
+   and retirement still run every frame. Audio clips, frozen audio, timing
+   shifts, active grooves and non-unit tempo ratios use the full path.
+
+   Read notes with `Clip.notes()`. For an in-place edit, borrow
+   `Clip.editNotes()` for that edit only, then discard the mutable slice
+   before publication. Adding, removing and truncating notes also advance
+   the revision. Revisions are transient and independent of saved clip IDs
+   so copies and undo can diverge safely.
 2. **Assets and racks.** UI builds decoded assets, keymaps, anti-alias pools
    and wavetable levels before publishing coherent bindings. Old storage
    enters a bounded UI retirement list and cannot be collected before audio
@@ -63,8 +77,9 @@ for retry. Insert chains have a 128-effect limit; a project beyond that
 limit fails explicitly with `TooManyEffects`. Saved syntax/control IDs are
 unchanged. Extra owned snapshots trade preallocated memory for safe lifetime.
 Large chain snapshots, retirement storage and adoption scratch are allocated on UI
-at track creation; small track handles keep 32-track project loading within
-the stack budget.
+at track creation. Both the app and headless exporter allocate the engine
+on the heap before playback so the 64 tracks' block buffers stay off the
+main thread stack.
 
 Document/track-array replacement, device reconfiguration and explicit offline
 bounce retain their device-stopped lifecycle. Workgroups are reassigned with
@@ -294,8 +309,11 @@ nothing; generated bodies contain no calls; frames stay under 4 KB.
 
 - **Wait watchdog.** XNU gives no notice when it demotes a worker
   mid-session. The rendering thread times its completion waits in a live
-  block (`mach_absolute_time`, a commpage read). A block that waited more
-  than a quarter of the block period is a strike; `STRIKES` (2) in a row
+  block (`mach_absolute_time`, a commpage read). A strike requires both
+  more than a quarter of the device period spent waiting and at least
+  three quarters of the period spent rendering the parallel graph. A
+  single busy track can leave the I/O thread waiting even when the graph
+  finishes comfortably on time. Two consecutive strikes (`STRIKES`)
   clear workgroup admission, so live blocks render serially from the
   next one, and request a move, which re-requests policy and re-admits
   the workers. One fast block resets the count. A legitimately heavy node

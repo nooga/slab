@@ -20,7 +20,7 @@ from .machines import ROOT, SLAB, SlabError, library_path, machine, ref as file_
 from .rack import Rack, rack as make_rack
 from .theory import Chord, Key, guitar_voicing, note, voice_lead
 
-MAX_TRACKS = 32  # buses count (docs/23)
+MAX_TRACKS = 64  # buses count (docs/23)
 MAX_CLIPS = 64
 MAX_NOTES = 2048
 
@@ -92,7 +92,7 @@ class FX:
             raise SlabError(f"{where}: {self.machine_id} is an instrument, not an effect")
         if m.native and self.rack is None:
             raise SlabError(f"{where}: an fxrack takes a rack(kind='effect') or a preset")
-        values = dict(load_preset(m.id, self.preset)) if self.preset else {}
+        values = dict(load_preset(m.id, self.preset)) if self.preset else m.initial_params()
         if self.rack is not None:
             values = self.rack.params
         values.update(m.params_from(self.params, where))
@@ -228,9 +228,16 @@ class Clip:
 
     # ── raw notes ────────────────────────────────────────────────────
 
-    def note(self, pitch, at, length=0.25, vel=100):
+    def note(self, pitch, at, length=0.25, vel=100, chance=100, chance_link=False):
         """One note; `at` and `length` in beats from the clip start."""
-        self.notes.append({"pitch": note(pitch), "start": float(at), "len": float(length), "vel": int(vel)})
+        if not 0 <= chance <= 100:
+            raise SlabError("note chance must be 0..100 percent")
+        event = {"pitch": note(pitch), "start": float(at), "len": float(length), "vel": int(vel)}
+        if chance != 100:
+            event["chance"] = round(chance)
+        if chance_link:
+            event["chance_link"] = True
+        self.notes.append(event)
         return self
 
     def chord(self, pitches, at, length, vel=90, strum=0.0):
@@ -528,6 +535,7 @@ class Clip:
         return {"type": "note", "name": self.name, "start": round(self.start, 6), "len": round(self.length, 6),
                 "notes": [{"pitch": n["pitch"], "start": round(n["start"], 5), "len": round(max(n["len"], 0.01), 5),
                            "vel": n["vel"],
+                           **{k: n[k] for k in ("chance", "chance_link") if k in n},
                            **({"expr": {d: [[b, v] if sh == "linear" and te == 0 else [b, v, sh, te]
                                             for b, v, sh, te in pts]
                                         for d, pts in n["expr"].items()}} if n.get("expr") else {})}
@@ -583,6 +591,7 @@ class AudioClip:
                 "fade_in": self.fade_in, "fade_out": self.fade_out,
                 **({"reversed": True} if self.reverse else {}),
                 **({"warp": self._warp_json()} if self.warp_bpm else {}),
+                **({"vocal_level": self.vocal_level} if getattr(self, "vocal_level", None) else {}),
                 **({"tune": self.tune} if getattr(self, "tune", None) else {}), "source": self.path}
 
     def _warp_json(self):
@@ -646,7 +655,7 @@ class Track:
         if self.machine.kind != "instrument":
             raise SlabError(f"track {name}: {machine_id} is an effect; put it in fx=[…]")
         self.preset = preset_name(machine_id, preset) if preset else None
-        self.params = dict(load_preset(machine_id, preset)) if preset else {}
+        self.params = dict(load_preset(machine_id, preset)) if preset else self.machine.initial_params()
         if self.rack is not None:
             self.params = self.rack.params
             self.preset = self.rack.preset
@@ -849,7 +858,7 @@ class Track:
               gain=1.0, fade_in=0.0, fade_out=0.0, reverse=False, name=None,
               warp=None, fit_beats=None, mode="tape", preserve="hits", gap="cut", decay=100,
               transpose=0, fine=0, grain=40, size=0.7, tune=None, scale="chromatic", speed=20,
-              humanize=0):
+              humanize=0, formant=0, vocal_level=None, level_limit=6):
         """Place a WAV: at a section's start plus `at_bar` bars, or at
         `at_beat`. dur_sec defaults to the rest of the file. reverse=True
         plays it backwards (a swell into the downbeat: end it on the bar).
@@ -866,7 +875,9 @@ class Track:
         scale= "chromatic", "major", "minor", "harmonic", "dorian",
         "mixolydian", "penta_major", "penta_minor" or "blues", speed= ms a
         correction takes (0: the hard effect), humanize= 0..100 (% of vibrato
-        and slides kept)."""
+        and slides kept), formant= -12..12 semitones (moves the voice's
+        resonances, not its pitch: up is thinner). vocal_level=0..100 balances sung notes independently
+        of tune, with level_limit=0..12 dB maximum change per note."""
         where = f"track {self.name} audio {path}"
         if not os.path.exists(path):
             raise SlabError(f"{where}: file not found")
@@ -926,12 +937,20 @@ class Track:
                 raise SlabError(f"{where}: scale {scale!r}: one of {', '.join(scales)}")
             if not 0 <= speed <= 400 or not 0 <= humanize <= 100:
                 raise SlabError(f"{where}: speed 0..400 ms, humanize 0..100")
+            if not -12 <= formant <= 12 or formant != int(formant):
+                raise SlabError(f"{where}: formant {formant}: whole semitones, -12..12")
             if reverse:
                 raise SlabError(f"{where}: a reversed clip can't be tuned")
             tuned = {"key": key, "scale": scale, "speed": int(speed), "humanize": int(humanize)}
+            if formant:
+                tuned["formant"] = int(formant)
         c = AudioClip(self, path, start, start_sec, dur_sec, gain, fade_in, fade_out, reverse,
                       name or os.path.splitext(os.path.basename(path))[0], warp, mode, total, beats)
         c.tune = tuned
+        if vocal_level is not None:
+            if not (0 <= vocal_level <= 100 and 0 <= level_limit <= 12):
+                raise SlabError(f"{where}: vocal_level must be 0..100 and level_limit 0..12")
+            c.vocal_level = {"amount": round(vocal_level), "limit": round(level_limit)}
         self.clips.append(c)
         return c
 

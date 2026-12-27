@@ -41,7 +41,7 @@ include "../lib/manifest.fy"
   ( the curve beside THRESH / RATIO / KNEE; the timing, sidechain and
     output pairs under them )
   1.0 row
-    1.3 cell  "CURVE" 1.0 item
+    2.6 cell  "CURVE" 1.0 item
     1.0 cell  "COMP" 1.0 item
   1.0 row
     1.0 cell  "TIME" 1.0 item

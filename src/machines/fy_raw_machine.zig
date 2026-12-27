@@ -322,6 +322,32 @@ const Control = machine_desc.Control;
 const Display = machine_desc.Display;
 
 const ControlVersion = struct { targets: [MAX_CONTROLS]u32 = @splat(0), snaps: [MAX_CONTROLS]u64 = @splat(0) };
+const Gutter = enum {
+    auto,
+    piano,
+    names,
+    fn next(g: Gutter) Gutter {
+        return switch (g) {
+            .auto => .piano,
+            .piano => .names,
+            .names => .auto,
+        };
+    }
+    fn label(g: Gutter) []const u8 {
+        return switch (g) {
+            .auto => "ROLL AUTO",
+            .piano => "ROLL PIANO",
+            .names => "ROLL NAMES",
+        };
+    }
+};
+// Longer than any zone name, so it cannot collide with a sample.
+const gutter_key = "slab.sampler.piano-roll.gutter-mode";
+comptime {
+    std.debug.assert(gutter_key.len > keymap.NAME_MAX);
+}
+const mapping = @import("sampler_map.zig");
+const timeline = @import("../ui/timeline.zig");
 const AssetBinding = struct { ptr: usize = 0, len: usize = 0, sr: f64 = 0 };
 const AssetVersion = struct {
     bindings: [machine_desc.MAX_ASSETS]AssetBinding = @splat(.{}),
@@ -342,7 +368,9 @@ const RetiredAsset = struct {
 // Storage is allocated on the first panel request; audio copies only when
 // requested, and the UI-owned slot cannot be reused while drawing.
 const GraphicSamples = [2][GRAPHIC_FFT]f64;
+const amp_display = @import("amp_display.zig");
 const DisplaySnapshot = struct {
+    amp: amp_display.Response = .{},
     state: [2][MAX_STATE]u8 align(8) = @splat(@splat(0)),
     selected_state: [MAX_STATE]u8 align(8) = @splat(0),
     voice: ?usize = null,
@@ -353,6 +381,8 @@ const DisplaySnapshot = struct {
     failed: bool = false,
     scope: [SCOPE_LEN]f32 = @splat(0),
     scope_head: usize = 0,
+    kit_hits: u16 = 0,
+    heads: [MAX_REGIONS]f64 = @splat(-1),
     graphics: [machine_desc.MAX_DISPLAYS]?[2][]const f64 = @splat(null),
 };
 const GraphicProbe = struct { display: usize, buffer: usize, wpos: usize };
@@ -488,7 +518,15 @@ pub const FyRawMachine = struct {
     mod_hot: usize = 0,
     // A scope-display's ring: the audio thread appends each block's
     // output, mono, and moves the head. UI reads an owned telemetry copy.
+    amp_offsets: ?[2]usize = null,
     has_scope: bool = false,
+    stereo_scope: bool = false,
+    kit_piece: ?usize = null,
+    head_offsets: ?[2]usize = null,
+    wave_view: WaveView = .{},
+    wave_snap: bool = false,
+    tail_trace: ?TailTrace = null,
+    show_decay: bool = false, // UI only
     scope_buf: [SCOPE_LEN]f32 = @splat(0),
     scope_head: std.atomic.Value(usize) = .init(0),
     // Generic derived-params hook (params derive-data --): a machine-declared
@@ -565,6 +603,11 @@ pub const FyRawMachine = struct {
     zone_row_of: [keymap.MAX_ZONES]u16 = undefined,
     zone_row_count: usize = 0,
     zone_follow_moved: bool = false,
+    gutter: Gutter = .auto,
+    map_view: bool = false,
+    map_edits: mapping.Edits = mapping.empty,
+    map_tables: ?*mapping.Tables = null,
+    map_editor: mapping.Editor = .{},
     zone_follow: bool = false,
     zone_scroll: usize = 0,
     zone_last_seen: f64 = -1,
@@ -650,6 +693,7 @@ pub const FyRawMachine = struct {
     uni_detune: f32 = machine.Unison.DEF_DETUNE,
     uni_spread: f32 = machine.Unison.DEF_SPREAD,
     uni_blend: f32 = machine.Unison.DEF_BLEND,
+    uni_wide: bool = false,
     uni_wall: bool = false,
     uni_rng: u64 = 0x9E37_79B9_7F4A_7C15,
     // Some voice renders through the panned path this block.
@@ -716,8 +760,18 @@ pub const FyRawMachine = struct {
             .pool = @max(desc.voices, 1),
         };
         for (desc.displays[0..desc.display_count]) |*d| {
-            if (d.kind == .scope) self.has_scope = true;
+            if ((d.kind == .waveform or d.kind == .segments) and d.offsets[1] > 0)
+                self.head_offsets = d.offsets[0..2].*;
+            if (d.kind == .amp) self.amp_offsets = d.offsets[1..3].*;
+            if (d.kind == .kit) self.kit_piece = d.offsets[0];
+            if (d.kind == .scope or d.kind == .stereo_scope) self.has_scope = true;
+            if (d.kind == .stereo_scope) self.stereo_scope = true;
+            if (d.kind == .decay and desc.stereo) {
+                if (prefixedCtl(self, d.sourceSlice(), "-mix")) |i|
+                    self.tail_trace = .{ .mix_offset = desc.controls[i].offset };
+            }
         }
+        if (self.has_scope) self.tail_trace = null;
         if (presets_mod.dirFromMachinePath(self.preset_dir[0..], path)) |dir| {
             self.preset_dir_len = dir.len;
             self.presets = presets_mod.scanMachine(dir, self.machineId());
@@ -754,7 +808,7 @@ pub const FyRawMachine = struct {
             var pbuf: [768]u8 = undefined;
             const full = std.fmt.bufPrint(&pbuf, "{s}/{s}", .{ dir, req.fileSlice() }) catch continue;
             if (req.keymap) {
-                self.asset_keymap[ai] = if (keymap.load(alloc, full)) |km| keymap.withMips(alloc, km) else |_| keymap.Keymap{};
+                self.asset_keymap[ai] = if (keymap.loadWindow(alloc, full, req.window)) |km| (if (req.window > 0) km else keymap.withMips(alloc, km)) else |_| keymap.Keymap{};
                 self.aa_pool[ai] = self.buildAntialias(ai, &self.asset_keymap[ai]) orelse &.{};
                 self.keymapChanged(ai);
             } else {
@@ -804,6 +858,8 @@ pub const FyRawMachine = struct {
     fn freeAssets(self: *FyRawMachine, alloc: std.mem.Allocator) void {
         if (self.conv) |cv| cv.deinit(alloc);
         self.conv = null;
+        if (self.map_tables) |tables| alloc.destroy(tables);
+        self.map_tables = null;
         self.asset_retired.drain(self, disposeAsset);
         for (self.asset_mem[0..self.desc.asset_count], 0..) |*s, ai| {
             if (s.data.len > 0) alloc.free(s.data);
@@ -919,9 +975,10 @@ pub const FyRawMachine = struct {
     fn loadKeymapRuntime(self: *FyRawMachine, ai: usize, path: []const u8) bool {
         var rb: [storage.MAX_PATH]u8 = undefined;
         const src = storage.resolve(&rb, path);
-        const raw = keymap.load(self.alloc, src) catch return false;
+        const window = self.desc.assets[ai].window;
+        const raw = keymap.loadWindow(self.alloc, src, window) catch return false;
         const derived = keymap.derive(self.alloc, raw, &self.zone_derive) catch return false;
-        var loaded = keymap.withMips(self.alloc, derived);
+        var loaded = if (window > 0) derived else keymap.withMips(self.alloc, derived);
         // Edits follow zones by name: a reloaded or swapped kit keeps the
         // clap you turned down.
         const edits = remapEdits(&self.zone_edits, &self.asset_keymap[ai], &loaded);
@@ -933,6 +990,7 @@ pub const FyRawMachine = struct {
             return false;
         }
         self.asset_retired.append(self.asset_generation + 1, .{ .map = self.asset_keymap[ai], .aa = self.aa_pool[ai] });
+        self.map_edits = if (std.mem.eql(u8, src, self.assetPath(ai))) mapping.remap(&self.map_edits, &self.asset_keymap[ai], &loaded) else mapping.empty;
         self.asset_keymap[ai] = loaded;
         self.aa_pool[ai] = aa;
         self.zone_edits = edits;
@@ -1009,8 +1067,10 @@ pub const FyRawMachine = struct {
     /// relabel the piano roll, reset the hit lights.
     fn keymapChanged(self: *FyRawMachine, ai: usize) void {
         self.zone_sel = 0;
+        self.map_editor = .{};
         self.zone_scroll = 0;
         self.wave_zone = std.math.maxInt(usize);
+        self.wave_view = .{};
         self.zone_last_seen = self.zone_edits.last;
         self.zone_hit_seen = self.zone_edits.hit;
         @memset(&self.zone_flash, 0);
@@ -1033,24 +1093,52 @@ pub const FyRawMachine = struct {
         }
     }
 
+    fn mapped(self: *const FyRawMachine, km: *const keymap.Keymap, i: usize) keymap.Zone {
+        var z = km.zones[i];
+        if (self.map_edits[i]) |r| r.apply(&z);
+        return z;
+    }
+    fn publishMap(self: *FyRawMachine, ai: usize) void {
+        if (self.map_tables == null) {
+            self.map_tables = self.alloc.create(mapping.Tables) catch {
+                self.map_edits = mapping.empty;
+                return;
+            };
+        }
+        self.rebuildLabels(ai);
+        self.publishAssets(false);
+    }
+
     /// A kit's keys get their zones' names in the piano roll (KICK, SNARE);
     /// a melodic keymap keeps the plain chromatic roll.
     fn rebuildLabels(self: *FyRawMachine, ai: usize) void {
         self.km_label_count = 0;
         const km = &self.asset_keymap[ai];
-        if (!km.isKit()) return;
+        if (self.gutter == .piano) return;
+        if (self.gutter == .auto) {
+            for (0..km.count) |i| {
+                const z = self.mapped(km, i);
+                if (z.lo_key != z.hi_key) return;
+            }
+            if (km.pitchedNames()) return;
+        }
         var seen: [128]bool = @splat(false);
-        for (km.zones[0..km.count], km.names) |z, nm| {
-            const key: usize = @intFromFloat(std.math.clamp(z.lo_key, 0, 127));
-            if (seen[key]) continue;
-            seen[key] = true;
-            var nl = machine.NoteLabel{ .pitch = @intCast(key) };
-            const text = nm.slice();
-            const n = @min(text.len, machine.NOTE_LABEL_TEXT);
-            for (text[0..n], 0..) |ch, i| nl.label[i] = if (ch == '_') ' ' else std.ascii.toUpper(ch);
-            nl.label_len = @intCast(n);
-            self.km_labels[self.km_label_count] = nl;
-            self.km_label_count += 1;
+        for (km.names, 0..) |nm, i| {
+            const z = self.mapped(km, i);
+            const low: usize = @intFromFloat(std.math.clamp(z.lo_key, 0, 127));
+            const high: usize = @intFromFloat(std.math.clamp(z.hi_key, 0, 127));
+            if (high < low) continue;
+            for (low..high + 1) |key| {
+                if (seen[key]) continue;
+                seen[key] = true;
+                var nl = machine.NoteLabel{ .pitch = @intCast(key) };
+                const text = nm.slice();
+                const n = @min(text.len, machine.NOTE_LABEL_TEXT);
+                for (text[0..n], 0..) |ch, j| nl.label[j] = if (ch == '_') ' ' else std.ascii.toUpper(ch);
+                nl.label_len = @intCast(n);
+                self.km_labels[self.km_label_count] = nl;
+                self.km_label_count += 1;
+            }
         }
         std.mem.sort(machine.NoteLabel, self.km_labels[0..self.km_label_count], {}, struct {
             fn lt(_: void, a: machine.NoteLabel, b: machine.NoteLabel) bool {
@@ -1102,7 +1190,7 @@ pub const FyRawMachine = struct {
                 const pool = if (self.aa_pool[ai].len == km.pool.len and km.pool.len > 0) self.aa_pool[ai] else km.pool;
                 v.bindings[ai] = .{
                     .ptr = if (km.count > 0) @intFromPtr(pool.ptr) else @intFromPtr(&self.asset_silence),
-                    .len = if (km.count > 0) @intFromPtr(km.zones.ptr) else @intFromPtr(&self.empty_zones),
+                    .len = if (km.count == 0) @intFromPtr(&self.empty_zones) else if (self.map_tables) |tables| tables.prepare(self.asset_versions.ownership.writer, km, &self.map_edits) else @intFromPtr(km.zones.ptr),
                     .sr = @floatFromInt(km.count),
                 };
             } else if (req.wavetable) {
@@ -1304,11 +1392,11 @@ pub const FyRawMachine = struct {
         return if (self.desc.mode == .voice_sample) self.pool else 2;
     }
 
-    /// Melodic voice machines without host buffers or stereo voices can
-    /// stack voices (docs/08 §Unison).
+    /// Stereo stacks use independent single-voice instances only (docs/08 §Unison).
     fn canUnison(self: *const FyRawMachine) bool {
         return self.desc.mode == .voice_sample and !self.desc.note_pitch and
-            self.desc.buffer_count == 0 and !self.desc.stereo;
+            self.desc.buffer_count == 0 and
+            (!self.desc.stereo or (self.desc.voices == 1 and self.desc.shared_size == 0));
     }
 
     fn paramsPtr(self: *FyRawMachine) usize {
@@ -1432,7 +1520,30 @@ pub const FyRawMachine = struct {
         v.sr = self.synced_sr;
         v.tempo = self.synced_tempo;
         v.failed = self.failed;
+        if (self.amp_offsets) |offsets| {
+            for (&v.amp.stack, 0..) |*x, i| x.* = self.readParamF64(offsets[0] + 8 * i);
+            for (&v.amp.filters, 0..) |*x, i| x.* = self.readParamF64(offsets[1] + 8 * i);
+        }
         v.voice = newestAudioVoice(self);
+        if (self.kit_piece) |off| {
+            // Read the kernel's resolved piece, including alternate and folded
+            // notes. The voice clock keeps coincident strikes independent.
+            v.kit_hits = 0;
+            const duration: u64 = @intFromFloat(v.sr * 0.12);
+            for (0..self.regionCount()) |i| {
+                if (self.voice_pitch[i] < 0 or self.clock -| self.voice_on_clock[i] >= duration) continue;
+                const piece = self.readStateF64(i, off);
+                if (piece >= 0 and piece < 16) v.kit_hits |= @as(u16, 1) << @as(u4, @intFromFloat(piece));
+            }
+        }
+        if (self.head_offsets) |off| {
+            @memset(&v.heads, -1);
+            for (0..self.regionCount()) |i| {
+                if (self.voice_idle[i]) continue;
+                const ph = self.readStateF64(i, off[0]);
+                if (ph < self.readStateF64(i, off[1])) v.heads[i] = ph;
+            }
+        }
         v.pitch = if (v.voice) |vi| self.voice_pitch[vi] else 48;
         for (&v.state) |*state| @memset(state, 0);
         const shown = @min(self.desc.state_size, MAX_STATE);
@@ -1441,6 +1552,12 @@ pub const FyRawMachine = struct {
         if (v.voice) |vi| @memcpy(v.selected_state[0..shown], self.stateRegion(vi)[0..shown]);
         v.scope_head = self.scope_head.load(.monotonic);
         if (self.has_scope) @memcpy(&v.scope, &self.scope_buf);
+        if (self.tail_trace) |*trace| {
+            v.scope_head = trace.head;
+            @memcpy(v.scope[0..TailTrace.size], self.scope_buf[0..TailTrace.size]);
+            // Cover the time between display requests, then sleep off screen.
+            trace.remaining = @intFromFloat(self.synced_sr * 0.1);
+        }
         v.graphics = @splat(null);
         for (t.probes[0..t.count], 0..) |probe, pi| {
             const samples = &t.graphic_storage[t.versions.ownership.writer * t.count + pi];
@@ -1771,7 +1888,7 @@ fn refFromFile(self: *FyRawMachine, index: usize) void {
     if (params != .object) return;
     // Unnamed controls are the patch's defaults (applyPresetImpl).
     for (self.desc.controls[0..self.desc.control_count], 0..) |*ctl, i| {
-        self.preset_ref[i] = storedValue(ctl.*, ctl.default);
+        self.preset_ref[i] = storedValue(ctl.*, machine.Machine.savedDefault(ctl.idSlice(), ctl.default));
         self.preset_ref_on[i] = true;
     }
     var it = params.object.iterator();
@@ -1865,7 +1982,7 @@ fn applyPresetImpl(state: *anyopaque, index: machine.PresetIndex) void {
     // default, so nothing of the last patch (a matrix route, a switch)
     // lingers.
     for (self.desc.controls[0..self.desc.control_count], 0..) |*ctl, i| {
-        const v = storedValue(ctl.*, ctl.default);
+        const v = storedValue(ctl.*, machine.Machine.savedDefault(ctl.idSlice(), ctl.default));
         switch (ctl.kind) {
             .switch_sel, .int_range => self.setControlRaw(i, v),
             .direct_f64 => self.setControlNormSnap(i, v),
@@ -1912,6 +2029,8 @@ fn writeAssetsJsonImpl(state: *anyopaque, out: *std.ArrayList(u8), alloc: std.me
 
 fn noteLabelsImpl(state: *anyopaque) []const machine.NoteLabel {
     const self: *FyRawMachine = @ptrCast(@alignCast(state));
+    // Session Kit maps the internal wires-off zone to the snare blend.
+    if (self.kit_piece != null) return self.desc.noteLabels();
     if (self.km_label_count > 0) return self.km_labels[0..self.km_label_count];
     return self.desc.noteLabels();
 }
@@ -1926,6 +2045,12 @@ fn writeZonesJsonImpl(state: *anyopaque, out: *std.ArrayList(u8), alloc: std.mem
     const km = &self.asset_keymap[ai];
     const e = &self.zone_edits;
     var first = true;
+    if (self.gutter != .auto) {
+        try out.appendSlice(alloc, "{\"" ++ gutter_key ++ "\":\"");
+        try out.appendSlice(alloc, @tagName(self.gutter));
+        try out.append(alloc, '"');
+        first = false;
+    }
     var buf: [160]u8 = undefined;
     const d = &self.zone_derive;
     for (km.names, 0..) |nm, i| {
@@ -1936,12 +2061,26 @@ fn writeZonesJsonImpl(state: *anyopaque, out: *std.ArrayList(u8), alloc: std.mem
         if (dup) continue;
         const rev = d.isReversed(nm.slice());
         const copy = d.copyIndex(nm.slice());
-        if (e.level[i] == 0 and e.tune[i] == 0 and e.decay[i] == 0 and e.tone[i] == 0 and e.cut[i] == 0 and !rev and copy == null) continue;
+        const mapped_sound = for (km.names[i..], i..) |name, j| {
+            if (self.map_edits[j] != null and std.mem.eql(u8, name.slice(), nm.slice())) break true;
+        } else false;
+        if (!mapped_sound and e.level[i] == 0 and e.tune[i] == 0 and e.decay[i] == 0 and e.tone[i] == 0 and e.cut[i] == 0 and !rev and copy == null) continue;
         try out.appendSlice(alloc, if (first) "{\"" else ",\"");
         first = false;
         try appendZoneName(out, alloc, nm.slice());
         const frag = try std.fmt.bufPrint(&buf, "\":{{\"level\":{d},\"tune\":{d},\"decay\":{d},\"tone\":{d},\"cut\":{d}", .{ e.level[i], e.tune[i], e.decay[i], e.tone[i], e.cut[i] });
         try out.appendSlice(alloc, frag);
+        if (mapped_sound) {
+            try out.appendSlice(alloc, ",\"map\":[");
+            for (km.names[i..], i..) |name, j| {
+                if (!std.mem.eql(u8, name.slice(), nm.slice())) continue;
+                if (j != i) try out.append(alloc, ',');
+                if (self.map_edits[j]) |r| {
+                    try out.appendSlice(alloc, try std.fmt.bufPrint(&buf, "[{d},{d},{d},{d},{d}]", .{ r.low, r.high, r.soft, r.hard, r.root }));
+                } else try out.appendSlice(alloc, "null");
+            }
+            try out.append(alloc, ']');
+        }
         if (rev) try out.appendSlice(alloc, ",\"reverse\":true");
         if (copy) |ci| {
             try out.appendSlice(alloc, ",\"copy\":\"");
@@ -1965,6 +2104,12 @@ fn applyZonesJsonImpl(state: *anyopaque, zones: std.json.Value) void {
     const self: *FyRawMachine = @ptrCast(@alignCast(state));
     if (zones != .object) return;
     const ai = self.keymapAsset() orelse return;
+    var gutter: Gutter = .auto;
+    if (std.mem.eql(u8, self.desc.assets[ai].nameSlice(), "smp")) {
+        if (zones.object.get(gutter_key)) |v| if (v == .string) {
+            gutter = std.meta.stringToEnum(Gutter, v.string) orelse .auto;
+        };
+    }
     var d = keymap.Derive{};
     var dit = zones.object.iterator();
     while (dit.next()) |kv| {
@@ -1986,12 +2131,18 @@ fn applyZonesJsonImpl(state: *anyopaque, zones: std.json.Value) void {
     var e = keymap.ZoneEdits{};
     e.hit = self.zone_edits.hit;
     e.last = self.zone_edits.last;
+    var ranges = mapping.empty;
     var it = zones.object.iterator();
     while (it.next()) |kv| {
         if (kv.value_ptr.* != .object) continue;
         const o = kv.value_ptr.object;
+        var nth: usize = 0;
         for (km.names, 0..) |nm, i| {
             if (!std.mem.eql(u8, nm.slice(), kv.key_ptr.*)) continue;
+            if (o.get("map")) |arr| {
+                if (arr == .array and nth < arr.array.items.len and std.mem.eql(u8, self.desc.assets[ai].nameSlice(), "smp")) ranges[i] = mapping.Range.parse(arr.array.items[nth]);
+            }
+            nth += 1;
             if (o.get("level")) |v| e.level[i] = std.math.clamp(jsonF64(v), -48, 24);
             if (o.get("tune")) |v| e.tune[i] = std.math.clamp(jsonF64(v), -48, 48);
             if (o.get("decay")) |v| e.decay[i] = std.math.clamp(jsonF64(v), 0, 30);
@@ -1999,13 +2150,20 @@ fn applyZonesJsonImpl(state: *anyopaque, zones: std.json.Value) void {
             if (o.get("cut")) |v| e.cut[i] = @round(std.math.clamp(jsonF64(v), 0, CUT_MAX));
         }
     }
-    // Cell-wise stores the audio thread may read mid-update: a note-on
-    // sees a zone's old or new value, both valid.
+    // Publish the zone edits and ranges in one coherent handoff.
     self.zone_edits.level = e.level;
     self.zone_edits.tune = e.tune;
     self.zone_edits.decay = e.decay;
     self.zone_edits.tone = e.tone;
     self.zone_edits.cut = e.cut;
+    if (self.gutter != gutter) {
+        self.gutter = gutter;
+        self.rebuildLabels(ai);
+    }
+    if (!std.meta.eql(self.map_edits, ranges)) {
+        self.map_edits = ranges;
+        self.publishMap(ai);
+    }
     self.publishZoneEdits();
 }
 
@@ -2038,12 +2196,20 @@ fn resetZoneEdits(self: *FyRawMachine) void {
         self.zone_derive = .{};
         if (self.keymapAsset()) |ai| self.rederive(ai);
     }
+    if (self.gutter != .auto) {
+        self.gutter = .auto;
+        if (self.keymapAsset()) |ai| self.rebuildLabels(ai);
+    }
     const flat = keymap.ZoneEdits{};
     self.zone_edits.level = flat.level;
     self.zone_edits.tune = flat.tune;
     self.zone_edits.decay = flat.decay;
     self.zone_edits.tone = flat.tone;
     self.zone_edits.cut = flat.cut;
+    if (self.map_tables != null) {
+        self.map_edits = mapping.empty;
+        if (self.keymapAsset()) |ai| self.publishMap(ai);
+    }
     self.publishZoneEdits();
 }
 
@@ -2763,7 +2929,13 @@ fn renderImpl(state: *anyopaque, ctx: *const machine.MachineCtx, l: []f32, r: []
     if (self.desc.mode == .voice_sample) self.updateIdle();
     if (self.has_scope) {
         var h = self.scope_head.load(.monotonic);
-        for (l[0..frames], r[0..frames]) |a, b| {
+        if (self.stereo_scope) {
+            for (l[0..frames], r[0..frames]) |a, b| {
+                self.scope_buf[h % SCOPE_LEN] = a;
+                self.scope_buf[h % SCOPE_LEN + 1] = b;
+                h +%= 2;
+            }
+        } else for (l[0..frames], r[0..frames]) |a, b| {
             self.scope_buf[h % SCOPE_LEN] = (a + b) * 0.5;
             h +%= 1;
         }
@@ -2897,7 +3069,7 @@ fn renderShared(self: *FyRawMachine, caller: *RawCaller, peak: *f64, start: usiz
     self.kctx.clock = @floatFromInt(self.clock + start);
     defer self.kctx.clock = block_clock;
     const args = [_]Fy.Dsp2RawArg{
-        .{ .ptr = @intFromPtr(&io[0]) },          .{ .ptr = @intFromPtr(&self.kctx) },
+        .{ .ptr = @intFromPtr(&io[0]) },              .{ .ptr = @intFromPtr(&self.kctx) },
         .{ .ptr = @intFromPtr(self.shared_mem.ptr) }, .{ .ptr = self.paramsPtr() },
     };
     _ = try caller.callRealtime(@intCast(io.len), &args);
@@ -2964,9 +3136,10 @@ fn panVoice(self: *FyRawMachine, v: usize, y: []const IoFrame, io: []IoFrame) vo
     const g = voiceGains(self, v);
     var pk = self.voice_peak[v];
     for (io, y) |*f, s| {
-        pk = @max(pk, @abs(s.out_l));
+        const right = if (self.desc.stereo) s.out_r else s.out_l;
+        pk = @max(pk, @abs(s.out_l), @abs(right));
         f.out_l += g[0] * s.out_l;
-        f.out_r += g[1] * s.out_l;
+        f.out_r += g[1] * right;
     }
     self.voice_peak[v] = pk;
 }
@@ -3163,6 +3336,10 @@ fn uniCents(self: *const FyRawMachine, v: usize) f64 {
     const n = self.voice_uni_n[v];
     if (n <= 1) return 0;
     const det: f64 = self.uni_detune;
+    if (self.uni_wide) {
+        const place = machine.Unison.placement(self.voice_uni_k[v], n, 0, 1, true, false);
+        return 0.5 * det * place.pitch;
+    }
     const p = uniPos(self.voice_uni_k[v], n);
     const bent = std.math.copysign(std.math.pow(f64, @abs(p), 1.5), p);
     return 0.5 * det * bent + 0.2 * @as(f64, self.voice_jit[v]) * det / @as(f64, @floatFromInt(n - 1));
@@ -3187,17 +3364,9 @@ fn voiceGains(self: *const FyRawMachine, v: usize) [2]f64 {
     const n: usize = self.voice_uni_n[v];
     if (n <= 1) return .{ 1, 1 };
     const k: usize = self.voice_uni_k[v];
-    const j = @min(k, n - 1 - k);
-    const centres: f64 = if (n % 2 == 1) 1 else 2;
-    const b: f64 = self.uni_blend;
-    const w: f64 = if (j == (n - 1) / 2) 1 else b;
-    var g = w / @sqrt(centres + (@as(f64, @floatFromInt(n)) - centres) * b * b);
-    if (self.uni_wall) g *= std.math.pow(f64, @floatFromInt(n), 0.42);
-    const side: f64 = if (self.uni_wall or j % 2 == 0) 1 else -1;
-    const place = uniPos(k, n);
-    // WALL bends the places outward (|p|^0.5) so the inner voices sit well off centre too.
-    const spot = if (self.uni_wall) std.math.copysign(@sqrt(@abs(place)), place) else place;
-    const pan = @as(f64, self.uni_spread) * spot * side;
+    const pos = machine.Unison.placement(k, n, self.uni_spread, self.uni_blend, self.uni_wide, self.uni_wall);
+    const pan = pos.pan;
+    const g = pos.gain;
     const th = (pan + 1.0) * (std.math.pi / 4.0);
     return .{ g * std.math.sqrt2 * @cos(th), g * std.math.sqrt2 * @sin(th) };
 }
@@ -3220,7 +3389,9 @@ fn syncUnison(self: *FyRawMachine) !void {
     self.uni_blend = u.blend();
     self.uni_wall = u.isWall();
     const det = u.detune();
-    if (det != self.uni_detune) {
+    const wide = u.isWide();
+    if (det != self.uni_detune or wide != self.uni_wide) {
+        self.uni_wide = wide;
         self.uni_detune = det;
         if (self.note_expr_caller) |*caller| for (0..pool) |v| {
             if (self.voice_idle[v] or self.voice_uni_n[v] <= 1) continue;
@@ -3460,6 +3631,13 @@ fn renderEffectBlock(self: *FyRawMachine, ctx: *const machine.MachineCtx, l: []f
         const e = self.entryArgs(0);
         const args = [_]Fy.Dsp2RawArg{ .{ .ptr = @intFromPtr(&io[0]) }, e[0], e[1], e[2] };
         _ = try caller.callRealtime(l.len, &args);
+        if (self.tail_trace) |*trace| {
+            if (trace.remaining > 0) {
+                trace.push(&self.scope_buf, io, self.readParamF64(trace.mix_offset), ctx.tempo_bpm / (60 * ctx.sample_rate));
+                trace.remaining -|= io.len;
+                if (trace.remaining == 0) trace.clear(&self.scope_buf);
+            }
+        }
         for (l, r, io) |*dl, *dr, f| {
             dl.* = @floatCast(f.out_l);
             dr.* = @floatCast(f.out_r);
@@ -3515,6 +3693,7 @@ fn inputChannels(ctx: *const machine.MachineCtx) struct { ?[*]const f32, ?[*]con
 
 fn resetImpl(state: *anyopaque) void {
     const self: *FyRawMachine = @ptrCast(@alignCast(state));
+    if (self.tail_trace) |*trace| trace.clear(&self.scope_buf);
     defer self.publishDisplay();
     self.adoptAssets();
     self.adoptZoneEdits();
@@ -3761,6 +3940,20 @@ fn itemNatural(self: *const FyRawMachine, ui: *const Ui, it: machine_desc.Layout
         .wavetable => WAVETABLE_MIN,
         .dock => DOCK_MIN,
         .matrix => MATRIX_MIN,
+        .chorus, .sideband => .{ 180, 32 },
+        .tuning => .{ 200, 72 },
+        .sweep => .{ 200, 60 },
+        .heads => .{ 360, 52 },
+        .tape => .{ 304, 44 },
+        .kit => .{ 456, 48 },
+        .rc_env, .jp_env, .cb_env => .{ 152, 52 },
+        .drums => .{ 420, 50 },
+        .amp => .{ 420, 84 },
+        .stereo_scope => .{ 220, 100 },
+        .pitch => .{ 184, 60 },
+        .rotor => .{ 200, 68 },
+        .taps => .{ 188, 64 },
+        .decay => .{ 208, 112 },
         else => DISPLAY_MIN,
     };
 }
@@ -3963,6 +4156,23 @@ fn stripTable(self: *const FyRawMachine, ui: *const Ui, view: StripView, tier: u
     return t;
 }
 
+// Four SM-24 indices remain addressable by old files and automation.
+// The front panel offers just the current three circuits. An old patch
+// lights its corresponding family without changing the saved value.
+fn recallPrefix(ctl: *const Control) usize {
+    return if (ctl.option_count == 7 and ctl.widgetFor() == .list and std.mem.eql(u8, ctl.idSlice(), "lpf-mode")) 4 else 0;
+}
+
+fn panelOption(ctl: *const Control, raw: usize) u8 {
+    const prefix = recallPrefix(ctl);
+    if (raw < prefix) return switch (raw) {
+        2 => 0,
+        3 => 1,
+        else => 2,
+    };
+    return @intCast(raw - prefix);
+}
+
 fn optionSlices(ctl: *const Control, buf: *[MAX_OPTS][]const u8) []const []const u8 {
     for (0..ctl.option_count) |i| buf[i] = std.mem.span(ctl.optionLabelZ(i));
     return buf[0..ctl.option_count];
@@ -3984,7 +4194,7 @@ const IntLabels = struct {
 /// Natural cell of a control's widget at a tier.
 fn controlCell(ui: *const Ui, ctl: *const Control, tier: ui_ctl.Size) [2]i32 {
     var ob: [MAX_OPTS][]const u8 = undefined;
-    const opts = optionSlices(ctl, &ob);
+    const opts = optionSlices(ctl, &ob)[recallPrefix(ctl)..];
     const label = ctl.label[0..ctl.label_len];
     return switch (ctl.widgetFor()) {
         .auto, .knob => ui_ctl.knobCell(tier, false),
@@ -4098,7 +4308,7 @@ fn autoMenuTick(self: *FyRawMachine) void {
 fn drawControl(self: *FyRawMachine, ui: *Ui, kr: Rect, gi: usize, ctl: *const Control, tier: ui_ctl.Size) void {
     const label = ctl.label[0..ctl.label_len];
     var ob: [MAX_OPTS][]const u8 = undefined;
-    const opts = optionSlices(ctl, &ob);
+    const opts = optionSlices(ctl, &ob)[recallPrefix(ctl)..];
     switch (ctl.widgetFor()) {
         .auto, .knob => drawKnob(self, ui, kr, gi, ctl, tier),
         .fader => {
@@ -4132,7 +4342,8 @@ fn drawControl(self: *FyRawMachine, ui: *Ui, kr: Rect, gi: usize, ctl: *const Co
             }
         },
         .lever, .slide, .list, .radio, .vradio => |w| {
-            var idx: u8 = @intCast(switchIndex(ctl.*, self.shownNorm(gi)));
+            const raw = switchIndex(ctl.*, self.shownNorm(gi));
+            var idx = panelOption(ctl, raw);
             const n: u8 = @intCast(opts.len);
             const changed = switch (w) {
                 .lever => ui_ctl.toggle(ui, kr, gi, &idx, .{ .positions = n, .label = label, .marks = opts }),
@@ -4140,7 +4351,10 @@ fn drawControl(self: *FyRawMachine, ui: *Ui, kr: Rect, gi: usize, ctl: *const Co
                 .list => ui_ctl.list(ui, kr, gi, &idx, opts, label),
                 else => ui_ctl.radio(ui, kr, gi, &idx, opts, .{ .size = tier, .label = label, .vertical = w == .vradio }),
             };
-            if (changed) pickOption(self, gi, idx);
+            // Clicking the lit family also upgrades a recalled legacy patch.
+            const first = recallPrefix(ctl);
+            if (changed or (raw < first and ui.active == ui.id(gi) and ui.in.pressed))
+                pickOption(self, gi, idx + first);
         },
     }
 }
@@ -4216,18 +4430,42 @@ fn drawDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void
         .segments => drawSegmentDisplay(self, ui, r, disp.sourceSlice()),
         .meter => drawMeterDisplay(self, ui, r, disp),
         .response => drawResponseDisplay(self, ui, r),
+        .kit => drawKitDisplay(self, ui, r),
         .dynamics => drawDynamicsDisplay(self, ui, r, disp),
+        .tape, .rotor, .heads, .sideband, .tuning, .sweep => drawEffectReadout(self, ui, r, disp),
+        .chorus => drawChorusDisplay(self, ui, r, disp.sourceSlice()),
         .taps => drawTapsDisplay(self, ui, r, disp),
         .decay => drawDecayDisplay(self, ui, r, disp),
         .graphic => drawGraphicDisplay(self, ui, r, disp),
         .algo => drawAlgoDisplay(self, ui, r, disp),
-        .eg4 => drawEg4Display(self, ui, r, disp.sourceSlice()),
+        .eg4, .fm_env => drawEg4Display(self, ui, r, disp),
         .zones => drawZoneDisplay(self, ui, r, disp.sourceSlice()),
         .wavetable => drawWavetableDisplay(self, ui, r, disp),
         .filter => drawFilterDisplay(self, ui, r, disp),
         .lfo => drawLfoDisplay(self, ui, r, disp),
-        .env => drawEnvDisplay(self, ui, r, disp),
+        .pitch => drawPitchDisplay(self, ui, r, disp),
+        .drums => drawDrumDisplay(self, ui, r, disp),
+        .env, .rc_env, .jp_env, .cb_env => drawEnvDisplay(self, ui, r, disp),
         .dock => drawDockDisplay(self, ui, r),
+        .amp => {
+            const pre = disp.sourceSlice();
+            const mic = prefixedCtl(self, pre, "-mic") orelse return;
+            const distance = prefixedCtl(self, pre, "-distance") orelse return;
+            const v = self.display();
+            const env = @max(self.uiStateF64(0, disp.offsets[0]), self.uiStateF64(1, disp.offsets[0]));
+            const result = amp_display.draw(ui, r, &v.amp, v.sr, env, @intFromFloat(std.math.clamp(prefixedValue(self, pre, "-voice", 1), 0, 5)), @intFromFloat(std.math.clamp(prefixedValue(self, pre, "-cab", 1), 0, 5)), self.shownNorm(mic), self.shownNorm(distance));
+            if (result) |values| {
+                self.beginControlEdit();
+                defer self.endControlEdit();
+                for ([_]usize{ mic, distance }, values) |i, x| {
+                    if (self.controlNorm(i) == x and self.shownNorm(i) == x) continue;
+                    self.setControlNorm(i, x);
+                    if (self.ui_auto[i] != null) self.auto_override[i].store(2, .monotonic);
+                    self.touch = .{ .control = @intCast(i), .knob = x };
+                }
+            }
+        },
+        .stereo_scope => drawStereoScope(self, ui, r),
         .scope => drawScopeDisplay(self, ui, r),
         .matrix => drawMatrixDisplay(self, ui, r),
     }
@@ -4272,7 +4510,7 @@ fn newestVoice(self: *const FyRawMachine) ?usize {
 /// The newest voice's state f64 at `off`, null when nothing sounds.
 fn liveF64(self: *const FyRawMachine, off: usize) ?f64 {
     const view = self.display();
-    if (view.voice == null or off + @sizeOf(f64) > self.desc.state_size) return null;
+    if (view.voice == null or off + @sizeOf(f64) > @min(MAX_STATE, self.desc.state_size)) return null;
     const p: *align(1) const f64 = @ptrCast(&view.selected_state[off]);
     return p.*;
 }
@@ -4481,7 +4719,10 @@ fn drawMatrixDisplay(self: *FyRawMachine, ui: *Ui, r: Rect) void {
     for (0..ncol) |ci| {
         var col = Rect.xywh(g.x + @as(i32, @intCast(ci)) * cw, g.y + 2, cw, g.h - 2);
         if (ci > 0) ui.rect(Rect.xywh(col.x, col.y + 2, 1, col.h - 6), ui_style.vfd.alpha(30));
-        synth_views.matrixHeader(ui, col.cutTop(16), srcs, dsts);
+        const header = col.cutTop(16);
+        if (ci * per >= n) {
+            ui.textIn(&ui.fonts.legend, header.insetXY(6, 0), "BUILT-IN ROUTES     DRAG AMOUNT", ui_style.text_dim, .left, false);
+        } else synth_views.matrixHeader(ui, header, srcs, dsts);
         for (ci * per..@min(total, (ci + 1) * per)) |ri| {
             const row = col.cutTop(synth_views.MATRIX_ROW);
             if (ri < n) matrixSlotRow(self, ui, row, ri, drop, srcs, dsts) else matrixFixedRow(self, ui, row, fixed[ri - n], srcs, dsts);
@@ -4534,6 +4775,10 @@ fn drawDockDisplay(self: *FyRawMachine, ui: *Ui, r: Rect) void {
         const names = [_][]const u8{ "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
         break :blk std.fmt.bufPrint(&buf, "VOICE {d} {s}{d}", .{ v + 1, names[k % 12], @as(i32, k / 12) - 1 }) catch "";
     } else "";
+    if (body.w >= 316) {
+        const hint = if (self.mod_drag != 0) "DROP ON A RING OR MATRIX SLOT" else "DRAG A SOURCE TO A KNOB";
+        ui.textIn(&ui.fonts.legend, body.cutLeft(206).insetXY(8, 0), hint, ui_style.text_dim, .left, false);
+    }
     if (body.w > 16) ui_ctl.display(ui, body.insetXY(4, 3), s, .{ .align_ = .right });
 }
 
@@ -4583,7 +4828,7 @@ fn drawWavetableDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Disp
         .name = name,
         .pos = if (live_pos) |p| @floatCast(p) else knob_pos,
         .base_pos = knob_pos,
-        .warp = @enumFromInt(@min(warp, 4)),
+        .warp = @fromBackingInt(@intCast(@min(warp, 4))),
         .amt = if (liveF64(self, disp.wtOffset(.warp))) |w| @floatCast(w) else amt,
         .dim = !on,
     });
@@ -4641,10 +4886,16 @@ fn drawLfoDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) v
     var buf: [32]u8 = undefined;
     const mode = if (prefixedOption(self, prefix, "-mode")) |o| o.label else "";
     const sync = prefixedOption(self, prefix, "-sync");
+    const rate = if (prefixedCtl(self, prefix, "-rate")) |i| blk: {
+        if (modDestFor(self, i)) |dest| {
+            if (liveF64(self, dest.offset)) |hz| break :blk hz;
+        }
+        break :blk prefixedValue(self, prefix, "-rate", 1);
+    } else 1;
     const caption = if (sync != null and sync.?.index > 0)
-        std.fmt.bufPrint(&buf, "{s} {s}", .{ sync.?.label, mode }) catch ""
+        std.fmt.bufPrint(&buf, "{s}  {s}  SYNC", .{ sync.?.label, mode }) catch ""
     else
-        std.fmt.bufPrint(&buf, "{d:.2}HZ {s}", .{ prefixedValue(self, prefix, "-rate", 1), mode }) catch "";
+        std.fmt.bufPrint(&buf, "{d:.2} Hz  {s}", .{ rate, mode }) catch "";
     var live: ?[2]f32 = null;
     if (liveF64(self, disp.liveOffset(.a))) |ph| {
         live = .{ @floatCast(ph), @floatCast(liveF64(self, disp.liveOffset(.b)) orelse 0) };
@@ -4653,35 +4904,265 @@ fn drawLfoDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) v
     synth_views.lfoView(ui, r, shape, uni, caption, live);
 }
 
-/// An envelope (env-display): the adsr-display curve, and the newest
-/// voice riding it, placed by its env_dig stage and level.
+// The pitch envelope reaches one percent at TIME. Plot a fixed +/-48
+// semitone range and show the actual excursion of the latest voice.
+fn drawPitchDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void {
+    var area = ui.well(r, ui_style.well).inset(4);
+    if (area.w < 152 or area.h < 28) return;
+    const pre = disp.sourceSlice();
+    const amt = prefixedValue(self, pre, "-amt", 0);
+    const time = prefixedValue(self, pre, "-time", 0.05);
+    const header = area.cutTop(15);
+    var buf: [32]u8 = undefined;
+    const title = std.fmt.bufPrint(&buf, "PITCH  {d:.1} st", .{amt}) catch "";
+    ui.textIn(&ui.fonts.legend, header, title, ui_style.vfd, .left, false);
+    const length = std.fmt.bufPrint(&buf, "{d:.0} ms", .{time * 1000}) catch "";
+    ui.textIn(&ui.fonts.legend, header, length, ui_style.text_dim, .right, false);
+    const mid = area.y + @divFloor(area.h, 2);
+    const base: f32 = @floatFromInt(mid);
+    const h: f32 = @floatCast(amt * @as(f64, @floatFromInt(area.h - 4)) / 96);
+    ui.rect(Rect.xywh(area.x, mid, area.w, 1), ui_style.text_mute);
+    const width: f32 = @floatFromInt(area.w - 6);
+    const x: f32 = @floatFromInt(area.x);
+    var px = x;
+    var py = base - h;
+    for (1..33) |i| {
+        const t = @as(f32, @floatFromInt(i)) / 32;
+        const nx = x + width * t;
+        const ny = base - h * @exp(-4.60517 * t);
+        ui.line(px, py, nx, ny, ui_style.vfd);
+        px = nx;
+        py = ny;
+    }
+    if (liveF64(self, disp.offsets[0])) |pe| {
+        const y: i32 = @intFromFloat(base - h * @as(f32, @floatCast(std.math.clamp(pe, 0, 1))));
+        ui.rect(Rect.xywh(area.right() - 4, y - 1, 4, 3), ui_style.text);
+    }
+}
+
+const EnvStage = enum { delay, attack, hold, decay, sustain, release };
+
+fn envelopeStage(rc: bool, stage: f64, gate: f64, timer: f64, level: f64, sustain: f64) EnvStage {
+    if (rc and timer > 0) return if (gate > 0.5) .delay else .hold;
+    if (stage < 0.5) return .release;
+    if (stage < 1.5) return .attack;
+    if (!rc and stage < 2.5) return .hold;
+    return if (@abs(level - sustain) < 0.005) .sustain else .decay;
+}
+
+test "envelope displays distinguish delayed gates, key-up hold and digital peak hold" {
+    try testing.expectEqual(EnvStage.delay, envelopeStage(true, 0, 1, 0.1, 0, 0.5));
+    try testing.expectEqual(EnvStage.hold, envelopeStage(true, 2, 0, 0.1, 0.6, 0.5));
+    try testing.expectEqual(EnvStage.decay, envelopeStage(true, 2, 1, 0, 0.6, 0.5));
+    try testing.expectEqual(EnvStage.hold, envelopeStage(false, 2, 0, 0, 1, 0.5));
+    try testing.expectEqual(EnvStage.sustain, envelopeStage(false, 3, 0, 0, 0.5, 0.5));
+}
+
+// Relative stage lengths use knob travel so millisecond attacks stay legible.
+// The strip at right reads the voice directly, including early releases.
 fn drawEnvDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void {
-    const field = ui.well(r, ui_style.well);
-    ui.clip(field);
-    defer ui.unclip();
+    var area = ui.well(r, ui_style.well).inset(3);
+    if (area.w < 72 or area.h < 26) return;
+    const rc = disp.kind != .env;
+    const jp = disp.kind == .jp_env;
+    const cb = disp.kind == .cb_env;
     const module = disp.sourceSlice();
-    drawAdsrCurve(self, ui, field, module, ui_style.vfd, 0);
-    const level: f32 = @floatCast(liveF64(self, disp.liveOffset(.a)) orelse return);
-    const stage: f32 = @floatCast(liveF64(self, disp.liveOffset(.b)) orelse return);
-    ui.animate();
-    const g = adsrGeom(self, field, module) orelse return;
-    // The segment the voice is in, and how far along it (the fraction s of
-    // its level change); the dot sits on the drawn curve there.
-    const K: f32 = 4;
-    const seg: struct { xa: f32, xb: f32, la: f32, lb: f32, s: f32 } = if (stage < 0.5)
-        .{ .xa = g.xh1, .xb = g.xr1, .la = g.sus, .lb = 0, .s = if (g.sus > 0.001) (g.sus - level) / g.sus else 1 }
-    else if (stage < 1.5)
-        .{ .xa = g.x0, .xb = g.xa1, .la = 0, .lb = 1, .s = level }
-    else if (stage < 2.5)
-        .{ .xa = g.xa1, .xb = g.xa1, .la = 1, .lb = 1, .s = 0 }
+    const names = [_][]const u8{ "DLY", "ATK", "HOLD", "DEC", "SUS", "REL" };
+    const legends = if (cb or jp) [_][]const u8{ "DLY", "A", "HOLD", "D", "S", "R" } else names;
+    var norm: [6]f32 = @splat(0);
+    var value: [6]f64 = @splat(0);
+    var initial: f32 = 0;
+    var peak: f32 = 1;
+    const bipolar = cb and std.mem.startsWith(u8, module, "VCF");
+    var inverse = false;
+    var follow = false;
+    for (self.desc.controls[0..self.desc.control_count], 0..) |*ctl, i| {
+        if (!std.mem.eql(u8, ctl.moduleSlice(), module)) continue;
+        const label = ctl.label[0..ctl.label_len];
+        if (bipolar and std.mem.eql(u8, label, "IL")) initial = 0.5 - self.shownNorm(i) * 0.5;
+        if (bipolar and std.mem.eql(u8, label, "AL")) peak = 0.5 + self.shownNorm(i) * 0.5;
+        if (jp and std.mem.eql(u8, label, "KEY")) follow = self.shownNorm(i) > 0;
+        if (jp and std.mem.eql(u8, label, "POL")) inverse = self.shownNorm(i) > 0;
+        for (legends, 0..) |name, j| {
+            if (!std.mem.eql(u8, label, name)) continue;
+            norm[j] = self.shownNorm(i);
+            value[j] = normToValue(ctl.*, norm[j]);
+            break;
+        }
+    }
+
+    if (jp or cb) value[4] = norm[4];
+    if (follow) {
+        const rate = liveF64(self, disp.offsets[2]) orelse 1;
+        if (rate > 0) {
+            for ([_]usize{ 1, 3, 5 }) |j| value[j] /= rate;
+        }
+    }
+    const raw = liveF64(self, disp.offsets[0]);
+    const level = std.math.clamp(if (bipolar) (raw orelse 0) * 0.1 + 0.5 else raw orelse 0, 0, 1);
+    const stage = liveF64(self, disp.offsets[1]) orelse 0;
+    const gate = if (disp.kind == .rc_env) liveF64(self, disp.offsets[2]) orelse 0 else 0;
+    const timer = if (disp.kind == .rc_env) liveF64(self, disp.offsets[3]) orelse 0 else 0;
+    const active: ?EnvStage = if (raw != null and (@abs(level - initial) > 0.0001 or stage > 0 or timer > 0))
+        envelopeStage(rc, stage, gate, timer, level, if (bipolar) 0.5 else value[4])
     else
-        .{ .xa = g.xa1, .xb = g.xd1, .la = 1, .lb = g.sus, .s = if (g.sus < 0.999) (1 - level) / (1 - g.sus) else 1 };
-    const s = std.math.clamp(seg.s, 0, 0.999);
-    const t = -@log(1 - s * (1 - @exp(-K))) / K; // capShape(t) = s
-    const x = seg.xa + (seg.xb - seg.xa) * t;
-    const y = g.base - (seg.la + (seg.lb - seg.la) * capShape(t)) * g.h;
-    ui.rect(Rect.xywh(@intFromFloat(x), field.y, 1, field.h), ui_style.vfd.alpha(40));
-    ui.rect(Rect.xywh(@as(i32, @intFromFloat(x)) - 1, @as(i32, @intFromFloat(y)) - 1, 3, 3), ui_style.text);
+        null;
+    const pen = if (std.mem.startsWith(u8, module, "VCA") or std.mem.eql(u8, module, "ENV-2") or std.mem.startsWith(u8, module, "AMP") or std.mem.startsWith(u8, module, "A ") or std.mem.startsWith(u8, module, "L ")) ui_style.mod else ui_style.vfd;
+    const font = &ui.fonts.legend;
+    const header = area.cutTop(13);
+    const title = if (std.mem.eql(u8, module, "ENV")) "ENVELOPE" else disp.nameSlice();
+    var heading: [32]u8 = undefined;
+    const caption = if (jp) std.fmt.bufPrint(&heading, "{s}{s}{s}", .{ title, if (inverse) " INV" else "", if (follow) " KEY" else "" }) catch title else if (cb) module else title;
+    ui.textIn(font, header, caption, pen, .left, false);
+    var buf: [32]u8 = undefined;
+    if (active) |a| {
+        const txt = if (bipolar)
+            std.fmt.bufPrint(&buf, "{s} {d:.1}V", .{ if (a == .sustain) "ZERO" else names[@backingInt(a)], raw.? }) catch ""
+        else
+            std.fmt.bufPrint(&buf, "{s} {d:.0}%", .{ names[@backingInt(a)], level * (if (inverse) @as(f64, -100) else 100) }) catch "";
+        if (font.measure(caption) + font.measure(txt) + 4 <= header.w) ui.textIn(font, header, txt, ui_style.text, .right, false);
+    }
+    const bar = area.cutRight(4);
+    ui.rect(bar, pen.alpha(33));
+    const height: i32 = @intFromFloat(@round(level * @as(f64, @floatFromInt(bar.h))));
+    const zero = if (bipolar) @divFloor(bar.h, 2) else 0;
+    if (raw != null) ui.rect(Rect.xywh(bar.x, if (inverse) bar.y else bar.bottom() - @max(zero, height), bar.w, @intCast(@abs(height - zero))), pen);
+    _ = area.cutRight(4);
+    const order: [6]EnvStage = if (rc) .{ .delay, .attack, .decay, .sustain, .hold, .release } else .{ .delay, .attack, .hold, .decay, .sustain, .release };
+    var widths: [6]f32 = .{ norm[0], norm[1], norm[2], norm[3], 0.4, norm[5] };
+    var total: f32 = 0;
+    var count: i32 = 0;
+    for (&widths, 0..) |*w, i| {
+        if ((i == 0 or i == 2) and w.* == 0) continue;
+        w.* += 0.18;
+        total += w.*;
+        count += 1;
+    }
+    const show_values = area.w >= count * 36 and area.h >= 32;
+    var footer = area.cutBottom(if (show_values) 13 else 0);
+    const plot = area.inset(2);
+    const base: f32 = @floatFromInt(plot.bottom());
+    const h: f32 = @floatFromInt(plot.h);
+    const sus = if (bipolar) 0.5 else if (inverse) 1 - norm[4] else norm[4];
+    if (inverse) {
+        initial = 1;
+        peak = 0;
+    }
+    ui.rect(Rect.xywh(plot.x, @intFromFloat(base - sus * h), plot.w, 1), pen.alpha(50));
+    var x: f32 = @floatFromInt(plot.x);
+    var y: f32 = initial;
+    for (order) |part| {
+        const i = @backingInt(part);
+        if (widths[i] == 0) continue;
+        const end = x + widths[i] / total * @as(f32, @floatFromInt(plot.w));
+        const target: f32 = switch (part) {
+            .attack => peak,
+            .decay => sus,
+            .release => initial,
+            else => y,
+        };
+        const left: i32 = @intFromFloat(@round(x));
+        const lit = active == part;
+        ui.rect(Rect.xywh(left, plot.y, 1, plot.h), pen.alpha(48));
+        if (lit) ui.rect(Rect.xywh(left, plot.y, @as(i32, @intFromFloat(@round(end))) - left, plot.h), pen.alpha(38));
+        const steps: usize = if (target == y or (!rc and part == .attack)) 1 else 16;
+        var px = x;
+        var py = base - y * h;
+        for (1..steps + 1) |j| {
+            const t = @as(f32, @floatFromInt(j)) / @as(f32, @floatFromInt(steps));
+            const k: f32 = if (part == .attack) 1.7917595 else 4.60517;
+            const f = if (j == steps) 1 else 1 - @exp(-k * t);
+            const nx = x + (end - x) * t;
+            const ny = base - (y + (target - y) * (if (part == .attack and j != steps) f * 1.2 else f)) * h;
+            ui.line(px, py, nx, ny, if (lit) ui_style.text else pen);
+            px = nx;
+            py = ny;
+        }
+        ui.rect(Rect.xywh(@as(i32, @intFromFloat(@round(end))) - 1, @as(i32, @intFromFloat(@round(py))) - 1, 3, 3), if (lit) ui_style.text else pen);
+        if (show_values) {
+            const v = value[i];
+            const slot = footer.cutLeft(@divFloor(footer.w, count));
+            const tag = switch (part) {
+                .delay => "DL",
+                .attack => "A",
+                .hold => "H",
+                .decay => "D",
+                .sustain => "S",
+                .release => "R",
+            };
+            const txt = if (bipolar and part == .sustain) "0V" else if (part == .sustain)
+                std.fmt.bufPrint(&buf, "{s}{d:.0}%", .{ tag, v * 100 }) catch ""
+            else if (v >= 1)
+                std.fmt.bufPrint(&buf, "{s}{d:.1}s", .{ tag, v }) catch ""
+            else if (v < 0.001)
+                std.fmt.bufPrint(&buf, "{s}{d:.1}ms", .{ tag, v * 1000 }) catch ""
+            else
+                std.fmt.bufPrint(&buf, "{s}{d:.0}ms", .{ tag, v * 1000 }) catch "";
+            ui.textIn(font, slot, if (font.measure(txt) >= slot.w) txt[tag.len..] else txt, if (lit) ui_style.text else ui_style.text_dim, .center, false);
+            count -= 1;
+        }
+        x = end;
+        y = target;
+    }
+}
+
+/// Stereo pairs live in the existing snapshot ring. Read the full window
+/// for correlation, and draw a bounded subset in mid/side coordinates.
+fn drawStereoScope(self: *FyRawMachine, ui: *Ui, r: Rect) void {
+    var box = ui.well(r, ui_style.well).insetXY(6, 4);
+    if (box.h < 44 or box.w < 110) return;
+    const bar = box.cutBottom(16);
+    const snap = self.display();
+    const samples = &snap.scope;
+    var ll: f64 = 0;
+    var rr: f64 = 0;
+    var lr: f64 = 0;
+    var peak: f64 = 0.02;
+    for (0..SCOPE_LEN / 2) |i| {
+        const l: f64 = samples[i * 2];
+        const right: f64 = samples[i * 2 + 1];
+        ll += l * l;
+        rr += right * right;
+        lr += l * right;
+        peak = @max(peak, @abs(l) + @abs(right));
+    }
+    const cx = box.x + @divFloor(box.w, 2);
+    const cy = box.y + @divFloor(box.h, 2);
+    const radius = @divFloor(@min(box.w, box.h), 2) - 2;
+    const dim = ui_style.vfd.alpha(54);
+    ui.rect(Rect.xywh(cx, cy - radius, 1, 2 * radius), dim);
+    ui.rect(Rect.xywh(cx - radius, cy, 2 * radius, 1), dim);
+    for ([_]i32{ -1, 1 }) |sign| {
+        ui.line(@floatFromInt(cx - radius), @floatFromInt(cy - sign * radius), @floatFromInt(cx + radius), @floatFromInt(cy + sign * radius), dim);
+    }
+    const font = &ui.fonts.legend;
+    ui.textIn(font, box.takeTop(14), "L", ui_style.text_dim, .left, false);
+    ui.textIn(font, box.takeTop(14), "R", ui_style.text_dim, .right, false);
+    const scale = @as(f64, @floatFromInt(radius)) / peak;
+    if (ll + rr > 1e-8 and std.math.isFinite(ll + rr)) {
+        ui.animate();
+        for (0..512) |i| {
+            const j = (snap.scope_head +% (i * 8)) % SCOPE_LEN;
+            const l: f64 = samples[j];
+            const right: f64 = samples[j + 1];
+            const x = cx + @as(i32, @intFromFloat(@round((right - l) * scale)));
+            const y = cy - @as(i32, @intFromFloat(@round((right + l) * scale)));
+            ui.rect(Rect.xywh(x, y, 2, 2), ui_style.vfd.alpha(@intCast(48 + i / 3)));
+        }
+    }
+    var meter = bar;
+    const value = meter.cutRight(48);
+    const center = meter.x + @divFloor(meter.w, 2);
+    ui.rect(Rect.xywh(meter.x, meter.y + 6, meter.w, 4), ui_style.well_hi);
+    ui.rect(Rect.xywh(center, meter.y + 3, 1, 10), ui_style.text_mute);
+    const den = @sqrt(ll * rr);
+    if (den > 1e-8 and std.math.isFinite(den)) {
+        const corr = std.math.clamp(lr / den, -1, 1);
+        const dx: i32 = @intFromFloat(@round(corr * @as(f64, @floatFromInt(@divFloor(meter.w, 2)))));
+        ui.rect(Rect.xywh(@min(center, center + dx), meter.y + 6, @intCast(@abs(dx)), 4), ui_style.vfd);
+        var buf: [16]u8 = undefined;
+        ui.textIn(font, value, std.fmt.bufPrint(&buf, "{d:.2}", .{corr}) catch "", ui_style.vfd_hi, .right, false);
+    } else ui.textIn(font, value, "--", ui_style.text_mute, .right, false);
 }
 
 /// The machine's output (scope-display): two cycles of the newest
@@ -4879,8 +5360,22 @@ fn drawAlgoDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) 
 // back to L4 at R4. Segment widths follow each segment's duration on a
 // compressed (log) scale so fast and slow segments both stay readable.
 
-fn drawEg4Display(self: *FyRawMachine, ui: *Ui, r: Rect, module: []const u8) void {
-    const field = ui.well(r, ui_style.well);
+fn drawEg4Display(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void {
+    const module = disp.sourceSlice();
+    var field = ui.well(r, ui_style.well).inset(3);
+    if (field.w < 72 or field.h < 32) return;
+    const stage = if (disp.kind == .fm_env) liveF64(self, disp.offsets[0]) orelse -1 else -1;
+    const held = stage == 3 and (liveF64(self, disp.offsets[1]) orelse 0) > 0.5;
+    const pitch = std.mem.eql(u8, module, "PEG");
+    const col = if (pitch) ui_style.mod else ui_style.vfd;
+    const font = &ui.fonts.legend;
+    const header = field.cutTop(14);
+    ui.textIn(font, header, module, col, .left, false);
+    const stages = [_][]const u8{ "STAGE 1", "STAGE 2", "STAGE 3", "RELEASE" };
+    const status = if (held) "HOLD L3" else if (stage >= 0 and stage < 4) stages[@intFromFloat(stage)] else "";
+    ui.textIn(font, header, status, ui_style.text, .right, false);
+    const details = field.w >= 280 and field.h >= 42;
+    var footer = field.cutBottom(if (details) 15 else 0);
     // DX7 units: rates and levels 0..99. A pitch EG [module "PEG"] centres
     // at level 50.
     var rate: [4]f64 = undefined;
@@ -4888,16 +5383,14 @@ fn drawEg4Display(self: *FyRawMachine, ui: *Ui, r: Rect, module: []const u8) voi
     inline for (0..4) |k| {
         var lb: [2]u8 = undefined;
         lb = .{ 'R', '1' + k };
-        rate[k] = controlValueByLabel(self, module, &lb) orelse 50;
+        rate[k] = integerByLabel(self, module, &lb) orelse 50;
         lb = .{ 'L', '1' + k };
-        level[k] = (controlValueByLabel(self, module, &lb) orelse 50) / 99.0;
+        level[k] = (integerByLabel(self, module, &lb) orelse 50) / 99.0;
     }
-    ui.clip(field);
-    defer ui.unclip();
     const x0: f32 = @as(f32, @floatFromInt(field.x)) + 2.5;
     const w: f32 = @as(f32, @floatFromInt(field.w)) - 5;
-    const top: f32 = @as(f32, @floatFromInt(field.y)) + 12.5;
-    const h: f32 = @as(f32, @floatFromInt(field.h)) - 15;
+    const top: f32 = @as(f32, @floatFromInt(field.y)) + 2.5;
+    const h: f32 = @as(f32, @floatFromInt(field.h)) - 5;
     if (w <= 1 or h <= 1) return;
     const base = top + h;
     // Segment starts/ends: L4→L1, L1→L2, L2→L3, [hold L3], L3→L4.
@@ -4913,26 +5406,41 @@ fn drawEg4Display(self: *FyRawMachine, ui: *Ui, r: Rect, module: []const u8) voi
     }
     const hold: f32 = 1.2;
     const total = seg_w[0] + seg_w[1] + seg_w[2] + hold + seg_w[3];
-    const col = ui_style.vfd;
+    for ([_]f32{ 0.25, 0.5, 0.75 }) |line| {
+        ui.rect(Rect.xywh(field.x, @intFromFloat(base - h * line), field.w, 1), col.alpha(if (pitch and line == 0.5) 100 else 30));
+    }
     var x = x0;
     for (0..4) |k| {
         if (k == 3) {
             const hx = x + w * hold / total;
             const ly = base - @as(f32, @floatCast(level[2])) * h;
-            ui.line(x, ly, hx, ly, col.alpha(150));
+            ui.line(x, ly, hx, ly, if (held) ui_style.text else col.alpha(125));
             x = hx;
         }
         const nx = x + w * seg_w[k] / total;
-        ui.line(x, base - @as(f32, @floatCast(from[k])) * h, nx, base - @as(f32, @floatCast(to[k])) * h, col);
+        const lit = !held and stage == @as(f64, @floatFromInt(k));
+        const y = base - @as(f32, @floatCast(to[k])) * h;
+        const edge: i32 = @intFromFloat(nx);
+        if (lit) ui.rect(Rect.xywh(@intFromFloat(x), field.y, edge - @as(i32, @intFromFloat(x)), field.h), col.alpha(44));
+        ui.rect(Rect.xywh(edge, field.y, 1, field.h), col.alpha(54));
+        ui.line(x, base - @as(f32, @floatCast(from[k])) * h, nx, y, if (lit) ui_style.text else col);
+        ui.rect(Rect.xywh(edge - 1, @as(i32, @intFromFloat(y)) - 1, 3, 3), col);
         x = nx;
     }
-    _ = ui.text(&ui.fonts.legend, field.x + 2, field.y, module, col.alpha(150));
+    if (details) {
+        for (0..4) |k| {
+            const slot = footer.cutLeft(@divFloor(footer.w, @as(i32, @intCast(4 - k))));
+            var buf: [24]u8 = undefined;
+            const text = std.fmt.bufPrint(&buf, "R{d} {d:.0} L{d} {d:.0}", .{ k + 1, rate[k], k + 1, level[k] * 99 }) catch "";
+            ui.textIn(font, slot, text, if ((held and k == 2) or (!held and stage == @as(f64, @floatFromInt(k)))) col else ui_style.text_dim, .center, false);
+        }
+    }
 }
 
-fn controlValueByLabel(self: *const FyRawMachine, module: []const u8, label: []const u8) ?f64 {
+fn integerByLabel(self: *const FyRawMachine, module: []const u8, label: []const u8) ?f64 {
     for (self.desc.controls[0..self.desc.control_count], 0..) |*ctl, i| {
         if (std.mem.eql(u8, ctl.moduleSlice(), module) and std.mem.eql(u8, ctl.label[0..ctl.label_len], label))
-            return normToValue(ctl.*, self.controlNorm(i));
+            return intRangeValue(ctl.*, self.shownNorm(i));
     }
     return null;
 }
@@ -5030,9 +5538,14 @@ const DYN_GR_RANGE: f64 = 24.0;
 
 /// The value of control `<prefix><suffix>` ("comp" ++ "-thresh"), or `def`.
 fn prefixedValue(self: *const FyRawMachine, prefix: []const u8, suffix: []const u8, def: f64) f64 {
-    var buf: [64]u8 = undefined;
-    const id = std.fmt.bufPrint(&buf, "{s}{s}", .{ prefix, suffix }) catch return def;
-    return controlValueById(self, id) orelse def;
+    const i = prefixedCtl(self, prefix, suffix) orelse return def;
+    const ctl = self.desc.controls[i];
+    const norm = self.shownNorm(i);
+    return switch (ctl.kind) {
+        .direct_f64 => normToValue(ctl, norm),
+        .switch_sel => ctl.option_values[switchIndex(ctl, norm)],
+        .int_range => intRangeValue(ctl, norm),
+    };
 }
 
 /// A compressor's static gain (dB, <= 0) at input level `in` (dB): soft
@@ -5046,6 +5559,19 @@ fn dynGainDb(in: f64, thr: f64, ratio: f64, knee: f64) f64 {
     return slope * l;
 }
 
+// Match mb-band in multi.fy, including the floor fade and OTT cap.
+fn upwardDb(input: f64, thr: f64, up: f64) f64 {
+    const cap = 12 * (1 + 2 * @max(0, up - 1));
+    return @max(0, @min(cap, input + 60, (thr - 10 - input) * up * 0.5));
+}
+
+test "Multi display follows UP slope, cap and floor" {
+    try std.testing.expectEqual(@as(f64, 0), upwardDb(-36, -18, 0));
+    try std.testing.expectEqual(@as(f64, 4), upwardDb(-36, -18, 1));
+    try std.testing.expectEqual(@as(f64, 12), upwardDb(-44, 0, 1));
+    try std.testing.expectEqual(@as(f64, 2), upwardDb(-58, -18, 1.5));
+}
+
 /// Transfer curve (docs/24): input dB across, output dB up, both
 /// DYN_LO_DB..0; unity dim, the curve in the display pen, THRESH marked,
 /// the detector level as a dot at the gain now applied (so attack and
@@ -5053,26 +5579,41 @@ fn dynGainDb(in: f64, thr: f64, ratio: f64, knee: f64) f64 {
 /// bar down the right edge.
 fn drawDynamicsDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void {
     const field = ui.well(r, ui_style.well);
-    if (field.w < 24 or field.h < 16) return;
+    if (field.w < 24 or field.h < 24) return;
     const pre = disp.sourceSlice();
     const thr = prefixedValue(self, pre, "-thresh", -18);
     const ratio = prefixedValue(self, pre, "-ratio", 4);
     // A mode-dependent knee comes from state (char2); bus2 fixes it at 4.
     const knee_off = disp.dynOffset(.knee);
     const knee = if (knee_off != 0) self.uiStateF64(0, knee_off) else prefixedValue(self, pre, "-knee", 4);
-    const gr = @max(0, self.uiStateF64(0, disp.dynOffset(.gr)));
+    const gr = self.uiStateF64(0, disp.dynOffset(.gr));
     const lvl = self.uiStateF64(0, disp.dynOffset(.lvl));
-    ui.animate();
-
-    var area = field.inset(2);
+    const multi = std.mem.eql(u8, pre, "mlo") or std.mem.eql(u8, pre, "mmid") or std.mem.eql(u8, pre, "mhi");
+    const up = if (multi) prefixedValue(self, "multi", "-up", 0) else 0;
+    const lifting = gr < -0.05;
+    const pen = if (lifting) ui_style.mod else ui_style.vfd;
+    var area = field.inset(3);
+    const header = area.cutTop(14);
+    var buf: [32]u8 = undefined;
+    const meter = std.fmt.bufPrint(&buf, "{s} {d:.1} dB", .{ if (lifting) "UP" else "GR", @abs(gr) }) catch "";
+    ui.textIn(&ui.fonts.legend, header, meter, pen, .left, false);
+    if (header.w >= 116) {
+        const label = if (multi) blk: {
+            const lo = @round(prefixedValue(self, "multi", "-xlo", 120));
+            const hi = @round(prefixedValue(self, "multi", "-xhi", 2500));
+            if (std.mem.eql(u8, pre, "mlo")) break :blk std.fmt.bufPrint(&buf, "<{d:.0} Hz", .{lo}) catch "";
+            if (std.mem.eql(u8, pre, "mhi")) break :blk std.fmt.bufPrint(&buf, ">{d:.0} Hz", .{hi}) catch "";
+            break :blk std.fmt.bufPrint(&buf, "{d:.0}-{d:.0} Hz", .{ lo, hi }) catch "";
+        } else std.fmt.bufPrint(&buf, "T {d:.1}", .{thr}) catch "";
+        ui.textIn(&ui.fonts.legend, header, label, ui_style.text_dim, .right, false);
+    }
     const bar = area.cutRight(5);
     _ = area.cutRight(3);
-    // Square plot, left-aligned: both axes in dB at the same scale.
-    const side = @min(area.w, area.h);
-    const plot_r = Rect.xywh(area.x, area.y + @divFloor(area.h - side, 2), side, side);
+    const plot_r = area;
+    const sy: f32 = @floatFromInt(plot_r.h - 1);
     const px: f32 = @floatFromInt(plot_r.x);
     const py: f32 = @floatFromInt(plot_r.y);
-    const ps: f32 = @floatFromInt(plot_r.w);
+    const ps: f32 = @floatFromInt(plot_r.w - 1);
     const X = struct {
         fn of(db: f64, o: f32, s: f32) f32 {
             return o + @as(f32, @floatCast(std.math.clamp((db - DYN_LO_DB) / -DYN_LO_DB, 0, 1))) * s;
@@ -5083,45 +5624,319 @@ fn drawDynamicsDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Displ
     defer ui.unclip();
     inline for (.{ -36.0, -24.0, -12.0 }) |g| {
         const gx: i32 = @intFromFloat(X.of(g, px, ps));
-        const gy: i32 = @intFromFloat(py + ps - (X.of(g, px, ps) - px));
+        const gy: i32 = @intFromFloat(py + sy - (X.of(g, 0, sy)));
         ui.rect(Rect.xywh(gx, plot_r.y, 1, plot_r.h), grid);
         ui.rect(Rect.xywh(plot_r.x, gy, plot_r.w, 1), grid);
     }
-    ui.line(px, py + ps, px + ps, py, ui_style.vfd.alpha(48)); // unity
+    ui.line(px, py + sy, px + ps, py, ui_style.vfd.alpha(48)); // unity
     // THRESH: a dim tick up the plot.
     ui.rect(Rect.xywh(@intFromFloat(X.of(thr, px, ps)), plot_r.y, 1, plot_r.h), ui_style.vfd.alpha(60));
     const N: usize = 96;
     var prev: [2]f32 = .{ 0, 0 };
     for (0..N) |i| {
         const in = DYN_LO_DB * (1 - @as(f64, @floatFromInt(i)) / @as(f64, @floatFromInt(N - 1)));
-        const out = in + dynGainDb(in, thr, ratio, knee);
-        const p = [2]f32{ X.of(in, px, ps), py + ps - (X.of(out, px, ps) - px) };
-        if (i > 0) ui.line(prev[0], prev[1], p[0], p[1], ui_style.vfd);
+        const lift = upwardDb(in, thr, up);
+        const out = in + dynGainDb(in, thr, ratio, knee) + lift;
+        const p = [2]f32{ X.of(in, px, ps), py + sy - (X.of(out, 0, sy)) };
+        if (i > 0) ui.line(prev[0], prev[1], p[0], p[1], if (lift > 0) ui_style.mod else ui_style.vfd);
         prev = p;
     }
     // The detector level at the gain now applied.
     const lvl_db = 20 * std.math.log10(@max(lvl, 1e-6));
     if (lvl_db > DYN_LO_DB) {
         const dx: i32 = @intFromFloat(X.of(lvl_db, px, ps));
-        const dy: i32 = @intFromFloat(py + ps - (X.of(lvl_db - gr, px, ps) - px));
+        const dy: i32 = @intFromFloat(py + sy - (X.of(lvl_db - gr, 0, sy)));
         ui.rect(Rect.xywh(dx - 1, dy - 1, 3, 3), ui_style.text);
     }
-    // GR bar, from the top down.
+    // Reduction falls from the top, lift rises from the bottom.
     ui.rect(bar, ui_style.vfd.alpha(18));
-    const gh: i32 = @intFromFloat(@round(std.math.clamp(gr / DYN_GR_RANGE, 0, 1) * @as(f64, @floatFromInt(bar.h))));
-    if (gh > 0) ui.rect(Rect.xywh(bar.x, bar.y, bar.w, gh), ui_style.vfd);
-    var tb: [16]u8 = undefined;
-    const txt = std.fmt.bufPrint(&tb, "GR {d:.1}", .{gr}) catch "";
-    ui.textIn(&ui.fonts.legend, Rect.xywh(plot_r.x + 3, plot_r.y + 2, plot_r.w, 10), txt, ui_style.vfd, .left, false);
+    const gh: i32 = @intFromFloat(@round(std.math.clamp(@abs(gr) / DYN_GR_RANGE, 0, 1) * @as(f64, @floatFromInt(bar.h))));
+    if (gh > 0) ui.rect(Rect.xywh(bar.x, if (lifting) bar.bottom() - gh else bar.y, bar.w, gh), pen);
 }
 
-// ── Delay repeat train ────────────────────────────────────────────────
-//
-// The repeats a single hit would make, from the derived tap times and
-// feedback: left taps up from the centre line, right taps down, each bar
-// the repeat's gain. The beat grid is the host tempo's quarter notes.
+fn headTimesMs(length: f64, speed: f64) [4]f64 {
+    const quarter = std.math.clamp(length / speed, 0.02, 8) * 250;
+    return .{ quarter, 2 * quarter, 3 * quarter, 4 * quarter };
+}
 
-const TAPS_MAX: usize = 32;
+fn tuningName(buf: []u8, hz: f64) []const u8 {
+    const names = [_][]const u8{ "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+    const pitch = 69 + 12 * @log2(std.math.clamp(hz, 30, 2000) / 440);
+    const key: i32 = @intFromFloat(@round(pitch));
+    const cents: i32 = @intFromFloat(@round((pitch - @round(pitch)) * 100));
+    return std.fmt.bufPrint(buf, "{s}{d}  {s}{d} ct", .{ names[@intCast(@mod(key, 12))], @divFloor(key, 12) - 1, if (cents > 0) "+" else "", cents }) catch "";
+}
+
+test "effect readouts: tape head spacing and concert tuning" {
+    try std.testing.expectEqual([4]f64{ 125, 250, 375, 500 }, headTimesMs(1, 2));
+    try std.testing.expectEqual(8000, headTimesMs(12, 0.5)[3]);
+    var buf: [32]u8 = undefined;
+    try std.testing.expectEqualStrings("A2  0 ct", tuningName(&buf, 110));
+    try std.testing.expectEqualStrings("C4  0 ct", tuningName(&buf, 261.625565));
+}
+
+fn unitPhase(raw: f64) f64 {
+    return if (std.math.isFinite(raw)) raw - @floor(raw) else 0;
+}
+
+fn drawRotor(ui: *Ui, r: Rect, phase: f64, col: ui_style.Color) void {
+    const cx = r.x + @divFloor(r.w, 2);
+    const cy = r.y + @divFloor(r.h, 2);
+    const radius: f64 = @floatFromInt(@min(12, @divFloor(r.h, 2) - 3));
+    if (radius < 3) return;
+    inline for (0..16) |i| {
+        const a = 2 * std.math.pi * @as(f64, @floatFromInt(i)) / 16;
+        ui.rect(Rect.xywh(cx + @as(i32, @intFromFloat(@round(radius * @cos(a)))), cy + @as(i32, @intFromFloat(@round(radius * @sin(a)))), 1, 1), col.alpha(160));
+    }
+    const a = 2 * std.math.pi * unitPhase(phase);
+    const x = cx + @as(i32, @intFromFloat(@round(radius * @sin(a))));
+    const y = cy - @as(i32, @intFromFloat(@round(radius * @cos(a))));
+    ui.line(@floatFromInt(cx), @floatFromInt(cy), @floatFromInt(x), @floatFromInt(y), col);
+    ui.rect(Rect.xywh(x - 2, y - 2, 4, 4), col);
+}
+
+fn sweepY(r: Rect, phase: f64, tri: bool) i32 {
+    const t = unitPhase(phase);
+    const wave = if (tri) 4 * @abs(t - 0.5) - 1 else @sin(2 * std.math.pi * t);
+    return r.y + @as(i32, @intFromFloat(@round((1 - wave) * 0.5 * @as(f64, @floatFromInt(r.h - 1)))));
+}
+
+// Frequency ratio along the ruler, decay time relative to the fundamental
+// vertically. Match rs-coef's material series, stretch and Nyquist guard.
+fn modalComb(self: *FyRawMachine, ui: *Ui, r: Rect, pre: []const u8, hz: f64) void {
+    const material = prefixedValue(self, pre, "-material", 1);
+    const stretch = prefixedValue(self, pre, "-inharm", 0);
+    const damp = prefixedValue(self, pre, "-damp", 0);
+    const plate = [_]f64{ 1, 1.593, 2.136, 2.296, 2.653, 2.918, 3.598, 4.101 };
+    const area = r.insetXY(6, 2);
+    for (0..6) |i| ui.rect(Rect.xywh(rulerX(area, @floatFromInt(i), 5), area.y, 1, area.h), ui_style.text_mute.alpha(70));
+    ui.rect(Rect.xywh(area.x, area.bottom() - 1, area.w, 1), ui_style.text_mute);
+    for (plate, 0..) |ratio, i| {
+        const k: f64 = @floatFromInt(i);
+        const base = if (material < 0.5) k + 1 else if (material > 1.5) 2 * k + 1 else ratio;
+        const rel = base * (1 + 0.015 * stretch * k * k);
+        if (hz * rel >= self.display().sr * 0.45) break;
+        const x = rulerX(area, @log2(rel), 5);
+        const h: i32 = @intFromFloat(@round(@as(f64, @floatFromInt(area.h)) / (1 + 0.7 * damp * k)));
+        ui.rect(Rect.xywh(x - 1, area.bottom() - h, 3, h), if (i == 0) ui_style.vfd else ui_style.mod);
+    }
+}
+
+// The 404 runs all six triggers in one state. Read the actual envelopes,
+// including both snare components and the closed hat choking the open hat.
+fn drawDrumDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void {
+    var field = ui.well(r, ui_style.well).inset(3);
+    const notes = self.desc.noteLabels();
+    if (notes.len != 6 or field.h < 32) return;
+    for (notes, 0..) |note, i| {
+        var pad = field.cutLeft(@divFloor(field.w, @as(i32, @intCast(6 - i)))).insetXY(2, 0);
+        const body = self.uiStateF64(0, disp.offsets[i]);
+        const env = if (i == 1) @max(body, self.uiStateF64(0, disp.offsets[6])) else body;
+        const level = tailHeight(@floatCast(env), 16);
+        const pen = if (i == 3 or i == 5) ui_style.mod else ui_style.vfd;
+        const header = pad.cutTop(16);
+        var buf: [24]u8 = undefined;
+        const name = switch (note.pitch) {
+            42 => "CLOSED HAT",
+            46 => "OPEN HAT",
+            else => note.labelSlice(),
+        };
+        const key = std.fmt.bufPrint(&buf, "{d}  {s}", .{ note.pitch, name }) catch "";
+        ui.textIn(&ui.fonts.legend, header, key, if (level > 0) pen else ui_style.text_dim, .center, false);
+        for (0..16) |k| {
+            const step: i32 = @intCast(k);
+            const seg = pad.cutLeft(@divFloor(pad.w, 16 - step));
+            ui.rect(Rect.xywh(seg.x, seg.y + 2, seg.w - 1, seg.h - 4), if (step < level) pen else pen.alpha(32));
+        }
+    }
+}
+
+fn drawKitDisplay(self: *FyRawMachine, ui: *Ui, r: Rect) void {
+    const field = ui.well(r, ui_style.well).inset(3);
+    const notes = self.desc.noteLabels();
+    const count: i32 = @intCast(@min(16, notes.len));
+    if (count == 0 or field.h < 32) return;
+    const hits = self.display().kit_hits;
+    for (notes[0..@intCast(count)], 0..) |note, i| {
+        const col: i32 = @intCast(i);
+        const x = @divFloor(col * field.w, count);
+        const w = @divFloor((col + 1) * field.w, count) - x;
+        var pad = Rect.xywh(field.x + x + 1, field.y, w - 2, field.h);
+        const lit = hits & (@as(u16, 1) << @intCast(i)) != 0;
+        ui.rect(pad, if (lit) ui_style.vfd.alpha(50) else ui_style.text.alpha(12));
+        ui.rect(pad.cutTop(3), if (lit) ui_style.vfd else ui_style.text_mute.alpha(95));
+        var buf: [4]u8 = undefined;
+        const key = std.fmt.bufPrint(&buf, "{d}", .{note.pitch}) catch "";
+        ui.textIn(&ui.fonts.legend, pad.cutTop(@divFloor(pad.h, 2)), key, if (lit) ui_style.vfd else ui_style.text_dim, .center, false);
+        ui.textIn(&ui.fonts.legend, pad, note.labelSlice(), if (lit) ui_style.vfd else ui_style.text, .center, false);
+    }
+}
+
+fn drawEffectReadout(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void {
+    var area = ui.well(r, ui_style.well).inset(4);
+    if (area.w < 100 or area.h < 12) return;
+    const font = &ui.fonts.legend;
+    const pre = disp.sourceSlice();
+    var buf: [48]u8 = undefined;
+    switch (disp.kind) {
+        .sweep => {
+            const tri = prefixedValue(self, pre, "-shape", 0) > 0.5;
+            const sync = prefixedValue(self, pre, "-sync", 0) > 0.5;
+            const div = @max(0.001, prefixedValue(self, pre, "-div", 1));
+            const phase = unitPhase(if (sync) self.uiStateF64(0, disp.offsets[1]) / div else self.uiStateF64(0, disp.offsets[0]));
+            const spread = prefixedValue(self, pre, "-spread", 0) / 360;
+            const hz = if (sync) (ui.panel_tempo orelse self.display().tempo) / 60 / div else prefixedValue(self, pre, "-rate", 0.3);
+            var legend = area.cutLeft(76);
+            const rate = std.fmt.bufPrint(&buf, "{d:.2} Hz", .{hz}) catch "";
+            ui.textIn(font, legend.cutTop(16), rate, ui_style.text, .left, false);
+            ui.textIn(font, legend.cutTop(16), "L", PENS[0], .left, false);
+            const text = std.fmt.bufPrint(&buf, "R {d:.0} deg", .{spread * 360}) catch "";
+            ui.textIn(font, legend, text, PENS[2], .left, false);
+            const plot = area.inset(4);
+            timeGrid(ui, plot);
+            for (0..2) |ch| {
+                const offset = if (ch == 0) @as(f64, 0) else spread;
+                const col = PENS[ch * 2];
+                var x0 = plot.x;
+                var y0 = sweepY(plot, offset, tri);
+                for (1..65) |i| {
+                    const pos = @as(f64, @floatFromInt(i)) / 64;
+                    const x = rulerX(plot, pos, 1);
+                    const y = sweepY(plot, pos + offset, tri);
+                    ui.line(@floatFromInt(x0), @floatFromInt(y0), @floatFromInt(x), @floatFromInt(y), col.alpha(180));
+                    x0 = x;
+                    y0 = y;
+                }
+                ui.rect(Rect.xywh(rulerX(plot, phase, 1) - 2, sweepY(plot, phase + offset, tri) - 2, 5, 5), col);
+            }
+        },
+        .tape => {
+            // Nominal targets from tape-derive, available even with audio stopped.
+            const m: usize = @intFromFloat(std.math.clamp(prefixedValue(self, pre, "-mode", 0), 0, 4));
+            const w = prefixedValue(self, pre, "-wear", 0.2);
+            const bias = prefixedValue(self, pre, "-bias", 0.6);
+            const hiss = prefixedValue(self, pre, "-hiss", 0.5);
+            const band = [_]f64{ 12, 15, 17, 8, 20 };
+            const freq = [_]u8{ 80, 80, 70, 100, 60 };
+            const bump = [_]f64{ 2, 2, 1.5, 1, 0 };
+            const noise = [_]f64{ -52, -57, -60, -44, -78 };
+            const cutoff = @min(20, band[m] * (1 - w * @as(f64, if (m == 4) 0.25 else 0.6)) * (1.15 - bias * 0.3));
+            const gain = bump[m] + w * @as(f64, if (m == 4) 0.5 else 1.5);
+            const top = area.cutTop(16);
+            ui.textIn(font, top, std.fmt.bufPrint(&buf, "HEAD BUMP  {d} Hz  +{d:.1} dB", .{ freq[m], gain }) catch "", ui_style.vfd, .left, false);
+            ui.textIn(font, top, if (m == 3) "MONO" else "STEREO", ui_style.text_dim, .right, false);
+            const bottom = area.cutBottom(16);
+            ui.textIn(font, bottom, std.fmt.bufPrint(&buf, "BAND  {d:.1} kHz", .{cutoff}) catch "", ui_style.text, .left, false);
+            ui.textIn(font, bottom, if (hiss <= 0) "HISS OFF" else std.fmt.bufPrint(&buf, "HISS  {d:.1} dB", .{noise[m] + (hiss - 0.5) * 24 + 10 * w}) catch "", ui_style.text_dim, .right, false);
+            if (area.h >= 5) {
+                const y = area.y + @divFloor(area.h, 2);
+                const x = rulerX(area, cutoff, 20);
+                ui.rect(Rect.xywh(area.x, y, area.w, 1), ui_style.text_mute);
+                ui.rect(Rect.xywh(area.x, y, x - area.x, 1), ui_style.vfd);
+                ui.rect(Rect.xywh(x - 1, y - 2, 2, 5), ui_style.vfd);
+            }
+        },
+        .heads => {
+            const beat = 60 / std.math.clamp(ui.panel_tempo orelse self.display().tempo, 20, 999);
+            const length = if (prefixedValue(self, pre, "-sync", 0) > 0.5) beat * prefixedValue(self, pre, "-div", 2) else prefixedValue(self, pre, "-length", 0.42);
+            const times = headTimesMs(length, prefixedValue(self, pre, "-speed", 1));
+            const tape = area.cutTop(20);
+            const y = tape.y + 8;
+            ui.rect(Rect.xywh(tape.x, y, tape.w, 3), ui_style.text_mute);
+            const splice = rulerX(tape, unitPhase(self.uiStateF64(0, disp.offsets[0])), 1);
+            ui.rect(Rect.xywh(splice - 1, y - 6, 3, 14), ui_style.text);
+            const width = @divFloor(area.w, 4);
+            for ([_][]const u8{ "-h1", "-h2", "-h3", "-h4" }, 0..) |id, i| {
+                var cell = area.cutLeft(width);
+                const on = prefixedValue(self, pre, id, 0) > 0.5;
+                const col = if (on) ui_style.vfd else ui_style.text_dim;
+                ui.rect(Rect.xywh(cell.right() - 8, y - 3, 8, 9), col);
+                ui.rect(Rect.xywh(cell.right() - 6, y - 1, 4, 5), ui_style.well);
+                const label = std.fmt.bufPrint(&buf, "H{d}", .{i + 1}) catch "";
+                ui.textIn(font, cell.cutLeft(24), label, col, .center, false);
+                const value = std.fmt.bufPrint(&buf, "{d:.0} ms", .{times[i]}) catch "";
+                ui.textIn(&ui.fonts.body, cell.insetXY(8, 0), value, col, .right, false);
+                if (i < 3) ui.rect(Rect.xywh(cell.right() - 1, cell.y, 1, cell.h), ui_style.edge);
+            }
+        },
+        .sideband => {
+            const hz = prefixedValue(self, pre, "-hz", 0);
+            const half = prefixedValue(self, pre, "-spread", 0) / 2;
+            const ring = prefixedValue(self, pre, "-mode", 0) > 0.5;
+            for ([_]f64{ hz - half, hz + half }, 0..) |f, i| {
+                const cell = area.cutLeft(if (i == 0) @divFloor(area.w, 2) else area.w);
+                const value = std.fmt.bufPrint(&buf, "{s}  {d:.1} Hz", .{ if (i == 0) "L" else "R", if (ring) @abs(f) else f }) catch "";
+                ui.textIn(font, cell, value, PENS[i * 2], .center, false);
+            }
+        },
+        .tuning => {
+            const hz = prefixedValue(self, pre, "-hz", 110);
+            var title = area.cutTop(20);
+            modalComb(self, ui, area, pre, hz);
+            const value = std.fmt.bufPrint(&buf, "{d:.1} Hz", .{hz}) catch "";
+            ui.textIn(&ui.fonts.body, title.cutLeft(@divFloor(title.w, 2)).insetXY(6, 0), value, ui_style.vfd, .left, false);
+            ui.textIn(&ui.fonts.body, title.insetXY(6, 0), tuningName(&buf, hz), ui_style.text, .right, false);
+        },
+        .rotor => {
+            const mode = prefixedValue(self, pre, "-speed", 1);
+            const target = if (mode < 0.5) 0 else if (mode < 1.5) prefixedValue(self, pre, "-slow", 0.8) else prefixedValue(self, pre, "-fast", 6.8);
+            const h = @divFloor(area.h, 2);
+            for ([_][]const u8{ "HORN", "DRUM" }, 0..) |name, i| {
+                var row = area.cutTop(h);
+                const col = PENS[i * 2];
+                drawRotor(ui, row.cutLeft(36), self.uiStateF64(0, disp.offsets[i + 2]), col);
+                const hz = self.uiStateF64(0, disp.offsets[i]) * self.display().sr;
+                const rpm = std.math.clamp(if (std.math.isFinite(hz)) hz else 0, 0, 10) * 60;
+                const goal = target * 60 * @as(f64, if (i == 0) 1 else 0.87);
+                ui.textIn(font, row.cutLeft(36), name, col, .left, false);
+                const txt = std.fmt.bufPrint(&buf, "{d:.0} RPM", .{rpm}) catch "";
+                ui.textIn(font, row.cutRight(56), txt, col, .right, false);
+                const track = row.center(row.w, 4);
+                ui.rect(track, col.alpha(40));
+                ui.rect(Rect.xywh(track.x, track.y, rulerX(track, rpm, 600) - track.x, 4), col);
+                ui.rect(Rect.xywh(rulerX(track, goal, 600), track.y - 4, 2, 12), ui_style.text);
+            }
+        },
+        else => unreachable,
+    }
+}
+
+// Nominal triangle sweep, before the BBD's delay limits.
+fn drawChorusDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, pre: []const u8) void {
+    var field = ui.well(r, ui_style.well).inset(4);
+    if (field.w < 120 or field.h < 12) return;
+    const mode = prefixedValue(self, pre, "-mode", 0);
+    const hz = prefixedValue(self, pre, "-rate", 1) * @as(f64, if (mode < 0.5) 0.513 else if (mode < 1.5) 0.863 else 9.75);
+    const depth = prefixedValue(self, pre, "-depth", 1) * @as(f64, if (mode < 1.5) 1.8 else 0.2);
+    var buf: [48]u8 = undefined;
+    const txt = std.fmt.bufPrint(&buf, "{d:.3} Hz   +/-{d:.2} ms", .{ hz, depth }) catch return;
+    ui.textIn(&ui.fonts.legend, field.cutLeft(80), "BBD SWEEP", ui_style.text_dim, .left, false);
+    ui.textIn(&ui.fonts.legend, field, txt, ui_style.vfd, .right, false);
+}
+
+// Each display uses a linear ruler. The delay keeps the same width when
+// TIME changes. Verb steps up in octaves to accommodate very long tails.
+fn rulerX(r: Rect, time: f64, span: f64) i32 {
+    return r.x + @as(i32, @intFromFloat(@round(std.math.clamp(time / span, 0, 1) * @as(f64, @floatFromInt(r.w - 1)))));
+}
+
+fn timeGrid(ui: *Ui, r: Rect) void {
+    for (0..17) |i| {
+        const x = rulerX(r, @floatFromInt(i), 16);
+        ui.rect(Rect.xywh(x, r.y, 1, r.h), ui_style.vfd.alpha(if (i % 4 == 0) 76 else 22));
+    }
+}
+
+fn firstRight(tl: f64, tr: f64, mode: f64) f64 {
+    return if (mode >= 0.5 and mode < 1.5) tl + tr else tr;
+}
+
+test "delay display: first arrival follows the ping feedback path" {
+    try std.testing.expectEqual(0.75, firstRight(0.375, 0.375, 1));
+    try std.testing.expectEqual(0.25, firstRight(0.375, 0.25, 0));
+    try std.testing.expectEqual(0.25, firstRight(0.375, 0.25, 2));
+    try std.testing.expectEqual(0.625, firstRight(0.375, 0.25, 1));
+}
 
 fn drawTapsDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void {
     const field = ui.well(r, ui_style.well);
@@ -5129,7 +5944,7 @@ fn drawTapsDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) 
     // From the controls, as the kernel's block-prepare derives them, so it
     // shows the settings while the transport is stopped too.
     const pre = disp.sourceSlice();
-    const tempo = std.math.clamp(self.display().tempo, 20, 999);
+    const tempo = std.math.clamp(ui.panel_tempo orelse self.display().tempo, 20, 999);
     const beat = 60 / tempo;
     const tl = if (prefixedValue(self, pre, "-sync", 0) >= 0.5)
         std.math.clamp(beat * prefixedValue(self, pre, "-div", 0.5), 0.02, 1.5)
@@ -5140,96 +5955,155 @@ fn drawTapsDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) 
     const digital_clean = prefixedValue(self, pre, "-char", 0) < 0.5 and prefixedValue(self, pre, "-drive", 0) <= 0;
     const fb = std.math.clamp(if (digital_clean) @min(fb_knob, 0.99) else fb_knob, 0, 1.1);
     const mode = prefixedValue(self, pre, "-mode", 0);
-    const sr: f64 = 1000; // times below are in ms
-
-    // Taps: (time, gain, right side), in any order.
-    var taps: [TAPS_MAX]struct { t: f64, g: f64, right: bool } = undefined;
-    var n: usize = 0;
-    var g: f64 = 1;
-    var k: usize = 0;
-    while (n + 2 <= TAPS_MAX and g > 0.004 and k < TAPS_MAX) : (k += 1) {
-        const kf: f64 = @floatFromInt(k);
-        if (mode < 0.5) { // STEREO: two independent trains
-            taps[n] = .{ .t = (kf + 1) * tl, .g = g, .right = false };
-            taps[n + 1] = .{ .t = (kf + 1) * tr, .g = g, .right = true };
-            n += 2;
-        } else if (mode < 1.5) { // PING: L, then R one right-time later, ...
-            const pair = kf * (tl + tr);
-            taps[n] = .{ .t = pair + tl, .g = std.math.pow(f64, fb, 2 * kf), .right = false };
-            taps[n + 1] = .{ .t = pair + tl + tr, .g = std.math.pow(f64, fb, 2 * kf + 1), .right = true };
-            n += 2;
-            g = taps[n - 1].g;
+    const frozen = prefixedValue(self, pre, "-freeze", 0) >= 0.5;
+    const sync = prefixedValue(self, pre, "-sync", 0) >= 0.5;
+    const span = if (sync) beat * 4 else 2.0;
+    var area = field.inset(4);
+    if (area.w < 140 or area.h < 40) return;
+    const header = area.cutTop(16);
+    const font = &ui.fonts.legend;
+    ui.textIn(font, header, if (frozen) "FROZEN" else "FIRST", ui_style.text_dim, .left, false);
+    ui.textIn(font, header, if (sync) "4 BEATS" else "2000 ms", ui_style.vfd, .right, false);
+    const labels = area.cutLeft(68);
+    timeGrid(ui, area);
+    for (0..2) |ch| {
+        const right = ch == 1;
+        const col = if (right) PENS[2] else PENS[0];
+        const first = if (!right) tl else if (frozen) tr else firstRight(tl, tr, mode);
+        const ping = mode >= 0.5 and mode < 1.5;
+        const step = if (ping) tl + tr else if (right and mode < 0.5) tr else tl;
+        var gain: f64 = if (right and ping) fb else 1;
+        const h = @divFloor(area.h, 2);
+        const y = area.y + if (right) h else 0;
+        var buf: [24]u8 = undefined;
+        const txt = if (!frozen and gain == 0) "R --" else std.fmt.bufPrint(&buf, "{s} {d:.0}ms", .{ if (right) "R" else "L", first * 1000 }) catch "";
+        ui.textIn(font, Rect.xywh(labels.x, y, labels.w, h), txt, col, .left, false);
+        const base = y + h - 3;
+        ui.rect(Rect.xywh(area.x, base, area.w, 1), col.alpha(70));
+        if (frozen) {
+            ui.rect(Rect.xywh(area.x, base - 4, area.w, 2), col);
             continue;
-        } else { // WIDE: one ring, the right tap offset from the left
-            taps[n] = .{ .t = (kf + 1) * tl, .g = g, .right = false };
-            taps[n + 1] = .{ .t = tr + kf * tl, .g = g, .right = true };
-            n += 2;
         }
-        g *= fb;
-    }
-    // Show about four of the longer repeats, at least one beat.
-    const span = @max(4 * @max(tl, tr), if (beat > 0) beat else 0);
-    ui.animate();
-    ui.clip(field);
-    defer ui.unclip();
-    const area = field.inset(2);
-    const ax: f32 = @floatFromInt(area.x);
-    const aw: f32 = @floatFromInt(area.w);
-    const mid = area.y + @divFloor(area.h, 2);
-    const half: f64 = @floatFromInt(@divFloor(area.h, 2) - 1);
-    const X = struct {
-        fn of(t: f64, s: f64, o: f32, w: f32) i32 {
-            return @intFromFloat(o + @as(f32, @floatCast(std.math.clamp(t / s, 0, 1))) * w);
-        }
-    };
-    // Beat grid: quarters dim, bars (4 beats) brighter, when they fit.
-    if (beat > 0 and beat / span * aw >= 4) {
-        var b: f64 = beat;
-        var i: usize = 1;
-        while (b < span) : ({
-            b += beat;
-            i += 1;
-        }) {
-            const col = if (i % 4 == 0) ui_style.vfd.alpha(48) else ui_style.vfd.alpha(22);
-            ui.rect(Rect.xywh(X.of(b, span, ax, aw), area.y, 1, area.h), col);
+        if (first > span and gain > 0) ui.textIn(font, Rect.xywh(area.x, y, area.w, h), ">", col, .right, false);
+        var t = first;
+        // Bound work even for near-zero right delay or runaway feedback.
+        for (0..128) |_| {
+            if (t > span or gain < 0.01) break;
+            const height = @max(1, @as(i32, @intFromFloat(@min(1, gain) * @as(f64, @floatFromInt(h - 5)))));
+            ui.rect(Rect.xywh(rulerX(area, t, span), base - height, 2, height), col);
+            gain *= if (ping) fb * fb else fb;
+            t += step;
         }
     }
-    ui.rect(Rect.xywh(area.x, mid, area.w, 1), ui_style.vfd.alpha(40));
-    // The dry hit at 0.
-    ui.rect(Rect.xywh(area.x, mid - 3, 1, 7), ui_style.text);
-    for (taps[0..n]) |tp| {
-        if (tp.t > span) continue;
-        const h: i32 = @intFromFloat(@round(std.math.clamp(tp.g, 0, 1) * half));
-        if (h < 1) continue;
-        const x = X.of(tp.t, span, ax, aw);
-        if (tp.right) {
-            ui.rect(Rect.xywh(x - 1, mid + 1, 2, h), PENS[2]);
-        } else {
-            ui.rect(Rect.xywh(x - 1, mid - h, 2, h), ui_style.vfd);
-        }
-    }
-    var tb: [32]u8 = undefined;
-    const txt = std.fmt.bufPrint(&tb, "L {d:.0}  R {d:.0} ms", .{ tl * sr, tr * sr }) catch "";
-    ui.textIn(&ui.fonts.legend, Rect.xywh(area.x + 3, area.y + 1, area.w, 10), txt, ui_style.vfd, .left, false);
 }
 
-// ── Reverb decay ──────────────────────────────────────────────────────
-//
-// Level against time for one hit: the dry hit, the early reflections
-// (the kernel's tap table), then the late tail from the predelay: the
-// low band (BASS times DECAY), the mid band (DECAY) and 8 kHz, which the
-// loop's damping lowpass takes down faster per pass.
+// Reuse the scope storage for four quarter notes of input and return
+// peaks. Each bin covers 1/64 of a beat, including tempo changes.
+const TailTrace = struct {
+    const bins = 256;
+    const size = bins * 3;
+    mix_offset: usize,
+    head: usize = 0,
+    fraction: f64 = 0,
+    remaining: usize = 0,
 
-const DECAY_FLOOR_DB: f64 = -60.0;
+    fn clear(t: *TailTrace, buf: []f32) void {
+        t.head = 0;
+        t.fraction = 0;
+        @memset(buf[0..size], 0);
+    }
+
+    fn push(t: *TailTrace, buf: []f32, io: []const IoFrame, mix: f64, bps: f64) void {
+        const dry = 1 - mix;
+        for (io) |f| {
+            const base = t.head * 3;
+            const input = @max(@abs(f.in_l), @abs(f.in_r));
+            // Verb's final blend is dry * input + mix * stereo return.
+            // Keep the wet contribution at its actual level, even at MIX 0.
+            buf[base] = @max(buf[base], @as(f32, @floatCast(input)));
+            buf[base + 1] = @max(buf[base + 1], @as(f32, @floatCast(@abs(f.out_l - dry * f.in_l))));
+            buf[base + 2] = @max(buf[base + 2], @as(f32, @floatCast(@abs(f.out_r - dry * f.in_r))));
+            t.fraction += 64 * bps;
+            if (t.fraction >= 1) {
+                t.fraction -= 1;
+                t.head = (t.head + 1) % bins;
+                @memset(buf[t.head * 3 ..][0..3], 0);
+            }
+        }
+    }
+};
+
+test "Verb tail history isolates post-mix wet channels and wraps at four beats" {
+    var trace = TailTrace{ .mix_offset = 0 };
+    var buf: [TailTrace.size]f32 = @splat(0);
+    const frame = IoFrame{ .in_l = 1, .in_r = -0.5, .out_l = 0.75, .out_r = 0.125 };
+    trace.push(&buf, &.{frame}, 0.25, 1.0 / 128.0);
+    try testing.expectEqualSlices(f32, &.{ 1, 0, 0.5 }, buf[0..3]);
+    const silent = [_]IoFrame{.{}};
+    for (0..511) |_| trace.push(&buf, &silent, 0, 1.0 / 128.0);
+    try testing.expectEqual(0, trace.head);
+    try testing.expectEqual(0, trace.fraction);
+    try testing.expectEqualSlices(f32, &.{ 0, 0, 0 }, buf[0..3]);
+}
+
+fn tailHeight(peak: f32, height: i32) i32 {
+    if (!std.math.isFinite(peak) or peak <= 0.0001) return 0;
+    // -80..0 dBFS, shared across channels. A long quiet tail remains visible.
+    return @intFromFloat(@round(@as(f32, @floatFromInt(height)) * std.math.clamp(1 + @log10(peak) * 0.25, 0, 1)));
+}
+
+fn drawTail(ui: *Ui, field: Rect, snap: *const DisplaySnapshot, pre: f64, rt: f64, beat: f64, gated: bool, hold: f64) void {
+    var area = field.inset(4);
+    if (area.h < 60 or area.w < 140) return;
+    const font = &ui.fonts.legend;
+    const footer = area.cutBottom(16);
+    var buf: [48]u8 = undefined;
+    const predelay = std.fmt.bufPrint(&buf, "PRE {d:.0}ms", .{pre * 1000}) catch "";
+    ui.textIn(font, footer, predelay, ui_style.text_dim, .left, false);
+    const length = std.fmt.bufPrint(&buf, "{s} {d:.2} beats", .{ if (gated) "HOLD" else "RT60", (if (gated) hold else rt) / beat }) catch "";
+    ui.textIn(font, footer, length, ui_style.vfd, .right, false);
+    const labels = area.cutLeft(18);
+    const input = area.cutTop(@min(20, @divFloor(area.h, 4)));
+    _ = area.cutTop(4);
+    const half = @divFloor(area.h - 2, 2);
+    const mid = area.y + half;
+    ui.textIn(font, Rect.xywh(labels.x, input.y, 18, input.h), "IN", ui_style.text, .left, false);
+    ui.textIn(font, Rect.xywh(labels.x, area.y, 18, half), "L", PENS[0], .left, false);
+    ui.textIn(font, Rect.xywh(labels.x, mid, 18, half), "R", PENS[2], .left, false);
+    for (0..16) |i| {
+        const x = area.x + @divFloor(area.w * @as(i32, @intCast(i)), 16);
+        ui.rect(Rect.xywh(x, input.y, 1, area.bottom() - input.y), ui_style.text.alpha(if (i % 4 == 0) 60 else 18));
+    }
+    const w: usize = @intCast(area.w);
+    for (0..w) |col| {
+        var levels: [3]f32 = @splat(0);
+        const first = col * TailTrace.bins / w;
+        const end = @max(first + 1, (col + 1) * TailTrace.bins / w);
+        for (first..end) |i| {
+            const idx = ((snap.scope_head + 1 + i) % TailTrace.bins) * 3;
+            for (&levels, 0..) |*v, j| v.* = @max(v.*, snap.scope[idx + j]);
+        }
+        const x = area.x + @as(i32, @intCast(col));
+        const hi = tailHeight(levels[0], input.h);
+        if (hi > 0) ui.rect(Rect.xywh(x, input.bottom() - hi, 1, hi), ui_style.text.alpha(180));
+        for (0..2) |ch| {
+            const h = tailHeight(levels[ch + 1], half);
+            if (h == 0) continue;
+            const color = PENS[ch * 2];
+            const y = if (ch == 0) mid - h else mid + 1;
+            ui.rect(Rect.xywh(x, y, 1, h), color.alpha(105));
+            ui.rect(Rect.xywh(x, if (ch == 0) y else y + h - 1, 1, 1), color);
+        }
+    }
+    ui.rect(Rect.xywh(area.x, mid, area.w, 1), ui_style.text_mute);
+}
+
+// Estimated RT60 per band, derived from the reverb's loop lengths.
 // Mirrors kernels/07-effects/reverb.fy: the plate's half-loops (10645 and
 // 10944 samples at 29761 Hz) and the FDN's mean line at 48 kHz.
 const VERB_PLATE_HALF_LOOP: f64 = 10794.5;
 const VERB_ROOM_LINE: f64 = 900.25;
 const VERB_HALL_LINE: f64 = 2602.75;
-const ER_MS_L = [_]f64{ 4.3, 11.7, 17.9, 23.3, 31.1, 39.7, 47.3, 57.1 };
-const ER_MS_R = [_]f64{ 6.1, 13.3, 19.7, 27.1, 33.9, 41.9, 51.7, 61.3 };
-const ER_GAIN = [_]f64{ 0.84, 0.71, 0.62, 0.55, 0.47, 0.40, 0.33, 0.27 };
-
 /// |H| in dB of the kernels' one-pole lowpass (cutoff `fc`) at `f`.
 fn onePoleDb(fc: f64, f: f64, sr: f64) f64 {
     const a = 1 - @exp(-2 * std.math.pi * fc / sr);
@@ -5239,22 +6113,30 @@ fn onePoleDb(fc: f64, f: f64, sr: f64) f64 {
 }
 
 fn drawDecayDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display) void {
-    const field = ui.well(r, ui_style.well);
+    var face = r;
+    if (self.tail_trace != null) {
+        var tabs = face.cutTop(20);
+        if (ui_ctl.button(ui, tabs.cutLeft(@divFloor(tabs.w, 2)), "tail-view", null, .{ .label = "TAIL  4 BEATS", .flush = true })) self.show_decay = false;
+        if (ui_ctl.button(ui, tabs, "decay-view", null, .{ .label = "DECAY", .flush = true })) self.show_decay = true;
+        const x = if (self.show_decay) tabs.x else r.x;
+        ui.rect(Rect.xywh(x + 2, r.y + 18, tabs.w - 4, 2), ui_style.accent);
+    }
+    const field = ui.well(face, ui_style.well);
     if (field.w < 24 or field.h < 16) return;
-    // From the controls (see drawTapsDisplay), with reverb.fy's lengths.
     const pre_id = disp.sourceSlice();
-    const sr = self.display().sr;
-    const tempo = std.math.clamp(self.display().tempo, 20, 999);
+    const sr = @max(1, self.display().sr);
+    const tempo = std.math.clamp(ui.panel_tempo orelse self.display().tempo, 20, 999);
     const sync = prefixedValue(self, pre_id, "-pre-sync", 0);
-    const pre = std.math.clamp(if (sync > 0) 60 / tempo * sync else prefixedValue(self, pre_id, "-predelay", 0.02), 0, 0.25);
+    const pre = @floor(std.math.clamp((if (sync > 0) 60 / tempo * sync else prefixedValue(self, pre_id, "-predelay", 0.02)) * sr, 1, 23990)) / sr;
     const rt = @max(prefixedValue(self, pre_id, "-decay", 3), 0.05);
     const bass = prefixedValue(self, pre_id, "-bass", 1);
     const damp = prefixedValue(self, pre_id, "-damp", 5000);
-    const early = prefixedValue(self, pre_id, "-early", 0);
     const algo = prefixedValue(self, pre_id, "-algo", 0);
     const size = prefixedValue(self, pre_id, "-size", 1);
     const gated = prefixedValue(self, pre_id, "-mode", 0) >= 0.5;
     const hold = prefixedValue(self, pre_id, "-gate-hold", 0.35);
+    if (self.tail_trace != null and !self.show_decay)
+        return drawTail(ui, field, self.display(), pre, rt, 60 / tempo, gated, hold);
     // Seconds between damping passes: the plate's mean half-loop, or the
     // FDN's mean line.
     const loop_s = size * (if (algo < 0.5) VERB_PLATE_HALF_LOOP / 29761.0 else if (algo < 1.5) VERB_ROOM_LINE / 48000.0 else VERB_HALL_LINE / 48000.0);
@@ -5262,73 +6144,40 @@ fn drawDecayDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Display)
     // One more loop's worth of loss at 8 kHz: 60 dB over the mid time,
     // plus the damping lowpass once per pass.
     const hf_rt = 60 / (60 / rt - onePoleDb(damp, 8000, sr) * passes);
-    const span = @max(pre + @max(rt, rt * bass) * 1.1, 0.3);
-
-    ui.animate();
-    ui.clip(field);
-    defer ui.unclip();
-    const area = field.inset(2);
-    const ax: f32 = @floatFromInt(area.x);
-    const ay: f32 = @floatFromInt(area.y);
-    const aw: f32 = @floatFromInt(area.w);
-    const ah: f32 = @floatFromInt(area.h);
-    const P = struct {
-        // Square-root time: the predelay and early taps get room, the
-        // tail still fits.
-        fn x(t: f64, s: f64, o: f32, w: f32) f32 {
-            return o + @as(f32, @floatCast(@sqrt(std.math.clamp(t / s, 0, 1)))) * w;
-        }
-        fn y(db: f64, o: f32, h: f32) f32 {
-            return o + @as(f32, @floatCast(std.math.clamp(db / DECAY_FLOOR_DB, 0, 1))) * (h - 1);
-        }
-    };
-    // dB grid every 20, seconds when they fit.
-    inline for (.{ -20.0, -40.0 }) |g| {
-        ui.rect(Rect.xywh(area.x, @intFromFloat(P.y(g, ay, ah)), area.w, 1), ui_style.vfd.alpha(22));
+    const beat = 60 / tempo;
+    var beats: u32 = 4;
+    while (@as(f64, @floatFromInt(beats)) * beat < pre + @max(rt, rt * bass)) beats *= 2;
+    const span = @as(f64, @floatFromInt(beats)) * beat;
+    var area = field.inset(4);
+    if (area.w < 150 or area.h < 52) return;
+    const font = &ui.fonts.legend;
+    const header = area.cutTop(16);
+    var buf: [48]u8 = undefined;
+    const title = std.fmt.bufPrint(&buf, "PRE {d:.0}ms", .{pre * 1000}) catch "";
+    ui.textIn(font, header, title, ui_style.vfd, .left, false);
+    const range = std.fmt.bufPrint(&buf, "{d} BEATS", .{beats}) catch "";
+    ui.textIn(font, header, range, ui_style.text_dim, .right, false);
+    const labels = area.cutLeft(32);
+    const values = area.cutRight(48);
+    timeGrid(ui, area);
+    const x0 = rulerX(area, pre, span);
+    const names = [_]([]const u8){ "LOW", "MID", "8k", "HOLD" };
+    const times = [_]f64{ rt * bass, rt, hf_rt, hold };
+    const colors = [_]ui_style.Color{ PENS[2], PENS[0], PENS[1], ui_style.accent };
+    const rows: usize = if (gated) 4 else 3;
+    const h = @divFloor(area.h, @as(i32, @intCast(rows)));
+    for (0..rows) |i| {
+        const y = area.y + @as(i32, @intCast(i)) * h;
+        const col = colors[i];
+        const txt = std.fmt.bufPrint(&buf, "{d:.2}s", .{times[i]}) catch "";
+        ui.textIn(font, Rect.xywh(labels.x, y, labels.w, h), names[i], col, .left, false);
+        ui.textIn(font, Rect.xywh(values.x, y, values.w, h), txt, col, .right, false);
+        const start = if (i == 3) area.x else x0;
+        const end = rulerX(area, (if (i == 3) @as(f64, 0) else pre) + times[i], span);
+        const mid = y + @divFloor(h, 2);
+        ui.rect(Rect.xywh(start, mid - 2, @max(1, end - start), 4), col.alpha(165));
+        ui.rect(Rect.xywh(end, mid - 4, 2, 8), col);
     }
-    inline for (.{ 0.1, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0 }) |sec| {
-        if (sec < span) ui.rect(Rect.xywh(@intFromFloat(P.x(sec, span, ax, aw)), area.y, 1, area.h), ui_style.vfd.alpha(22));
-    }
-    // Dry hit, then the early taps.
-    ui.rect(Rect.xywh(area.x, area.y, 1, area.h), ui_style.text.alpha(90));
-    if (early > 0) {
-        const es = (if (algo < 0.5) @as(f64, 0.6) else if (algo < 1.5) @as(f64, 0.7) else 1.25) * size * 0.001;
-        for (ER_MS_L, ER_MS_R, ER_GAIN) |ml, mr, g| {
-            const db = 20 * std.math.log10(@max(g * early * 0.5, 1e-6));
-            const top: i32 = @intFromFloat(P.y(db, ay, ah));
-            const h = area.y + area.h - top;
-            ui.rect(Rect.xywh(@intFromFloat(P.x(ml * es, span, ax, aw)), top, 1, h), ui_style.vfd.alpha(120));
-            ui.rect(Rect.xywh(@intFromFloat(P.x(mr * es, span, ax, aw)), top, 1, h), PENS[2].alpha(120));
-        }
-    }
-    // Late tail: straight lines in dB from the predelay.
-    const x0 = P.x(pre, span, ax, aw);
-    const lines = [_]struct { rt: f64, c: ui_style.Color }{
-        .{ .rt = rt * bass, .c = PENS[2] },
-        .{ .rt = hf_rt, .c = PENS[1].alpha(160) },
-        .{ .rt = rt, .c = ui_style.vfd },
-    };
-    for (lines) |ln| {
-        if (!(ln.rt > 0)) continue;
-        // Straight in dB against time, so a curve on this axis.
-        const N = 32;
-        var prev = [2]f32{ x0, ay };
-        for (1..N + 1) |i| {
-            const u = @as(f64, @floatFromInt(i)) / N;
-            const p = [2]f32{ P.x(pre + u * ln.rt, span, ax, aw), P.y(u * DECAY_FLOOR_DB, ay, ah) };
-            ui.line(prev[0], prev[1], p[0], p[1], ln.c);
-            prev = p;
-        }
-    }
-    if (gated) {
-        const gx: i32 = @intFromFloat(P.x(pre + hold, span, ax, aw));
-        ui.rect(Rect.xywh(gx, area.y, 1, area.h), ui_style.text.alpha(140));
-    }
-    const names = [_][]const u8{ "PLATE", "ROOM", "HALL" };
-    const ai: usize = @intFromFloat(std.math.clamp(@round(algo), 0, 2));
-    var tb: [40]u8 = undefined;
-    const txt = std.fmt.bufPrint(&tb, "{s}  {d:.1} s", .{ names[ai], rt }) catch "";
-    ui.textIn(&ui.fonts.legend, Rect.xywh(area.x + 3, area.y + 1, area.w, 10), txt, ui_style.vfd, .right, false);
 }
 
 fn drawResponseDisplay(self: *FyRawMachine, ui: *Ui, r: Rect) void {
@@ -5596,7 +6445,7 @@ fn drawGraphicDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, disp: *const Displa
         const n1 = i + 1;
         const b = &band_ctl[i];
         b.on = prefixedValue(self, prefix, std.fmt.bufPrint(&nb, "-on{d}", .{n1}) catch "", 1) >= 0.5;
-        b.t = @enumFromInt(@as(u8, @intFromFloat(std.math.clamp(@round(prefixedValue(self, prefix, std.fmt.bufPrint(&nb, "-t{d}", .{n1}) catch "", 3)), 0, 7))));
+        b.t = @fromBackingInt(@intCast(@as(u8, @intFromFloat(std.math.clamp(@round(prefixedValue(self, prefix, std.fmt.bufPrint(&nb, "-t{d}", .{n1}) catch "", 3)), 0, 7)))));
         b.hz = std.math.clamp(prefixedValue(self, prefix, std.fmt.bufPrint(&nb, "-f{d}", .{n1}) catch "", 1000), 10, 22000);
         b.gain = prefixedValue(self, prefix, std.fmt.bufPrint(&nb, "-b{d}", .{n1}) catch "", 0);
         const q = std.math.clamp(prefixedValue(self, prefix, std.fmt.bufPrint(&nb, "-q{d}", .{n1}) catch "", 0.71), 0.1, 18);
@@ -5854,6 +6703,32 @@ fn waveHeader(self: *FyRawMachine, ui: *Ui, r: Rect, ai: usize) Rect {
     }
     const is_km = self.desc.assets[ai].keymap;
     const km = &self.asset_keymap[ai];
+    if (is_km and km.count > 0 and std.mem.eql(u8, self.desc.assets[ai].nameSlice(), "smp")) {
+        var wave = !self.map_view;
+        var grid = self.map_view;
+        if (ui_ctl.button(ui, bar.cutLeft(48), "wave-tab", &wave, .{ .label = "WAVE", .kind = .latch, .led = ui_style.vfd, .flush = true })) self.map_view = false;
+        if (ui_ctl.button(ui, bar.cutLeft(44), "map-tab", &grid, .{ .label = "MAP", .kind = .latch, .led = ui_style.vfd, .flush = true })) self.map_view = true;
+        if (ui_ctl.button(ui, bar.cutRight(84), "sampler-roll", null, .{ .label = self.gutter.label(), .flush = true, .touch_name = "PIANO ROLL", .touch_value = "AUTO / PIANO / NAMES" })) {
+            self.gutter = self.gutter.next();
+            self.rebuildLabels(ai);
+        }
+        if (km.count > 1) {
+            const forward = ui_ctl.button(ui, bar.cutRight(24), "next-layer", null, .{ .label = ">", .flush = true, .touch_name = "NEXT ZONE" });
+            const prev = ui_ctl.button(ui, bar.cutRight(24), "prev-layer", null, .{ .label = "<", .flush = true, .touch_name = "PREVIOUS ZONE" });
+            if (forward or prev) {
+                self.zone_sel = (self.zone_sel + if (forward) @as(usize, 1) else km.count - 1) % km.count;
+                self.zone_follow = false;
+                self.zone_follow_moved = true;
+            }
+        }
+        if (self.map_view) {
+            const zi = @min(self.zone_sel, km.count - 1);
+            const z = self.mapped(km, zi);
+            var mb: [128]u8 = undefined;
+            ui_ctl.display(ui, bar, std.fmt.bufPrint(&mb, "{s}  RR {d:.0}/{d:.0}  {s}", .{ km.names[zi].slice(), z.rr_pos + 1, z.rr_len, if (z.trigger > 0) @as([]const u8, "RELEASE") else "ATTACK" }) catch km.names[zi].slice(), .{ .flush = true });
+            return area;
+        }
+    }
     // A keymap shows its selected zone: name, peak and length in the bar,
     // the shape drawn to its own peak so quiet samples still read.
     if (is_km and km.count > 0 and self.wave_zone != self.zone_sel) {
@@ -5882,37 +6757,188 @@ fn waveHeader(self: *FyRawMachine, ui: *Ui, r: Rect, ai: usize) Rect {
     return area;
 }
 
-// Oscillogram of a loaded asset: the title row, then the peak waveform
-// with draggable start / loop markers bound to the matching controls.
+const WaveView = struct {
+    left: f64 = 0,
+    span: f64 = 1,
+
+    fn x(self: WaveView, r: Rect, f: f64) i32 {
+        return rulerX(r, f - self.left, self.span);
+    }
+    fn window(self: *WaveView, anchor: f64, zoom: f64, pan: f64, len: f64) void {
+        const span = std.math.clamp(self.span * zoom, @min(1, 64 / len), 1);
+        self.left = std.math.clamp(self.left + (self.span - span) * anchor + pan * span, 0, 1 - span);
+        self.span = span;
+    }
+};
+
+fn nearestCrossing(samples: []const f64, f: f64) f64 {
+    if (samples.len < 2 or f <= 0 or f >= 1) return f;
+    const len: f64 = @floatFromInt(samples.len);
+    const i: usize = @intFromFloat(@round(f * len));
+    for (0..257) |d| {
+        for ([_]usize{ i -| d, i + d }) |k| {
+            if (k == 0 or k >= samples.len) continue;
+            const a = samples[k - 1];
+            const b = samples[k];
+            if (b == 0 or (a < 0) != (b < 0)) return @as(f64, @floatFromInt(k)) / len;
+        }
+    }
+    return f;
+}
+
+fn drawSampleHeads(self: *FyRawMachine, ui: *Ui, area: Rect, start: f64, len: f64, view: WaveView) void {
+    if (len <= 0) return;
+    for (self.display().heads) |ph| {
+        const f = (ph - start) / len;
+        if (f >= view.left and f < view.left + view.span)
+            ui.rect(Rect.xywh(view.x(area, f), area.y, 1, area.h), ui_style.text);
+    }
+}
+
 fn drawWaveformDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []const u8) void {
     const ai = self.assetIndexByName(asset_name) orelse return;
     const area = waveHeader(self, ui, r, ai);
-    const is_km = self.desc.assets[ai].keymap;
-    const inner = ui.well(area, ui_style.well);
-    if (inner.w < 2 or inner.h < 2) return;
+    if (self.map_view and std.mem.eql(u8, asset_name, "smp")) {
+        const previous = self.zone_sel;
+        if (ui.in.pressed and area.contains(ui.in.ix(), ui.in.iy())) self.zone_follow = false;
+        if (self.map_editor.draw(ui, area, &self.asset_keymap[ai], &self.map_edits, &self.zone_sel, &self.zone_flash)) {
+            self.zone_follow = false;
+            self.publishMap(ai);
+        }
+        if (previous != self.zone_sel) {
+            self.zone_follow = false;
+            self.zone_follow_moved = true;
+        }
+        return;
+    }
+    var inner = ui.well(area, ui_style.well);
+    const cache = &self.asset_cache[ai];
+    if (inner.w < 2 or inner.h < 2 or cache.sample_count == 0) return;
+    const km = &self.asset_keymap[ai];
+    const edit = self.desc.assets[ai].keymap and km.count > 0;
+    const z = if (edit) self.mapped(km, @min(self.zone_sel, km.count - 1)) else keymap.Zone{};
+    const samples: []const f64 = if (edit) km.samples(z) else &.{};
+    const view = &self.wave_view;
+    const stop = controlValueById(self, "smp-stop") orelse 1;
+    const begin = @min(stop, controlValueById(self, "smp-start") orelse 0);
+    const mode = controlValueById(self, "smp-loop") orelse 1;
+    const count = if (km.count == 1) controlValueById(self, "smp-slices") orelse 1 else 1;
+    const shot = z.loop_mode == keymap.LOOP_ONESHOT;
+    const loop = !shot and count == 1 and (mode == 2 or (mode == 0 and z.loop_mode == keymap.LOOP_ON));
+    const file = mode == 0 and z.loop_end > z.loop_start;
+    const len = @max(1, z.len);
+    const ls = @min(@max(0, stop - 1 / len), if (file) z.loop_start / len else controlValueById(self, "smp-loop-start") orelse 0);
+    const le = @max(ls + 1 / len, @min(stop, if (file) z.loop_end / len else controlValueById(self, "smp-loop-end") orelse 1));
+    const fade = @min((le - ls) / 2, (controlValueById(self, "smp-xfade") orelse 0) * (if (z.sr > 0) z.sr else 24000) / len);
+    if (edit and inner.h > 32) {
+        var bar = inner.cutBottom(18);
+        if (ui_ctl.button(ui, bar.cutRight(40), .{ "fit", ai }, null, .{ .label = "FIT", .flush = true })) view.* = .{};
+        if (ui_ctl.button(ui, bar.cutRight(20), "wave-plus", null, .{ .label = "+", .flush = true })) view.window(0.5, 0.5, 0, len);
+        if (ui_ctl.button(ui, bar.cutRight(20), "wave-minus", null, .{ .label = "-", .flush = true })) view.window(0.5, 2, 0, len);
+        _ = ui_ctl.button(ui, bar.cutRight(48), .{ "snap", ai }, &self.wave_snap, .{ .label = "ZERO", .kind = .latch, .flush = true });
+        const label = if (count > 1) "SLICE C4" else if (shot) "ONE SHOT" else if (!loop) "LOOP OFF" else if (file) "FILE LOOP" else "LOOP";
+        var buf: [100]u8 = undefined;
+        const ms = len * 1000 / (if (z.sr > 0) z.sr else 24000);
+        const info = if (loop) std.fmt.bufPrint(&buf, " {s}  {d:.1} - {d:.1} MS   XFADE {d:.1} MS   {d:.1}x", .{ label, ls * ms, le * ms, fade * ms, 1 / view.span }) catch "" else std.fmt.bufPrint(&buf, " {s}   {d:.1} - {d:.1}%   VEL {d:.0}-{d:.0}   {d:.1}x", .{ label, 100 * (if (loop) ls else begin), 100 * (if (loop) le else stop), z.lo_vel, z.hi_vel, 1 / view.span }) catch "";
+        ui.textIn(&ui.fonts.legend, bar, info, ui_style.text_dim, .left, true);
+    }
+    if (edit and inner.contains(ui.in.ix(), ui.in.iy())) {
+        const anchor = (ui.in.mx - @as(f32, @floatFromInt(inner.x))) / @as(f32, @floatFromInt(inner.w));
+        if (view.span < 1 or timeline.pinch != 0) ui.sample_pan = true;
+        if (!ui.in.down) view.window(anchor, 1.0 / timeline.pinchFactor(), timeline.panPixels(ui.in.wheel_x, ui.in.wheel_y) / @as(f32, @floatFromInt(inner.w)), len);
+    }
     ui.clip(inner);
     defer ui.unclip();
-    const cache = &self.asset_cache[ai];
     const mid = inner.y + @divFloor(inner.h, 2);
-    ui.rect(Rect.xywh(inner.x, mid, inner.w, 1), ui_style.vfd.alpha(40));
-    if (cache.sample_count > 0) {
-        const span: f64 = @floatFromInt(@max(cache.sample_count, 1));
-        const spp = span / @as(f64, @floatFromInt(inner.w));
-        const norm: f32 = if (is_km and self.wave_peak > 1e-6) @floatCast(1 / self.wave_peak) else 1;
-        const half: f32 = @as(f32, @floatFromInt(inner.h)) / 2 * norm * 0.95;
-        const hh: f32 = @as(f32, @floatFromInt(inner.h)) / 2;
-        var px: i32 = 0;
-        while (px < inner.w) : (px += 1) {
-            const s0 = @as(f64, @floatFromInt(px)) * spp;
-            const p = cache.rangePeak(s0, s0 + spp, spp);
-            const y0: i32 = @intFromFloat(@round(hh - std.math.clamp(@as(f32, @floatCast(p.max)) * half, -hh, hh)));
-            const y1: i32 = @intFromFloat(@round(hh - std.math.clamp(@as(f32, @floatCast(p.min)) * half, -hh, hh)));
-            ui.rect(Rect.xywh(inner.x + px, inner.y + @min(y0, y1), 1, @as(i32, @intCast(@abs(y1 - y0))) + 1), ui_style.vfd);
+    ui.rect(Rect.xywh(inner.x, mid, inner.w, 1), ui_style.vfd.alpha(50));
+    if (loop) {
+        const x0 = view.x(inner, ls);
+        const x1 = view.x(inner, le);
+        ui.rect(Rect.xywh(x0, inner.y, x1 - x0, inner.h), ui_style.mod.alpha(32));
+        if (fade > 0) {
+            const x2 = view.x(inner, le - fade);
+            ui.rect(Rect.xywh(x2, inner.y, x1 - x2, inner.h), ui_style.mod.alpha(65));
+            ui.rect(Rect.xywh(x0, inner.y, view.x(inner, ls + fade) - x0, inner.h), ui_style.mod.alpha(65));
         }
     }
-    drawMarker(self, ui, inner, "smp-start", ui_style.play);
-    drawMarker(self, ui, inner, "smp-loop-start", ui_style.mod);
-    drawMarker(self, ui, inner, "smp-loop-end", ui_style.mod);
+    const total: f64 = @floatFromInt(cache.sample_count);
+    const spp = total * view.span / @as(f64, @floatFromInt(inner.w));
+    const norm: f32 = if (edit and self.wave_peak > 1e-6) @floatCast(1 / self.wave_peak) else 1;
+    const hh: f32 = @as(f32, @floatFromInt(inner.h)) / 2;
+    const half = hh * norm * 0.95;
+    var px: i32 = 0;
+    while (px < inner.w) : (px += 1) {
+        const s0 = view.left * total + @as(f64, @floatFromInt(px)) * spp;
+        const p = if (edit and spp < 64 and samples.len > 0) blk: {
+            const lo = @min(samples.len - 1, @as(usize, @intFromFloat(s0)));
+            const hi = @min(samples.len, @as(usize, @intFromFloat(@ceil(s0 + spp))) + 1);
+            var mn = samples[lo];
+            var mx = mn;
+            for (samples[lo..hi]) |a| {
+                mn = @min(mn, a);
+                mx = @max(mx, a);
+            }
+            break :blk waveform.Peak{ .min = @floatCast(mn), .max = @floatCast(mx) };
+        } else cache.rangePeak(s0, s0 + spp, spp);
+        const y0: i32 = @intFromFloat(@round(hh - std.math.clamp(p.max * half, -hh, hh)));
+        const y1: i32 = @intFromFloat(@round(hh - std.math.clamp(p.min * half, -hh, hh)));
+        const active = s0 >= begin * total and s0 < stop * total;
+        const col = if (!active) ui_style.vfd.alpha(60) else if (edit and spp >= 64) ui_style.vfd.alpha(166) else ui_style.vfd;
+        ui.rect(Rect.xywh(inner.x + px, inner.y + @min(y0, y1), 1, @as(i32, @intCast(@abs(y1 - y0))) + 1), col);
+        if (edit and spp >= 64 and active) {
+            ui.rect(Rect.xywh(inner.x + px, inner.y + y0, 1, 1), ui_style.vfd_hi);
+            ui.rect(Rect.xywh(inner.x + px, inner.y + y1, 1, 1), ui_style.vfd);
+        }
+    }
+    if (!edit) return;
+    // At overview scale, outline the peaks and mark time divisions.
+    if (spp >= 64) {
+        for (1..10) |i| {
+            const x = inner.x + @divFloor(inner.w * @as(i32, @intCast(i)), 10);
+            ui.rect(Rect.xywh(x, inner.y, 1, inner.h), ui_style.well.alpha(60));
+        }
+        ui.rect(Rect.xywh(inner.x, mid, inner.w, 1), ui_style.well.alpha(110));
+    }
+    var k: f64 = 1;
+    while (k < count) : (k += 1) {
+        const f = begin + (stop - begin) * k / count;
+        if (f > view.left and f < view.left + view.span) ui.rect(Rect.xywh(view.x(inner, f), inner.y, 1, inner.h), ui_style.mod);
+    }
+    drawSampleHeads(self, ui, inner, z.start, len, view.*);
+    drawMarker(self, ui, inner, samples, "smp-start", begin, 0, stop, false, false);
+    drawMarker(self, ui, inner, samples, "smp-stop", stop, begin, 1, false, false);
+    if (loop) {
+        // Separate the crossfade grip from the loop end even at zero.
+        const grip = view.x(inner, le - fade);
+        const id = ui.id("wave-xfade");
+        const handle = Rect.xywh(grip - 9, mid - 5, 10, 11);
+        const b = ui.behaviorEx(id, handle, .{ .prio = 3 });
+        if (b.held) {
+            const pos = view.left + view.span * (ui.in.mx + 4 - @as(f32, @floatFromInt(inner.x))) / @as(f32, @floatFromInt(inner.w - 1));
+            applyControlValue(self, "smp-xfade", std.math.clamp(@min(le - pos, (le - ls) / 2) * len / (if (z.sr > 0) z.sr else 24000), 0, 0.25));
+        }
+        if (ui.isHot(id) or b.held) {
+            ui.requestCursor(c.rl.MOUSE_CURSOR_RESIZE_EW, 4);
+            ui.setTouch("LOOP CROSSFADE", "DRAG LEFT");
+        }
+        ui.rect(handle, ui_style.well);
+        ui.rect(handle.inset(2), ui_style.mod);
+        drawMarker(self, ui, inner, samples, "smp-loop-start", ls, 0, @max(0, le - 1 / len), true, file);
+        drawMarker(self, ui, inner, samples, "smp-loop-end", le, @min(stop, ls + 1 / len), stop, true, file);
+    }
+}
+
+// Mirror cmi-address in kernels/06-voices/cmi.fy for the RAM preview.
+fn segmentAddress(edit: usize, j: i32, first: i32, limit: i32) i32 {
+    if (j < first or j >= limit) return j;
+    const offset = @mod(j - first, 128);
+    return switch (edit) {
+        1 => first + limit - 1 - j,
+        2 => @min(j - offset + 128, limit) - 1 - offset,
+        3 => if (j - @mod(j - first, 256) + 256 <= limit) first + ((j - first) ^ 128) else j,
+        4 => first + offset,
+        else => j,
+    };
 }
 
 /// A CMI voice's RAM as the machine holds it (docs/17): the selected zone
@@ -5923,11 +6949,15 @@ fn drawWaveformDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []cons
 fn drawSegmentDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []const u8) void {
     const ai = self.assetIndexByName(asset_name) orelse return;
     const area = waveHeader(self, ui, r, ai);
-    const inner = ui.well(area, ui_style.well);
+    var inner = ui.well(area, ui_style.well);
     if (inner.w < 2 or inner.h < 2) return;
     ui.clip(inner);
     defer ui.unclip();
+    const footer = inner.cutBottom(if (inner.h > 32) 16 else 0);
     const km = &self.asset_keymap[ai];
+    if (km.count == 0) return;
+    const z = km.zones[@min(self.zone_sel, km.count - 1)];
+    const edit: usize = @intFromFloat(controlValueById(self, "cmi-edit") orelse 0);
     const rate = controlValueById(self, "cmi-rate") orelse 24000;
     const ls: i32 = @intFromFloat(controlValueById(self, "cmi-loop-start") orelse 0);
     const le: i32 = @intFromFloat(controlValueById(self, "cmi-loop-end") orelse 127);
@@ -5935,14 +6965,13 @@ fn drawSegmentDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []const
     const loop_on = (controlValueById(self, "cmi-loop") orelse 0) > 0.5;
 
     // The RAM: source samples per stored one, and how many segments hold sound.
-    var kr: f64 = 1;
-    var used: i32 = 0;
-    if (km.count > 0) {
-        const z = km.zones[@min(self.zone_sel, km.count - 1)];
-        const zsr = if (z.sr > 0.5) z.sr else rate;
-        kr = std.math.clamp(@min(rate, zsr) / zsr, 0.001, 1);
-        used = @intFromFloat(@ceil(@min(z.len * kr, 16384) / 128));
-    }
+    const zsr = if (z.sr > 0.5) z.sr else rate;
+    const kr = std.math.clamp(@min(rate, zsr) / zsr, 0.001, 1);
+    const bytes: i32 = @intFromFloat(@floor(@min(z.len * kr, 16384)));
+    const used = @divFloor(bytes + 127, 128);
+    const first = ls * 128;
+    const limit = @min(bytes, (le + 1) * 128);
+    const valid = limit > first;
     const segX = struct {
         fn at(in: Rect, seg: i32) i32 {
             return in.x + @divFloor(in.w * seg, 128);
@@ -5950,7 +6979,7 @@ fn drawSegmentDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []const
     }.at;
 
     // loop span, grid
-    ui.rect(Rect.xywh(segX(inner, ls), inner.y, @max(1, segX(inner, le + 1) - segX(inner, ls)), inner.h), ui_style.mod.alpha(if (loop_on) 46 else 14));
+    ui.rect(Rect.xywh(segX(inner, ls), inner.y, @max(1, segX(inner, le + 1) - segX(inner, ls)), inner.h), ui_style.mod.alpha(if (valid and (loop_on or edit != 0)) 46 else 14));
     if (used < 128) ui.rect(Rect.xywh(segX(inner, used), inner.y, inner.right() - segX(inner, used), inner.h), ui_style.chassis.alpha(90));
     var g: i32 = 0;
     while (g <= 128) : (g += 1) {
@@ -5960,24 +6989,30 @@ fn drawSegmentDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []const
     const mid = inner.y + @divFloor(inner.h, 2);
     ui.rect(Rect.xywh(inner.x, mid, inner.w, 1), ui_style.vfd.alpha(40));
 
-    // the stored waveform: pixel px covers RAM samples px/w * 16384 on
-    const cache = &self.asset_cache[ai];
-    if (cache.sample_count > 0) {
-        const ram_src: f64 = 16384 / kr;
-        const spp = ram_src / @as(f64, @floatFromInt(inner.w));
-        const norm: f32 = if (self.wave_peak > 1e-6) @floatCast(1 / self.wave_peak) else 1;
-        const hh: f32 = @as(f32, @floatFromInt(inner.h)) / 2;
-        const half = hh * norm * 0.95;
-        const end: f64 = @floatFromInt(cache.sample_count);
+    // Draw the byte stream in playback order, bounded to one 16 KiB card.
+    // The sample pool stays untouched when EDIT changes.
+    const samples = km.samples(z);
+    if (bytes > 0 and samples.len > 0) {
+        const gain = if (self.wave_peak > 1e-6) 0.46 * @as(f64, @floatFromInt(inner.h)) / self.wave_peak else 1;
         var px: i32 = 0;
         while (px < inner.w) : (px += 1) {
-            const s0 = @as(f64, @floatFromInt(px)) * spp;
-            if (s0 >= end) break;
-            const p = cache.rangePeak(s0, @min(s0 + spp, end), spp);
-            const y0: i32 = @intFromFloat(@round(hh - std.math.clamp(@as(f32, @floatCast(p.max)) * half, -hh, hh)));
-            const y1: i32 = @intFromFloat(@round(hh - std.math.clamp(@as(f32, @floatCast(p.min)) * half, -hh, hh)));
-            ui.rect(Rect.xywh(inner.x + px, inner.y + @min(y0, y1), 1, @as(i32, @intCast(@abs(y1 - y0))) + 1), ui_style.vfd);
+            var j = @divFloor(px * 16384, inner.w);
+            if (j >= bytes) break;
+            const end = @min(bytes, @divFloor((px + 1) * 16384, inner.w));
+            var mn: f64 = 1e30;
+            var mx: f64 = -1e30;
+            while (j < end) : (j += 1) {
+                const address = segmentAddress(edit, j, first, limit);
+                const idx: usize = @intFromFloat(@as(f64, @floatFromInt(address)) / kr);
+                const sample = samples[@min(idx, samples.len - 1)];
+                mn = @min(mn, sample);
+                mx = @max(mx, sample);
+            }
+            const top = mid - @as(i32, @intFromFloat(@round(mx * gain)));
+            const bottom = mid - @as(i32, @intFromFloat(@round(mn * gain)));
+            ui.rect(Rect.xywh(inner.x + px, top, 1, bottom - top + 1), ui_style.vfd);
         }
+        drawSampleHeads(self, ui, inner, z.start, 16384 / kr, .{});
     }
 
     // markers: drag in whole segments
@@ -5988,9 +7023,10 @@ fn drawSegmentDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []const
         .{ .id = "cmi-start", .seg = st, .edge = 0, .col = ui_style.play },
     };
     for (marks, 0..) |m, mi| {
-        const x = segX(inner, m.seg + m.edge);
+        const x = @min(inner.right() - 1, segX(inner, m.seg + m.edge));
         const wid = ui.id(.{ "segmark", mi });
-        const b = ui.behaviorEx(wid, Rect.xywh(x - 4, inner.y, 9, inner.h), .{ .prio = @intCast(1 + mi) });
+        const half = @divFloor(inner.h, 2);
+        const b = ui.behaviorEx(wid, Rect.xywh(x - 4, if (mi == 2) inner.y + half else inner.y, 9, half), .{ .prio = @intCast(1 + mi) });
         if (b.held) {
             const f = (ui.in.mx - @as(f32, @floatFromInt(inner.x))) / @as(f32, @floatFromInt(inner.w));
             const seg: i32 = @intFromFloat(std.math.clamp(@round(f * 128), 0, 128));
@@ -6006,9 +7042,10 @@ fn drawSegmentDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []const
         ui.rect(Rect.xywh(x, inner.y, if (hot) 2 else 1, inner.h), m.col);
         if (mi == 2) ui.rect(Rect.xywh(x - 3, inner.bottom() - 4, 7, 4), m.col) else ui.rect(Rect.xywh(x - 3, inner.y, 7, 4), m.col);
     }
-    var buf: [64]u8 = undefined;
-    const info = std.fmt.bufPrint(&buf, "LOOP {s} {d}-{d}  START {d}  {d}/128 SEGS", .{ if (loop_on) "ON" else "OFF", ls, le, st, used }) catch "";
-    ui.textIn(&ui.fonts.legend, Rect.xywh(inner.x + 6, inner.y + 5, inner.w - 12, 10), info, ui_style.text_dim, .left, false);
+    const modes = [_][]const u8{ "PLAY", "REVERSE", "FLIP EACH", "SWAP PAIRS", "HOLD FIRST" };
+    var buf: [100]u8 = undefined;
+    const info = std.fmt.bufPrint(&buf, " {s}   {d}-{d}   {s}   START {d}   RAM {d}/128   {d:.0} MS{s}", .{ modes[@min(edit, 4)], ls, le, if (!valid) "EMPTY" else if (loop_on) "LOOP" else "ONCE", st, used, @as(f64, @floatFromInt(bytes)) * 1000 / @min(rate, zsr), if (z.len * kr >= 16385) "  TRUNC" else "" }) catch "";
+    if (footer.h > 0) ui.textIn(&ui.fonts.legend, footer, info, ui_style.text_dim, .left, true);
 }
 
 /// Zone list of a keymap: one row per zone (a light that flashes when it
@@ -6078,7 +7115,10 @@ fn drawZoneDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []const u8
         const y = list.y + @as(i32, @intCast(r_i - self.zone_scroll)) * ROW;
         const row = Rect.xywh(list.x, y, list.w, ROW);
         const b = ui.behavior(ui.id(.{ "zrow", ai, r_i }), row, false);
-        if (b.pressed) self.zone_sel = i;
+        if (b.pressed) {
+            self.zone_sel = i;
+            self.zone_follow = false;
+        }
         if (ui.in.right_pressed and row.contains(ui.in.ix(), ui.in.iy()) and !ui_menu.active()) {
             self.zone_sel = i;
             self.zone_ctx = i;
@@ -6092,8 +7132,8 @@ fn drawZoneDisplay(self: *FyRawMachine, ui: *Ui, r: Rect, asset_name: []const u8
         var hi_k: f64 = 0;
         for (0..n) |zz| if (self.zone_row_of[zz] == r_i) {
             fl = @max(fl, self.zone_flash[zz]);
-            lo_k = @min(lo_k, km.zones[zz].lo_key);
-            hi_k = @max(hi_k, km.zones[zz].hi_key);
+            lo_k = @min(lo_k, self.mapped(km, zz).lo_key);
+            hi_k = @max(hi_k, self.mapped(km, zz).hi_key);
         };
         ui.rect(Rect.xywh(row.x + 3, y + 4, 4, 4), if (fl > 0.05) ui_style.vfd.alpha(@intFromFloat(60 + 195 * fl)) else ui_style.vfd.alpha(30));
         const z = km.zones[i];
@@ -6289,23 +7329,25 @@ fn keyName(buf: []u8, key: f64) []const u8 {
 /// Draggable marker bound to control `id`: dragging writes its normalized
 /// target on UI and publishes a control version; audio adopts and smooths it.
 /// The panel knob follows the same UI target.
-fn drawMarker(self: *FyRawMachine, ui: *Ui, area: Rect, id: []const u8, col: ui_style.Color) void {
-    const idx = for (self.desc.controls[0..self.desc.control_count], 0..) |*ctl, i| {
-        if (std.mem.eql(u8, ctl.idSlice(), id)) break i;
-    } else return;
-    const frac = std.math.clamp(@as(f32, self.controlNorm(idx)), 0, 1);
-    const x = area.x + @as(i32, @intFromFloat(@round(frac * @as(f32, @floatFromInt(area.w - 1)))));
-    const wid = ui.id(.{ "marker", idx });
-    const b = ui.behaviorEx(wid, Rect.xywh(x - 4, area.y, 9, area.h), .{ .prio = 1 });
-    if (b.held) {
-        const nf = std.math.clamp((ui.in.mx - @as(f32, @floatFromInt(area.x))) / @as(f32, @floatFromInt(area.w)), 0, 1);
-        self.setControlNorm(idx, nf);
+fn drawMarker(self: *FyRawMachine, ui: *Ui, area: Rect, samples: []const f64, id: []const u8, f: f64, lo: f64, hi: f64, loop: bool, locked: bool) void {
+    const view = self.wave_view;
+    if (f < view.left or f > view.left + view.span) return;
+    const x = view.x(area, f);
+    const col = if (loop) ui_style.mod else ui_style.play;
+    const half = @divFloor(area.h, 2);
+    var hot = false;
+    if (!locked) {
+        const wid = ui.id(.{ "wave-marker", id });
+        const b = ui.behaviorEx(wid, Rect.xywh(x - 4, if (loop) area.y else area.y + half, 9, half), .{ .prio = 1 });
+        if (b.held) {
+            const pos = view.left + view.span * (ui.in.mx - @as(f32, @floatFromInt(area.x))) / @as(f32, @floatFromInt(area.w - 1));
+            applyControlValue(self, id, std.math.clamp(if (self.wave_snap) nearestCrossing(samples, pos) else pos, lo, hi));
+        }
+        hot = ui.isHot(wid) or b.held;
+        if (hot) ui.requestCursor(c.rl.MOUSE_CURSOR_RESIZE_EW, 2);
     }
-    const hot = ui.isHot(wid);
-    if (hot) ui.requestCursor(c.rl.MOUSE_CURSOR_RESIZE_EW, 2);
     ui.rect(Rect.xywh(x, area.y, if (hot) 2 else 1, area.h), col);
-    // Grab tab at the top so the handle reads as draggable.
-    ui.rect(Rect.xywh(x - 3, area.y, 7, 4), col);
+    if (!locked) ui.rect(Rect.xywh(x - 3, if (loop) area.y else area.bottom() - 4, 7, 4), col);
 }
 
 // A/D/S/R shape (segment widths from the knob norms, a fixed sustain
@@ -6817,6 +7859,42 @@ test "FM-86 is polyphonic — a chord sounds all three notes" {
     }
 }
 
+fn drumHit(pitch: f32, control: []const u8, value: f64) ![512]f32 {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/drum2/drum2.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    applyControlValue(inst, control, value);
+    var l: [512]f32 = @splat(0);
+    var r: [512]f32 = @splat(0);
+    uniBlock(mach, &.{uniNote(.note_on, pitch)}, &l, &r);
+    return l;
+}
+
+test "DS-404 transient, shell and air controls change their voices" {
+    const Case = struct { pitch: f32, control: []const u8, low: f64, high: f64 };
+    for ([_]Case{
+        .{ .pitch = 36, .control = "kick-hit", .low = 0, .high = 1 },
+        .{ .pitch = 36, .control = "kick-curve", .low = 0, .high = 1 },
+        .{ .pitch = 38, .control = "snare-crack", .low = 0, .high = 1 },
+        .{ .pitch = 38, .control = "snare-bend", .low = 0, .high = 1 },
+        .{ .pitch = 36, .control = "kick-tick", .low = 0.0015, .high = 0.04 },
+        .{ .pitch = 38, .control = "snare-shell", .low = 0, .high = 1 },
+        .{ .pitch = 42, .control = "hat-air", .low = 0, .high = 1 },
+        .{ .pitch = 46, .control = "hat-air", .low = 0, .high = 1 },
+        .{ .pitch = 45, .control = "tom-click", .low = 0, .high = 0.8 },
+        .{ .pitch = 45, .control = "tom-bend", .low = 0.01, .high = 0.33 },
+    }) |t| {
+        const a = try drumHit(t.pitch, t.control, t.low);
+        const b = try drumHit(t.pitch, t.control, t.high);
+        var delta: f32 = 0;
+        for (a, b) |x, y| {
+            try testing.expect(std.math.isFinite(x) and std.math.isFinite(y));
+            delta += @abs(x - y);
+        }
+        try testing.expect(delta > 0.1);
+    }
+}
+
 test "DS-404 stays finite and bounded under live-style blocks" {
     const inst = try FyRawMachine.create(testing.allocator, "machines/drum2/drum2.fy");
     const mach = inst.machineInterface();
@@ -6930,6 +8008,23 @@ fn fm86ResidualDb(x: []const f32, hz: f64, t0: f64, t1: f64) f64 {
         r += d * d;
     }
     return 10.0 * std.math.log10(r / e + 1e-30);
+}
+
+test "FM-86 chip engines start a fresh quiet carrier without a full-scale attack" {
+    // At low output level even the first 64-sample ramp must stay quiet.
+    // Zeroed attenuation used to start the first block at maximum gain.
+    for ([_]f64{ 1, 2 }) |engine| {
+        const inst = try fm86Patch(&.{ .{ "op1-ol", 45 }, .{ "engine", engine } });
+        defer inst.machineInterface().deinit.?(inst, testing.allocator);
+        var buf: [4096]f32 = undefined;
+        fm86Note(inst, 69, 0.8, 1.0, &buf);
+        var attack: f32 = 0;
+        var body: f32 = 0;
+        for (buf[0..64]) |v| attack = @max(attack, @abs(v));
+        for (buf[512..]) |v| body = @max(body, @abs(v));
+        try testing.expect(body > 0);
+        try testing.expect(attack < 1.5 * body);
+    }
 }
 
 test "FM-86's DX7 engines keep MODERN's level and add the chips' noise" {
@@ -7108,6 +8203,33 @@ fn fyFieldOffset(inst: *FyRawMachine, name: []const u8) !usize {
     return @intCast(@divExact(v, Fy.makeInt(1))); // untag (ints are n << TAG_BITS)
 }
 
+test "SM-24 offers three filter families and retains the old file indices" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/ms20/ms20.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const ci = mach.controlIndex("lpf-mode").?;
+    const ctl = &inst.desc.controls[ci];
+    try testing.expectEqual(@as(usize, 3), ctl.option_count - recallPrefix(ctl));
+    try testing.expectEqual(@as(f32, 4), inst.controlNorm(ci));
+    const mode = try fyFieldOffset(inst, "Ms20VoiceParams.lpf-mode");
+    const knee = try fyFieldOffset(inst, "Ms20VoiceParams.sk-pr") + try fyFieldOffset(inst, "Ms20SkProfile.knee");
+    var events = [_]machine.NoteEvent{
+        .{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = -1, .pitch = 36, .velocity = 0.9 },
+    };
+    for ([_]u8{ 2, 2, 0, 1, 0, 1, 2 }, [_]u8{ 0, 1, 2, 3, 2, 3, 0 }, 0..) |shown, route, i| {
+        try testing.expectEqual(shown, panelOption(ctl, i));
+        applyControlValue(inst, "lpf-mode", @floatFromInt(i));
+        applyControlValue(inst, "resonance", 2);
+        applyControlValue(inst, "hpf-resonance", 2);
+        applyControlValue(inst, "drive", 4);
+        adoptImpl(inst);
+        const energy = try testEnergy(mach, &events, 12);
+        try testing.expect(energy > 0.01 and energy < 32768);
+        try testing.expectEqual(@as(f64, @floatFromInt(route)), inst.readParamF64(mode));
+        try testing.expectEqual(i == 4 or i == 5, inst.readParamF64(knee) > 0);
+    }
+}
+
 test "MS-20 block-prepare derives the LPF, HPF and envelope coefficients in fy" {
     const inst = try FyRawMachine.create(testing.allocator, "machines/ms20/ms20.fy");
     defer inst.machineInterface().deinit.?(inst, testing.allocator);
@@ -7194,6 +8316,39 @@ fn testEnergy(mach: machine.Machine, events: []machine.NoteEvent, blocks: usize)
     return e;
 }
 
+test "Hammerwork Grand layers, pedal contact, sympathetic strings and old projects" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/grand/grand.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const km = &inst.asset_keymap[0];
+    try testing.expectEqual(@as(usize, 228), km.count);
+    try testing.expect(km.pool.len * @sizeOf(f64) < 90_000_000);
+    for (km.zones[0..km.count]) |z| {
+        try testing.expect(z.len <= 49152);
+        try testing.expectEqual(@as(f64, 0), z.mips);
+    }
+    const contact = try fyFieldOffset(inst, "PianoState.lift-on");
+    const blend = try fyFieldOffset(inst, "PianoState.hi-mix");
+    applyControlValue(inst, "gp-pedal", 1);
+    var on = [_]machine.NoteEvent{keymap_test.on(60, 55.0 / 127.0)};
+    var off = [_]machine.NoteEvent{keymap_test.off(60)};
+    _ = try testEnergy(mach, &on, 12);
+    try testing.expect(inst.readStateF64(0, blend) > 0.4 and inst.readStateF64(0, blend) < 0.6);
+    try testing.expect(try testEnergy(mach, &off, 32) > 1);
+    try testing.expectEqual(@as(f64, 0), inst.readStateF64(0, contact));
+    const bank = std.mem.bytesAsSlice(f64, inst.shared_mem);
+    var energy: f64 = 0;
+    for (bank) |v| energy += v * v;
+    try testing.expect(energy > 1e-12);
+    applyControlValue(inst, "gp-pedal", 0);
+    _ = try testEnergy(mach, &.{}, 3);
+    try testing.expectEqual(@as(f64, 1), inst.readStateF64(0, contact));
+    mach.restoreLegacySwitches(.empty);
+    _ = try testEnergy(mach, &.{}, 1);
+    try testing.expectEqual(@as(f64, 0), inst.readParamF64(try fyFieldOffset(inst, "PianoParams.body")));
+    try testing.expectEqual(@as(f64, 0), inst.readParamF64(try fyFieldOffset(inst, "PianoParams.sympathy")));
+}
+
 test "Hammerwork Grand: a struck note rings and the damper stops it" {
     const inst = try FyRawMachine.create(testing.allocator, "machines/grand/grand.fy");
     const mach = inst.machineInterface();
@@ -7212,7 +8367,114 @@ test "Hammerwork Grand: a struck note rings and the damper stops it" {
     try testing.expect(after < 0.001 * struck);
 }
 
-test "Skinwork Kit: every piece of the GM map sounds and stays finite" {
+test "Session Kit display follows simultaneous mapped hits and expires" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/kit/kit.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    var hits = [_]machine.NoteEvent{
+        .{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = 1, .pitch = 35, .velocity = 1 },
+        .{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = 2, .pitch = 42, .velocity = 1 },
+    };
+    inst.requestDisplay();
+    _ = try testEnergy(mach, &hits, 1);
+    inst.requestDisplay();
+    try testing.expectEqual(@as(u16, 1 | (1 << 6)), inst.display().kit_hits);
+    // KitState.extra.pos after piece and the four main head fields.
+    // Neither hit uses the second head. Its 12 left taps must stay in the pool.
+    for (0..2) |v| try testing.expect(inst.readStateF64(v, 5 * @sizeOf(f64)) >= 12);
+    _ = try testEnergy(mach, &.{}, 24);
+    inst.requestDisplay();
+    _ = try testEnergy(mach, &.{}, 1);
+    inst.requestDisplay();
+    try testing.expectEqual(@as(u16, 0), inst.display().kit_hits);
+}
+
+fn checkSessionMap(inst: *FyRawMachine, expected: usize) !void {
+    const km = &inst.asset_keymap[0];
+    try testing.expectEqual(expected, km.count);
+    for ([_]u8{ 36, 37, 38, 40, 41, 42, 44, 45, 46, 48, 49, 51, 53 }) |key| {
+        for (1..128) |vel| {
+            var positions: u8 = 0;
+            var takes: u8 = 0;
+            for (km.zones[0..km.count]) |z| {
+                const v: f64 = @floatFromInt(vel);
+                if (z.lo_key != @as(f64, @floatFromInt(key)) or z.lo_vel > v or v > z.hi_vel) continue;
+                if (takes == 0) takes = @intFromFloat(z.rr_len);
+                try testing.expectEqual(@as(f64, @floatFromInt(takes)), z.rr_len);
+                try testing.expect(z.rr_pos >= 0 and z.rr_pos < z.rr_len and takes <= 5);
+                const bit = @as(u8, 1) << @as(u3, @intFromFloat(z.rr_pos));
+                try testing.expect(positions & bit == 0);
+                positions |= bit;
+            }
+            try testing.expect(takes > 0);
+            try testing.expectEqual(takes, @as(u8, @popCount(positions)));
+        }
+    }
+}
+
+test "Session Kit switches cymbal maps with the preset and restores the funk ride" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/kit/kit.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const Case = struct { preset: []const u8, map: []const u8, count: usize };
+    for ([_]Case{
+        .{ .preset = "jazz", .map = "jazz.sfz", .count = 88 },
+        .{ .preset = "vcsl", .map = "stage.sfz", .count = 73 },
+        .{ .preset = "funk-dry", .map = "funk.sfz", .count = 87 },
+    }) |case| {
+        const index = for (inst.presets.names[0..inst.presets.count], 0..) |*pn, i| {
+            if (std.mem.eql(u8, pn.slice(), case.preset)) break i;
+        } else return error.MissingPreset;
+        mach.apply_preset.?(mach.state, @intCast(index));
+        try testing.expect(std.mem.endsWith(u8, inst.assetPath(0), case.map));
+        try checkSessionMap(inst, case.count);
+        var on = [_]machine.NoteEvent{.{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = 1, .pitch = 51, .velocity = 0.75 }};
+        try testing.expect(try testEnergy(mach, &on, 4) > 0.1);
+    }
+}
+
+test "Session Kit maps the complete factory kit and alternates snare strikes" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/kit/kit.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const km = &inst.asset_keymap[0];
+    try checkSessionMap(inst, 87);
+    try testing.expectEqual(@as(usize, 12), mach.noteLabels().len);
+    try testing.expectEqualStrings("SNARE", mach.noteLabels()[1].labelSlice());
+    // The pair is level matched. Check the actual sample boundaries
+    // selected on successive hits, independent of fine tuning or gain.
+    const end = try fyFieldOffset(inst, "KitState.main") + try fyFieldOffset(inst, "KitHead.end");
+    var on = [_]machine.NoteEvent{.{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = 1, .pitch = 38, .velocity = 0.9 }};
+    for (0..2) |rr| {
+        on[0].note_id = @intCast(rr + 1);
+        try testing.expect(try testEnergy(mach, &on, 4) > 0.1);
+        const expected = for (km.zones[0..km.count]) |z| {
+            if (z.lo_key == 38 and z.hi_vel == 127 and z.rr_pos == @as(f64, @floatFromInt(rr))) break z.start + z.len;
+        } else return error.MissingTake;
+        var found = false;
+        for (0..inst.desc.voices) |i| {
+            if (inst.readStateF64(i, end) == expected) found = true;
+        }
+        try testing.expect(found);
+    }
+}
+
+test "Session Kit pedal chokes a ringing open hat" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/kit/kit.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    var on = [_]machine.NoteEvent{.{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = 1, .pitch = 46, .velocity = 1 }};
+    _ = try testEnergy(mach, &on, 16);
+    const ring = try testEnergy(mach, &.{}, 10);
+    try testing.expect(ring > 0.1);
+    on[0].pitch = 44;
+    on[0].note_id = 2;
+    on[0].velocity = 0.01;
+    _ = try testEnergy(mach, &on, 8);
+    try testing.expect(try testEnergy(mach, &.{}, 10) < ring * 0.1);
+}
+
+test "Session Kit: every piece of the GM map sounds and stays finite" {
     const inst = try FyRawMachine.create(testing.allocator, "machines/kit/kit.fy");
     const mach = inst.machineInterface();
     defer mach.deinit.?(mach.state, testing.allocator);
@@ -7223,6 +8485,231 @@ test "Skinwork Kit: every piece of the GM map sounds and stays finite" {
         const e = try testEnergy(mach, &on, 20);
         try testing.expect(e > 0.5);
     }
+}
+
+test "Fretwire guitar couples distinct transverse waves and keeps both across legato" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    try testing.expectEqual(@as(usize, 2), inst.desc.buffer_count);
+    const planes = try fyFieldOffset(inst, "StringState.planes");
+    const normal = try fyFieldOffset(inst, "StringState.nw");
+    const lateral = try fyFieldOffset(inst, "StringState.side-nw");
+    const angle = try fyFieldOffset(inst, "StringState.angle");
+    var on = [_]machine.NoteEvent{keymap_test.on(60, 0.8)};
+    applyControlValue(inst, "gt-planes", 1);
+    try testing.expect(try testEnergy(mach, &on, 4) > 0);
+    const v = for (0..inst.regionCount()) |i| {
+        if (inst.voice_gate[i]) break i;
+    } else return error.NoActiveVoice;
+    try testing.expect(inst.buffer_mem[0][v].ptr != inst.buffer_mem[1][v].ptr);
+    try testing.expectEqual(inst.buffer_mem[0][v].len, inst.buffer_mem[1][v].len);
+    const strike = inst.readStateF64(v, angle);
+    var a: f64 = 0;
+    var b: f64 = 0;
+    var ab: f64 = 0;
+    for (0..100) |_| {
+        _ = try testEnergy(mach, &.{}, 1);
+        const x = inst.readStateF64(v, normal);
+        const y = inst.readStateF64(v, lateral);
+        a += x * x;
+        b += y * y;
+        ab += x * y;
+    }
+    // Both components ring, and the lateral component isn't a scaled copy.
+    try testing.expect(a > 0 and b > 0 and ab * ab < 0.99 * a * b);
+    applyControlValue(inst, "gt-planes", 0.25);
+    var hammer = [_]machine.NoteEvent{keymap_test.on(62, 0.7)};
+    _ = try testEnergy(mach, &hammer, 8);
+    try testing.expectEqual(@as(f32, 62), inst.voice_pitch[v]);
+    try testing.expectEqual(strike, inst.readStateF64(v, angle));
+    try testing.expectEqual(@as(f64, 1), inst.readStateF64(v, planes));
+    applyControlValue(inst, "gt-planes", 0);
+    _ = try testEnergy(mach, &.{}, 2);
+    try testing.expectEqual(@as(f64, 0), inst.readStateF64(v, planes));
+    applyControlValue(inst, "gt-planes", 1);
+    _ = try testEnergy(mach, &.{}, 2);
+    try testing.expectEqual(@as(f64, 0), inst.readStateF64(v, planes));
+    var off = [_]machine.NoteEvent{keymap_test.off(62)};
+    _ = try testEnergy(mach, &off, 180);
+    try testing.expectEqual(@as(f64, 0), try testEnergy(mach, &.{}, 8));
+}
+
+test "Fretwire guitar keeps a bent note on the stopped string across open B" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const string = try fyFieldOffset(inst, "StringState.si");
+    const hz = try fyFieldOffset(inst, "StringState.hz");
+    const tap = try fyFieldOffset(inst, "StringState.pn1");
+    applyControlValue(inst, "gt-hand", 0);
+    applyControlValue(inst, "gt-humanize", 0.75);
+    for ([_]u8{ 0, 1, 2 }) |motion| {
+        mach.reset(mach.state);
+        applyControlValue(inst, "gt-motion", @floatFromInt(motion));
+        var on = [_]machine.NoteEvent{.{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = 17, .pitch = 58, .velocity = 0.85 }};
+        try testing.expect(try testEnergy(mach, &on, 6) > 0);
+        const voice = for (0..inst.regionCount()) |i| {
+            if (inst.voice_note_id[i] == 17) break i;
+        } else return error.NoActiveVoice;
+        try testing.expectEqual(@as(f64, 3), inst.readStateF64(voice, string));
+        const start = inst.readStateF64(voice, hz);
+        const before = inst.readStateF64(voice, tap);
+        var up = [_]machine.NoteEvent{.{ .sample_offset = 0, .kind = .expression, .channel = 0, .note_id = 17, .pitch = 60, .velocity = 0, .slide = 0.6 }};
+        try testing.expect(try testEnergy(mach, &up, 12) > 0);
+        const target = inst.readStateF64(voice, hz);
+        try testing.expectApproxEqAbs(@as(f64, 261.626), target, 0.01);
+        try testing.expectEqual(@as(f64, if (motion == 2) 4 else 3), inst.readStateF64(voice, string));
+        if (motion != 2) try testing.expectApproxEqAbs(before * start / target, inst.readStateF64(voice, tap), 0.001);
+    }
+}
+
+test "Fretwire ukulele strums high G first and cancels early releases" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    applyControlValue(inst, "gt-body", 4);
+    applyControlValue(inst, "gt-fund", 0.6);
+    applyControlValue(inst, "gt-strum", 10);
+    var a = [_]machine.NoteEvent{keymap_test.on(69, 0.9)};
+    var off = [_]machine.NoteEvent{keymap_test.off(69)};
+    // A is last on a downstroke, 30 ms after G.
+    try testing.expectEqual(@as(f64, 0), try testEnergy(mach, &a, 2));
+    try testing.expectEqual(@as(f64, 0), try testEnergy(mach, &off, 12));
+    mach.reset(mach.state);
+    var g = [_]machine.NoteEvent{keymap_test.on(67, 0.9)};
+    try testing.expect(try testEnergy(mach, &g, 1) > 0);
+    mach.reset(mach.state);
+    applyControlValue(inst, "gt-strum", -10);
+    try testing.expectEqual(@as(f64, 0), try testEnergy(mach, &g, 4));
+    try testing.expect(try testEnergy(mach, &.{}, 5) > 0);
+}
+
+test "Fretwire guitar restores standard tuning after high-G ukulele" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const open = try fyFieldOffset(inst, "StringParams.o1");
+    const count = try fyFieldOffset(inst, "StringParams.n-str");
+    const gain = try fyFieldOffset(inst, "StringParams.out-g");
+    const base = try fyFieldOffset(inst, "StringParams.body-base");
+    _ = try testEnergy(mach, &.{}, 1);
+    var standard: [6]f64 = undefined;
+    for (&standard, 0..) |*hz, i| hz.* = inst.readParamF64(open + 8 * i);
+    const original_gain = inst.readParamF64(gain);
+    applyControlValue(inst, "gt-body", 4);
+    applyControlValue(inst, "gt-flex", 0.6);
+    applyControlValue(inst, "gt-humanize", 0.6);
+    applyControlValue(inst, "gt-air", 1);
+    applyControlValue(inst, "gt-vol", 0);
+    applyControlValue(inst, "gt-symp", 0.3);
+    var chord = [_]machine.NoteEvent{ keymap_test.on(60, 0.8), keymap_test.on(64, 0.7), keymap_test.on(67, 0.9), keymap_test.on(69, 0.7) };
+    try testing.expect(try testEnergy(mach, &chord, 80) > 0);
+    try testing.expectEqual(@as(f64, 4), inst.readParamF64(count));
+    try testing.expectEqual(@as(f64, 3), inst.readParamF64(base));
+    for ([_]f64{ 261.626, 329.628, 391.995, 440 }, 0..) |hz, i| {
+        try testing.expectApproxEqAbs(hz, inst.readParamF64(open + 8 * i), 0.001);
+    }
+    applyControlValue(inst, "gt-body", 3);
+    _ = try testEnergy(mach, &.{}, 12);
+    try testing.expectEqual(@as(f64, 6), inst.readParamF64(count));
+    try testing.expectEqual(@as(f64, 0), inst.readParamF64(base));
+    try testing.expectEqual(original_gain, inst.readParamF64(gain));
+    for (standard, 0..) |hz, i| try testing.expectEqual(hz, inst.readParamF64(open + 8 * i));
+}
+
+test "Fretwire held finger vibrato stays small, delayed and off open strings" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/bass/bass.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const bend = try fyFieldOffset(inst, "StringState.bend");
+    applyControlValue(inst, "bs-humanize", 1);
+    applyControlValue(inst, "bs-fretless", 1);
+    applyControlValue(inst, "bs-slap-at", 105);
+    applyControlValue(inst, "bs-buzz", 1);
+    for ([_]u8{ 28, 43 }) |key| {
+        mach.reset(mach.state);
+        var on = [_]machine.NoteEvent{keymap_test.on(key, 1)};
+        try testing.expect(try testEnergy(mach, &on, 14) > 0);
+        const voice = for (0..inst.regionCount()) |i| {
+            if (inst.voice_gate[i]) break i;
+        } else return error.NoActiveVoice;
+        try testing.expectEqual(@as(f64, 0), inst.readStateF64(voice, bend));
+        try testing.expectEqual(@as(f64, 1), inst.readStateF64(voice, try fyFieldOffset(inst, "StringState.board")));
+        try testing.expectEqual(@as(f64, 0), inst.readStateF64(voice, try fyFieldOffset(inst, "StringState.accent")));
+        var low: f64 = 0;
+        var high: f64 = 0;
+        for (0..120) |_| {
+            _ = try testEnergy(mach, &.{}, 1);
+            const cents = inst.readStateF64(voice, bend);
+            try testing.expect(@abs(cents) <= 1.7);
+            low = @min(low, cents);
+            high = @max(high, cents);
+        }
+        if (key == 28) {
+            try testing.expect(low == 0 and high == 0);
+        } else {
+            try testing.expect(low < -0.3 and high > 0.3);
+        }
+    }
+}
+
+test "Fretwire bass switches articulation on fresh attacks at the velocity threshold" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/bass/bass.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const active = struct {
+        fn voice(m: *FyRawMachine) !usize {
+            for (0..m.regionCount()) |i| if (m.voice_gate[i]) return i;
+            return error.NoActiveVoice;
+        }
+    }.voice;
+    const accent = try fyFieldOffset(inst, "StringState.accent");
+    const drive = try fyFieldOffset(inst, "StringState.tg");
+    const shape = try fyFieldOffset(inst, "StringState.shp");
+    applyControlValue(inst, "bs-slap-at", 105);
+    applyControlValue(inst, "bs-hand", 1.5);
+    var soft = [_]machine.NoteEvent{keymap_test.on(28, 104.0 / 127.0)};
+    try testing.expect(try testEnergy(mach, &soft, 10) > 0);
+    try testing.expectEqual(@as(f64, 0), inst.readStateF64(try active(inst), accent));
+    var hammer = [_]machine.NoteEvent{keymap_test.on(30, 1)};
+    _ = try testEnergy(mach, &hammer, 1);
+    try testing.expectEqual(@as(f32, 30), inst.voice_pitch[try active(inst)]);
+    try testing.expectEqual(@as(f64, 0), inst.readStateF64(try active(inst), accent));
+
+    mach.reset(mach.state);
+    var thumb = [_]machine.NoteEvent{keymap_test.on(28, 105.0 / 127.0)};
+    try testing.expect(try testEnergy(mach, &thumb, 8) > 0);
+    try testing.expectEqual(@as(f64, 1), inst.readStateF64(try active(inst), accent));
+    try testing.expect(inst.readStateF64(try active(inst), drive) > 1);
+    applyControlValue(inst, "bs-slap-at", 127);
+    _ = try testEnergy(mach, &.{}, 2);
+    try testing.expectEqual(@as(f64, 1), inst.readStateF64(try active(inst), accent));
+
+    mach.reset(mach.state);
+    var pop = [_]machine.NoteEvent{keymap_test.on(40, 1)};
+    try testing.expect(try testEnergy(mach, &pop, 8) > 0);
+    try testing.expectEqual(@as(f64, 1), inst.readStateF64(try active(inst), accent));
+    try testing.expectEqual(@as(f64, 1), inst.readStateF64(try active(inst), shape));
+    try testing.expectEqual(@as(f64, 1), inst.readStateF64(try active(inst), drive));
+
+    // The four frets see different returning waves. All should move,
+    // with finite output through the attack, decay and release.
+    const travel = try fyFieldOffset(inst, "StringState.travel");
+    const voice = try active(inst);
+    var previous: f64 = 0;
+    for (0..4) |i| {
+        const displacement = inst.readStateF64(voice, travel + i * @sizeOf(f64));
+        try testing.expect(std.math.isFinite(displacement));
+        try testing.expect(displacement != 0 and displacement != previous);
+        previous = displacement;
+    }
+    try testing.expect(inst.readStateF64(voice, try fyFieldOffset(inst, "StringState.contact")) > 0);
+    _ = try testEnergy(mach, &.{}, 64);
+    var off = [_]machine.NoteEvent{keymap_test.off(40)};
+    // Give the shared body 0.75 seconds to finish ringing.
+    _ = try testEnergy(mach, &off, 141);
+    try testing.expectEqual(@as(f64, 0), try testEnergy(mach, &.{}, 8));
 }
 
 test "raw DSP2 voice machine with a buffer: one ring per voice" {
@@ -7730,6 +9217,20 @@ fn energyIn(out: [2][]f32, from: usize, to: usize) f64 {
     return e;
 }
 
+test "verb BLOOM spreads the attack without starving the hall tail" {
+    var onset: [2]f64 = undefined;
+    var total: [2]f64 = undefined;
+    for (0..2) |i| {
+        const sets = [_]ParamSet{ .{ "verb-bloom", @floatFromInt(i) }, .{ "verb-mix", 1 }, .{ "verb-mod", 0 } };
+        const out = try renderEffectImpulse("machines/verb2/verb2.fy", &sets, 1, 1, 96_000);
+        defer for (out) |o| testing.allocator.free(o);
+        onset[i] = energyIn(out, 0, 3_600);
+        total[i] = energyIn(out, 0, 96_000);
+    }
+    try testing.expect(onset[1] < onset[0] * 0.7);
+    try testing.expect(total[1] > total[0] * 0.7 and total[1] < total[0] * 1.3);
+}
+
 test "verb DECAY is in seconds for every algorithm" {
     // 60 dB per DECAY seconds is 20 dB (x100 in energy) per third of it:
     // compare two windows a third of DECAY apart, well into the tail.
@@ -7842,7 +9343,8 @@ test "verb: sweeping SIZE and DECAY while it rings stays finite and bounded" {
         mach.set_param.?(mach.state, "verb-size", 1.0 + 0.5 * @sin(t * 0.05));
         mach.set_param.?(mach.state, "verb-decay", 20 + 19 * @sin(t * 0.031));
         mach.set_param.?(mach.state, "verb-predelay", 0.12 + 0.12 * @sin(t * 0.07));
-        mach.set_param.?(mach.state, "verb-dens", @floor(@mod(t / 37, 2)));
+        mach.set_param.?(mach.state, "verb-dens", @floor(@mod(t / 37, 3)));
+        mach.set_param.?(mach.state, "verb-bloom", 0.5 + 0.5 * @sin(t * 0.02));
         testRender(mach, &ctx, &l, &r);
         for (l, r) |sl, sr| {
             try testing.expect(std.math.isFinite(sl) and std.math.isFinite(sr));
@@ -7883,13 +9385,13 @@ fn schroederT60(xs: []const f32, sr: f64) f64 {
 
 test "verb: VELVET scatters the hall's echoes and keeps its decay" {
     const n = 48_000 * 3;
-    var densities: [2]f64 = undefined;
-    var t60s: [2]f64 = undefined;
-    for (0..2) |d| {
+    var densities: [3]f64 = undefined;
+    var t60s: [3]f64 = undefined;
+    for (0..3) |d| {
         // No input diffusion: the tank's own density is what shows.
         const sets = [_]ParamSet{
-            .{ "verb-algo", 2 },   .{ "verb-diff", 0 },     .{ "verb-mix", 1 },
-            .{ "verb-decay", 2 },  .{ "verb-predelay", 0.001 }, .{ "verb-mod", 0 },
+            .{ "verb-algo", 2 },                .{ "verb-diff", 0 },         .{ "verb-mix", 1 },
+            .{ "verb-decay", 2 },               .{ "verb-predelay", 0.001 }, .{ "verb-mod", 0 },
             .{ "verb-dens", @floatFromInt(d) },
         };
         const out = try renderEffectImpulse("machines/verb2/verb2.fy", &sets, 1, 1, n);
@@ -7905,6 +9407,8 @@ test "verb: VELVET scatters the hall's echoes and keeps its decay" {
     // Measured: CLASSIC 0.24 there (separate echoes), VELVET 0.92.
     try testing.expect(densities[0] < 0.5);
     try testing.expect(densities[1] > 0.8);
+    try testing.expect(densities[2] > 0.8);
+    try testing.expect(@abs(t60s[2] / t60s[1] - 1) < 0.05);
     // The scattering delays are counted in the loop gains: the decay
     // moves 3.5% [the paper's modal spread], under the 5% JND.
     try testing.expect(@abs(t60s[1] / t60s[0] - 1) < 0.1);
@@ -7956,6 +9460,41 @@ test "raw DSP2 reverb machine: wide decorrelated tail" {
     try testing.expect(tail_l > 0.5); // the tank rings well past the impulse
     try testing.expect(tail_r > 0.5);
     try testing.expect(lr_diff > 0.1 * tail_l); // channels are decorrelated
+}
+
+test "deesser leaves low tones and links high-band attenuation" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/deesser/deesser.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const block = 512;
+    var left: [block]f32 = undefined;
+    var right: [block]f32 = undefined;
+    const inputs = [_][*]const f32{ &left, &right };
+    var ctx = std.mem.zeroes(machine.MachineCtx);
+    ctx.sample_rate = 48_000;
+    ctx.block_size = block;
+    ctx.audio_in = @ptrCast(&inputs[0]);
+    ctx.audio_in_count = 2;
+    var l: [block]f32 = undefined;
+    var r: [block]f32 = undefined;
+    for ([_]f64{ 375, 12000 }) |freq| {
+        for (0..block) |i| {
+            left[i] = @floatCast(0.25 * @sin(2 * std.math.pi * freq * @as(f64, @floatFromInt(i)) / 48000));
+            right[i] = left[i] * 0.125;
+        }
+        for (0..6) |_| testRender(mach, &ctx, &l, &r);
+        var energy: f64 = 0;
+        for (l, r) |x, y| {
+            try testing.expectApproxEqAbs(x * 0.125, y, 0.00001);
+            energy += x * x;
+        }
+        const ratio = @sqrt(energy / (block * 0.25 * 0.25 / 2));
+        if (freq < 1000) {
+            try testing.expectApproxEqAbs(@as(f64, 1), ratio, 0.001);
+        } else {
+            try testing.expect(ratio > 0.35 and ratio < 0.65);
+        }
+    }
 }
 
 test "raw DSP2 compressor machine: stereo-linked gain" {
@@ -8064,10 +9603,46 @@ test "limiter2: a transient over the ceiling is ramped down in the lookahead, no
     try testing.expect(max_step < 0.01);
 }
 
+test "Verb, C-Beam, Juniper, Profit-5, Juno, chorus and Passenger restore missing switches with legacy sound and honor explicit settings" {
+    for ([_]struct { []const u8, []const u8, []const u8, f64 }{
+        .{ "machines/verb2/verb2.fy", "verb-dens", "VerbParams.dens", 2 },
+        .{ "machines/verb2/verb2.fy", "verb-algo", "VerbParams.algo", 2 },
+        .{ "machines/cs80/cs80.fy", "cb-board", "CbParams.board", 1 },
+        .{ "machines/jp8/jp8.fy", "jp-model", "JpParams.model", 1 },
+        .{ "machines/profit5/profit5.fy", "p5-ftype", "P5Params.ftype", 3 },
+        .{ "machines/cream/cream.fy", "cr-vco", "CreamParams.analog", 1 },
+        .{ "machines/cream/cream.fy", "cr-ladder", "CreamParams.sweet", 1 },
+        .{ "machines/juno2/juno2.fy", "jn-model", "JunoParams.model", 2 },
+        .{ "machines/chorus2/chorus2.fy", "chorus-lpf", "ChorusParams.lpf", 1 },
+    }) |case| {
+        const inst = try FyRawMachine.create(testing.allocator, case[0]);
+        const mach = inst.machineInterface();
+        defer mach.deinit.?(mach.state, testing.allocator);
+        const offset = try fyFieldOffset(inst, case[2]);
+        inst.syncRawParams(48_000, 120);
+        try testing.expectEqual(case[3], inst.readParamF64(offset));
+        try testing.expectEqual(@as(f64, 0), machine.Machine.savedDefault(case[1], case[3]));
+        const saved = try std.json.parseFromSlice(std.json.Value, testing.allocator, "{\"params\":{\"jn-model\":2,\"chorus-lpf\":1,\"cr-vco\":1,\"cr-ladder\":1,\"p5-ftype\":3,\"jp-model\":1,\"cb-board\":1,\"verb-dens\":2,\"verb-algo\":2}}", .{});
+        defer saved.deinit();
+        mach.restoreLegacySwitches(saved.value.object);
+        adoptImpl(inst);
+        inst.syncRawParams(48_000, 120);
+        try testing.expectEqual(case[3], inst.readParamF64(offset));
+        mach.restoreLegacySwitches(.empty);
+        adoptImpl(inst);
+        inst.syncRawParams(48_000, 120);
+        try testing.expectEqual(@as(f64, 0), inst.readParamF64(offset));
+    }
+}
+
 test "raw DSP2 chorus machine: inverted-LFO stereo spread" {
     const inst = try FyRawMachine.create(testing.allocator, "machines/chorus2/chorus2.fy");
     const mach = inst.machineInterface();
     defer mach.deinit.?(mach.state, testing.allocator);
+
+    inst.syncRawParams(48_000, 120);
+    const tone = try fyFieldOffset(inst, "ChorusParams.tone-a");
+    try testing.expectApproxEqAbs(@as(f64, 0.61803398875), inst.readParamF64(tone), 0.00001);
 
     // Mono tone in: with SPREAD = 1 the two channels' modulated taps run
     // mirrored LFOs, so the wet outputs must differ; the difference is
@@ -8109,6 +9684,83 @@ test "raw DSP2 chorus machine: inverted-LFO stereo spread" {
     }
     try testing.expect(energy > 1.0);
     try testing.expect(lr_diff > 0.02 * energy);
+}
+
+test "Ju-Know IR3109 starts without a DCO and stays bounded across the cutoff range" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/juno2/juno2.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    inst.syncRawParams(48_000, 120);
+    const model = try fyFieldOffset(inst, "JunoParams.model");
+    try testing.expectEqual(@as(f64, 2), inst.readParamF64(model));
+
+    applyControlValue(inst, "jn-saw", 0);
+    applyControlValue(inst, "jn-env", 0);
+    applyControlValue(inst, "jn-sus", 1);
+    applyControlValue(inst, "jn-cutoff", 1000);
+    applyControlValue(inst, "jn-res", 1);
+    adoptImpl(inst);
+    var events = [_]machine.NoteEvent{
+        .{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = 1, .pitch = 60, .velocity = 0.9 },
+    };
+    _ = try testEnergy(mach, &events, 64);
+    try testing.expectEqual(@as(f64, 2), inst.readParamF64(model));
+    const ringing = try testEnergy(mach, events[0..0], 16);
+    try testing.expect(ringing > 1 and ringing < 8192);
+
+    // Check pitch over 100 ms of steady oscillation with no oscillator input.
+    var ctx = std.mem.zeroes(machine.MachineCtx);
+    ctx.sample_rate = 48_000;
+    ctx.block_size = 240;
+    var l: [240]f32 = @splat(0);
+    var r: [240]f32 = @splat(0);
+    var prev: f32 = 0;
+    var crossings: usize = 0;
+    for (0..20) |_| {
+        testRender(mach, &ctx, &l, &r);
+        for (l) |sample| {
+            if (prev <= 0 and sample > 0) crossings += 1;
+            prev = sample;
+        }
+    }
+    try testing.expect(crossings >= 99 and crossings <= 101);
+
+    applyControlValue(inst, "jn-saw", 1);
+    applyControlValue(inst, "jn-pulse", 1);
+    applyControlValue(inst, "jn-sub", 1);
+    for ([_]f64{ 30, 12000, 200, 16000, 500 }) |cutoff| {
+        applyControlValue(inst, "jn-cutoff", cutoff);
+        adoptImpl(inst);
+        const energy = try testEnergy(mach, events[0..0], 32);
+        try testing.expect(energy > 0.01 and energy < 32768);
+    }
+    applyControlValue(inst, "jn-model", 1);
+    adoptImpl(inst);
+    try testing.expect(try testEnergy(mach, events[0..0], 4) > 0.01);
+    try testing.expectEqual(@as(f64, 1), inst.readParamF64(model));
+}
+
+test "Ju-Know defaults to the original voice and COLOR spreads phase and AGE timing" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/juno2/juno2.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    inst.syncRawParams(48_000, 120);
+    try testing.expectEqual(@as(f64, 0), inst.readParamF64(try fyFieldOffset(inst, "JunoParams.color")));
+
+    applyControlValue(inst, "jn-color", 1);
+    applyControlValue(inst, "jn-age", 1);
+    applyControlValue(inst, "jn-pulse", 1);
+    applyControlValue(inst, "jn-atk", 0.1);
+    adoptImpl(inst);
+    var events = [_]machine.NoteEvent{
+        .{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = 1, .pitch = 60, .velocity = 0.9 },
+        .{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = 2, .pitch = 60, .velocity = 0.9 },
+    };
+    try testing.expect(try testEnergy(mach, &events, 4) > 0.01);
+    const phase = try fyFieldOffset(inst, "JunoState.phase");
+    const level = try fyFieldOffset(inst, "JunoState.env") + try fyFieldOffset(inst, "EnvRc.level");
+    try testing.expect(@abs(inst.readStateF64(0, phase) - inst.readStateF64(1, phase)) > 0.1);
+    try testing.expect(@abs(inst.readStateF64(0, level) - inst.readStateF64(1, level)) > 0.0001);
 }
 
 test "raw DSP2 juno machine: polyphonic chord through the voice pool" {
@@ -8550,6 +10202,51 @@ test "sampler keymap: a folder of note-named samples maps by key, pitch follows 
     try testing.expectApproxEqRel(@as(f64, 440.0), T.freq(out[2048..]), 0.01);
 }
 
+test "sampler viewport, snap and key slices publish the playing pool position" {
+    var view = WaveView{};
+    view.window(0.75, 0.25, 0, 48000);
+    try testing.expectEqual(@as(f64, 0.5625), view.left);
+    view.window(0, 1, 100, 48000);
+    try testing.expectEqual(@as(f64, 0.75), view.left);
+    try testing.expectEqual(@as(f64, 0.5), nearestCrossing(&.{ -1, -1, 1, 1 }, 0.25));
+    const T = keymap_test;
+    const a = testing.allocator;
+    const inst = try FyRawMachine.create(a, "machines/sampler/sampler.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, a);
+    applyControlValue(inst, "smp-slices", 4);
+    applyControlValue(inst, "smp-stop", 0.5);
+    applyControlValue(inst, "smp-loop", 2);
+    const z = inst.asset_keymap[0].zones[0];
+    var ev = [_]machine.NoteEvent{T.on(61, 1)};
+    var out: [512 * 16]f32 = undefined;
+    inst.requestDisplay();
+    T.play(inst, &ev, 1, &out);
+    inst.requestDisplay();
+    try testing.expectApproxEqAbs(z.start + z.len / 8 + 512, inst.display().heads[0], 1.0);
+    T.play(inst, &.{}, 16, &out);
+    try testing.expect(T.rms(out[15 * 512 ..]) < 0.0001);
+}
+
+test "sampler crossfades survive repeated wraps on all clocks" {
+    const T = keymap_test;
+    const a = testing.allocator;
+    for (0..3) |clock| {
+        const inst = try FyRawMachine.create(a, "machines/sampler/sampler.fy");
+        const mach = inst.machineInterface();
+        defer mach.deinit.?(mach.state, a);
+        applyControlValue(inst, "smp-engine", @floatFromInt(clock));
+        applyControlValue(inst, "smp-loop", 2);
+        applyControlValue(inst, "smp-loop-end", 0.05);
+        applyControlValue(inst, "smp-xfade", 0.02);
+        var ev = [_]machine.NoteEvent{T.on(57, 1)};
+        var out: [512 * 24]f32 = undefined;
+        T.play(inst, &ev, 24, &out);
+        try testing.expect(T.rms(out[512 * 20 ..]) > 0.01);
+        for (out) |x| try testing.expect(std.math.isFinite(x) and @abs(x) < 2);
+    }
+}
+
 test "sampler keymap: smpl root and loop hold a note past the sample's end" {
     const T = keymap_test;
     const a = testing.allocator;
@@ -8823,6 +10520,33 @@ test "sampler keymap: swapping to a smaller keymap mid-note doesn't read the old
     // and the new map plays
     T.play(inst, &ev, 4, &after);
     try testing.expect(T.rms(&after) > 0.01);
+}
+
+test "unfairlight edits stay in RAM and only affect the selected segments" {
+    const T = keymap_test;
+    const a = testing.allocator;
+    var dry: [4096]f32 = undefined;
+    for (0..5) |edit| {
+        for (0..800) |idx| {
+            const j: i32 = @intCast(idx);
+            const addr = segmentAddress(edit, j, 128, 710);
+            if (j < 128 or j >= 710) try testing.expectEqual(j, addr) else try testing.expect(addr >= 128 and addr < 710);
+        }
+        const inst = try FyRawMachine.create(a, "machines/unfairlight/unfairlight.fy");
+        const mach = inst.machineInterface();
+        defer mach.deinit.?(mach.state, a);
+        applyControlValue(inst, "cmi-edit", @floatFromInt(edit));
+        applyControlValue(inst, "cmi-loop-start", 4);
+        applyControlValue(inst, "cmi-loop-end", 9);
+        var ev = [_]machine.NoteEvent{T.on(57, 1)};
+        var out: [4096]f32 = undefined;
+        T.play(inst, &ev, 8, &out);
+        if (edit == 0) dry = out else {
+            try testing.expectEqualSlices(f32, dry[0..960], out[0..960]);
+            try testing.expect(!std.mem.eql(f32, dry[1536..2560], out[1536..2560]));
+            for (out) |x| try testing.expect(std.math.isFinite(x));
+        }
+    }
 }
 
 test "unfairlight: 16 KB of voice RAM at RATE, segment loops, in tune on the card's clock" {
@@ -9817,6 +11541,101 @@ test "unison: SPREAD widens the stack, at 0 it stays centred, the level holds" {
     }
 }
 
+fn passengerAttack(body: f64, depth: f64, velocity: f32, analog: bool) ![512]f32 {
+    return passengerAttackAt(body, depth, velocity, analog, false, 0.45, 0.35);
+}
+
+test "Passenger oscillator spread preserves the center including stacked voices" {
+    for ([_]u8{ 1, 3 }) |count| {
+        var dry: [512]f32 = undefined;
+        for ([_]f64{ 0, 1 }) |spread| {
+            const inst = try FyRawMachine.create(testing.allocator, "machines/cream/cream.fy");
+            const mach = inst.machineInterface();
+            defer mach.deinit.?(mach.state, testing.allocator);
+            const u = mach.unison.?;
+            u.setCount(count);
+            u.setSpread(0);
+            applyControlValue(inst, "cr-spread", spread);
+            applyControlValue(inst, "cr-osc3-mode", 1);
+            applyControlValue(inst, "cr-lvl3", 0.3);
+            var l: [512]f32 = @splat(0);
+            var r: [512]f32 = @splat(0);
+            uniBlock(mach, &.{uniNote(.note_on, 48)}, &l, &r);
+            if (spread == 0) dry = l;
+            var width: f32 = 0;
+            for (l, r, dry) |a, b, mid| {
+                try testing.expectApproxEqAbs(mid, (a + b) * 0.5, 0.000001);
+                width = @max(width, @abs(a - b));
+            }
+            try testing.expect(if (spread == 0) width == 0 else width > 0.001);
+        }
+    }
+}
+
+fn passengerAttackAt(body: f64, depth: f64, velocity: f32, analog: bool, sweet: bool, drive: f64, emphasis: f64) ![512]f32 {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/cream/cream.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    applyControlValue(inst, "cr-body", body);
+    applyControlValue(inst, "cr-vel", depth);
+    applyControlValue(inst, "cr-vco", if (analog) 1 else 0);
+    applyControlValue(inst, "cr-ladder", if (sweet) 1 else 0);
+    applyControlValue(inst, "cr-drive", drive);
+    applyControlValue(inst, "cr-emphasis", emphasis);
+    var note = uniNote(.note_on, 48);
+    note.velocity = velocity;
+    var l: [512]f32 = @splat(0);
+    var r: [512]f32 = @splat(0);
+    uniBlock(mach, &.{note}, &l, &r);
+    return l;
+}
+
+test "Passenger sweet ladder changes quiet drive but preserves hot drive and oscillation" {
+    for ([_][2]f64{ .{ 0.15, 0.6 }, .{ 0.8, 0.6 }, .{ 0.15, 1.05 } }, 0..) |setting, i| {
+        const standard = try passengerAttackAt(0, 0, 1, true, false, setting[0], setting[1]);
+        const sweet = try passengerAttackAt(0, 0, 1, true, true, setting[0], setting[1]);
+        var delta: f32 = 0;
+        for (standard, sweet) |x, y| {
+            try testing.expect(std.math.isFinite(y));
+            delta += @abs(x - y);
+        }
+        if (i == 0) {
+            try testing.expect(delta > 0.1);
+        } else {
+            try testing.expectEqualSlices(f32, &standard, &sweet);
+        }
+    }
+}
+
+test "Passenger velocity scales the contour only below full velocity and BODY colors the mix" {
+    const plain = try passengerAttack(0, 0, 1, false);
+    const hard = try passengerAttack(0, 1, 1, false);
+    try testing.expectEqualSlices(f32, &plain, &hard);
+    const soft = try passengerAttack(0, 0, 0.4, false);
+    const sensitive = try passengerAttack(0, 1, 0.4, false);
+    const hot = try passengerAttack(1, 0, 1, false);
+    var contour_diff: f32 = 0;
+    var body_diff: f32 = 0;
+    for (plain, soft, sensitive, hot) |a, b, sens, d| {
+        contour_diff += @abs(b - sens);
+        body_diff += @abs(a - d);
+        try testing.expect(std.math.isFinite(d));
+    }
+    try testing.expect(contour_diff > 0.1);
+    try testing.expect(body_diff > 0.1);
+}
+
+test "Passenger analog oscillators change the dry attack without BODY or velocity modulation" {
+    const classic = try passengerAttack(0, 0, 1, false);
+    const analog = try passengerAttack(0, 0, 1, true);
+    var difference: f32 = 0;
+    for (classic, analog) |x, y| {
+        try testing.expect(std.math.isFinite(y));
+        difference += @abs(x - y);
+    }
+    try testing.expect(difference > 0.1);
+}
+
 test "unison: a mono machine plays its clones as one voice, legato and all" {
     const inst = try FyRawMachine.create(testing.allocator, "machines/cream/cream.fy");
     const mach = inst.machineInterface();
@@ -10693,4 +12512,579 @@ test "realtime: raw render and adoption leave interpreter TLS untouched" {
     renderImpl(inst, &ctx, &l, &r);
     try testing.expectEqual(@as(usize, 0), Fy.Builtins.fyPtr);
     for (l, r) |x, y| try testing.expect(std.math.isFinite(x) and std.math.isFinite(y));
+}
+
+test "Concoction LFO sync uses beats for short divisions and preserves Hz mode" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/concoction/concoction.fy");
+    defer inst.machineInterface().deinit.?(inst, testing.allocator);
+    const first = try fyFieldOffset(inst, "ConcoctionParams.l1-inc");
+    const second = try fyFieldOffset(inst, "ConcoctionParams.l2-inc");
+    applyControlValue(inst, "cn-l1-sync", 7);
+    applyControlValue(inst, "cn-l2-sync", 8);
+    adoptImpl(inst);
+    for ([_]f64{ 90, 120 }) |tempo| {
+        inst.syncRawParams(48_000, tempo);
+        const beats = tempo / 60 * 32 / 48_000;
+        try testing.expectApproxEqAbs(beats / 0.25, inst.readParamF64(first), 1e-10);
+        try testing.expectApproxEqAbs(beats / 0.125, inst.readParamF64(second), 1e-10);
+    }
+    applyControlValue(inst, "cn-l1-sync", 0);
+    adoptImpl(inst);
+    inst.syncRawParams(48_000, 90);
+    try testing.expectApproxEqAbs(@as(f64, 2 * 32.0 / 48_000.0), inst.readParamF64(first), 1e-8);
+}
+
+test "Prism neutral, moving stereo and mono compatibility" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/prism/prism.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    var x: [8192]f32 = undefined;
+    var y: [8192]f32 = undefined;
+    var l: [8192]f32 = undefined;
+    var r: [8192]f32 = undefined;
+    for (&x, &y, 0..) |*a, *b, i| {
+        a.* = @sin(@as(f32, @floatFromInt(i)) * 0.11) * 0.25;
+        b.* = @cos(@as(f32, @floatFromInt(i)) * 0.09) * 0.25;
+    }
+    industrialStream(mach, 48000, 127, &x, &y, &l, &r);
+    try testing.expectEqualSlices(f32, &x, &l);
+    try testing.expectEqualSlices(f32, &y, &r);
+    applyControlValue(inst, "pr-motion", 0.6);
+    applyControlValue(inst, "pr-rate", 2);
+    applyControlValue(inst, "pr-air", 0.4);
+    applyControlValue(inst, "pr-bass", 140);
+    industrialStream(mach, 48000, 128, &x, &x, &l, &r);
+    var width: f32 = 0;
+    for (x, l, r) |a, b, right| {
+        try testing.expectApproxEqAbs(a, (b + right) * 0.5, 1e-6);
+        width = @max(width, @abs(b - right));
+    }
+    try testing.expect(width > 0.05);
+}
+
+test "Prism isolates the side and attenuates bass without narrowing the highs" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/prism/prism.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const n = 12000;
+    var x: [n]f32 = undefined;
+    var y: [n]f32 = undefined;
+    var l: [n]f32 = undefined;
+    var r: [n]f32 = undefined;
+    for (&x, &y, 0..) |*a, *b, i| {
+        const t = 2 * std.math.pi * @as(f64, @floatFromInt(i)) / 48000;
+        const diff = 0.2 * (@sin(40 * t) + @sin(4000 * t));
+        a.* = @floatCast(0.1 * @sin(600 * t) + diff);
+        b.* = @floatCast(0.1 * @sin(600 * t) - diff);
+    }
+    applyControlValue(inst, "pr-bass", 200);
+    applyControlValue(inst, "pr-listen", 2);
+    industrialStream(mach, 48000, 127, &x, &y, &l, &r);
+    try testing.expectEqualSlices(f32, &l, &r);
+    const tail = l[6000..];
+    try testing.expect(industrialPower(tail, 40, 48000) < 0.000025);
+    try testing.expect(industrialPower(tail, 600, 48000) < 1e-10);
+    try testing.expect(industrialPower(tail, 4000, 48000) > 0.009);
+    applyControlValue(inst, "pr-listen", 1);
+    industrialStream(mach, 48000, 256, &x, &y, &l, &r);
+    for (x, y, l, r) |a, b, left, right| {
+        try testing.expectEqual(left, right);
+        try testing.expectApproxEqAbs((a + b) * 0.5, left, 1e-6);
+    }
+}
+
+test "Profit-5 Rev 3 keeps the bottom octave and sustains low resonance" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/profit5/profit5.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    applyControlValue(inst, "p5-lvl-b", 0);
+    applyControlValue(inst, "p5-vel", 0);
+    applyControlValue(inst, "p5-age", 0);
+    applyControlValue(inst, "p5-a-sus", 1);
+    applyControlValue(inst, "p5-env", 0);
+    applyControlValue(inst, "p5-kbd", 0);
+    applyControlValue(inst, "p5-res", 0);
+    applyControlValue(inst, "p5-cutoff", 18000);
+    var power: [2]f64 = undefined;
+    var l: [24000]f32 = undefined;
+    var r: [256]f32 = undefined;
+    for ([_]f32{ 24, 48, 36 }, 0..) |pitch, i| {
+        mach.reset(mach.state);
+        if (i == 2) {
+            applyControlValue(inst, "p5-res", 1.05);
+            applyControlValue(inst, "p5-cutoff", 39);
+        }
+        const on = [_]machine.NoteEvent{uniNote(.note_on, pitch)};
+        var start: usize = 0;
+        while (start < l.len) : (start += r.len) {
+            const n = @min(r.len, l.len - start);
+            uniBlock(mach, if (start == 0) &on else &.{}, l[start..][0..n], r[0..n]);
+        }
+        for (l) |sample| try testing.expect(std.math.isFinite(sample) and @abs(sample) < 2);
+        if (i < 2) {
+            power[i] = industrialPower(l[12000..], midiToHz(pitch), 48000);
+        } else {
+            try testing.expect(industrialPower(l[12000..], 39, 48000) > 0.0001);
+        }
+    }
+    try testing.expect(power[1] > 0.0001);
+    try testing.expectApproxEqAbs(@as(f64, 1), power[0] / power[1], 0.14);
+}
+
+test "Profit-5 Rev 3 sync leaves a pulse high when the master resets before its falling edge" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/profit5/profit5.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    applyControlValue(inst, "p5-lvl-b", 0);
+    applyControlValue(inst, "p5-fine-b", 0);
+    applyControlValue(inst, "p5-age", 0);
+    applyControlValue(inst, "p5-cutoff", 18000);
+    applyControlValue(inst, "p5-env", 0);
+    applyControlValue(inst, "p5-res", 0);
+    applyControlValue(inst, "p5-freq-a", -12);
+    applyControlValue(inst, "p5-saw-a", 0);
+    applyControlValue(inst, "p5-pul-a", 1);
+    applyControlValue(inst, "p5-pw-a", 0.65);
+    applyControlValue(inst, "p5-sync", 1);
+    var l: [256]f32 = undefined;
+    var r: [256]f32 = undefined;
+    uniBlock(mach, &.{uniNote(.note_on, 93)}, &l, &r);
+    // Let the DC blockers settle, then move the edge inside the cycle.
+    for (0..160) |_| uniBlock(mach, &.{}, &l, &r);
+    try testing.expect(industrialEnergy(&l) < 1e-7);
+    applyControlValue(inst, "p5-pw-a", 0.25);
+    for (0..8) |_| uniBlock(mach, &.{}, &l, &r);
+    try testing.expect(industrialEnergy(&l) > 1e-4);
+}
+
+test "Profit-5 Rev 3 keeps oscillator phases bounded under stacked audio-rate Poly-Mod" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/profit5/profit5.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    for ([_][]const u8{ "p5-pul-b", "p5-tri-b", "p5-pm-oscb", "p5-pm-fenv", "p5-pm-dfa", "p5-pm-dpw", "p5-pm-dfl", "p5-pul-a" }) |id| applyControlValue(inst, id, 1);
+    applyControlValue(inst, "p5-freq-a", 24);
+    applyControlValue(inst, "p5-freq-b", 24);
+    const pha = try fyFieldOffset(inst, "P5State.pha");
+    const phb = try fyFieldOffset(inst, "P5State.phb");
+    var l: [256]f32 = undefined;
+    var r: [256]f32 = undefined;
+    uniBlock(mach, &.{uniNote(.note_on, 108)}, &l, &r);
+    for (0..32) |_| {
+        uniBlock(mach, &.{}, &l, &r);
+        for (l) |v| try testing.expect(std.math.isFinite(v) and @abs(v) < 4);
+        for ([_]usize{ pha, phb }) |off| {
+            const phase = inst.readStateF64(0, off);
+            try testing.expect(phase >= 0 and phase < 1);
+        }
+    }
+}
+
+test "Juniper IR3109 second pole passes more top end and both taps stay bounded" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/jp8/jp8.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    applyControlValue(inst, "jp-mix", 0);
+    applyControlValue(inst, "jp-env-mod", 0);
+    applyControlValue(inst, "jp-kf", 0);
+    applyControlValue(inst, "jp-age", 0);
+    applyControlValue(inst, "jp-cutoff", 3);
+    var power: [2]f64 = undefined;
+    var l: [12000]f32 = undefined;
+    var r: [256]f32 = undefined;
+    for (0..4) |i| {
+        mach.reset(mach.state);
+        applyControlValue(inst, "jp-slope", @floatFromInt(i % 2));
+        applyControlValue(inst, "jp-res", if (i < 2) 0 else 10);
+        const on = [_]machine.NoteEvent{uniNote(.note_on, 69)};
+        var start: usize = 0;
+        while (start < l.len) : (start += r.len) {
+            const n = @min(r.len, l.len - start);
+            uniBlock(mach, if (start == 0) &on else &.{}, l[start..][0..n], r[0..n]);
+        }
+        for (l) |sample| try testing.expect(std.math.isFinite(sample) and @abs(sample) < 2);
+        if (i < 2) power[i] = industrialPower(l[6000..], 1320, 48000);
+    }
+    try testing.expect(power[1] > 0.000001 and power[1] > 4 * power[0]);
+}
+
+test "C-Beam M Board stays bounded with both filters at full resonance" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/cs80/cs80.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    applyControlValue(inst, "cb-reso", 10);
+    applyControlValue(inst, "cb1-saw", 1);
+    applyControlValue(inst, "cb1-sqr", 1);
+    applyControlValue(inst, "cb1-pw", 6);
+    applyControlValue(inst, "cb1-a-a", 0.01);
+    applyControlValue(inst, "cb1-il", 8);
+    applyControlValue(inst, "cb1-al", 10);
+    applyControlValue(inst, "cb1-f-a", 0.06);
+    applyControlValue(inst, "cb1-f-d", 0.3);
+    applyControlValue(inst, "cb1-hpf", 2);
+    applyControlValue(inst, "cb1-lpf", 8);
+    applyControlValue(inst, "cb-age", 1);
+    var l: [256]f32 = undefined;
+    var r: [256]f32 = undefined;
+    for ([_]f32{ 28, 68, 109 }) |pitch| {
+        mach.reset(mach.state);
+        const on = [_]machine.NoteEvent{uniNote(.note_on, pitch)};
+        var peak: f32 = 0;
+        for (0..96) |i| {
+            uniBlock(mach, if (i == 0) &on else &.{}, &l, &r);
+            for (l, r) |a, b| {
+                try testing.expect(std.math.isFinite(a) and std.math.isFinite(b));
+                peak = @max(peak, @abs(a), @abs(b));
+            }
+        }
+        try testing.expect(peak > 0.001 and peak < 2);
+    }
+}
+
+test "Rhodes Stage touch sheds more of the strike before the long ring" {
+    var ratios: [2]f64 = undefined;
+    for (&ratios, 0..) |*ratio, mode| {
+        const inst = try FyRawMachine.create(testing.allocator, "machines/rhodes/rhodes.fy");
+        const mach = inst.machineInterface();
+        defer mach.deinit.?(mach.state, testing.allocator);
+        try testing.expectEqual(@as(f32, 0), inst.controlNorm(mach.controlIndex("rd-touch").?));
+        applyControlValue(inst, "rd-touch", @floatFromInt(mode));
+        applyControlValue(inst, "rd-bar-detune", 0);
+        adoptImpl(inst);
+        var on = [_]machine.NoteEvent{.{ .sample_offset = 0, .kind = .note_on, .channel = 0, .note_id = 1, .pitch = 50, .velocity = 0.96 }};
+        const strike = try testEnergy(mach, &on, 20);
+        _ = try testEnergy(mach, &.{}, 80);
+        const ring = try testEnergy(mach, &.{}, 20);
+        try testing.expect(strike > 0.1 and ring > 0.1);
+        ratio.* = ring / strike;
+    }
+    try testing.expect(ratios[1] < ratios[0]);
+}
+
+test "sampler mapping: repeated labels, velocity, root, held note and JSON recall" {
+    const T = keymap_test;
+    const a = testing.allocator;
+    T.mkdirs("map");
+    try T.sine(a, T.dir ++ "/map/tone.wav", 240, 1, null, null);
+    try T.writeAll(T.dir ++ "/map/pair.sfz",
+        \\<region> sample=tone.wav key=60 hivel=63 region_label=Pair
+        \\<region> sample=tone.wav key=60 lovel=64 region_label=Pair
+    );
+    const inst = try FyRawMachine.create(a, "machines/sampler/sampler.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, a);
+    try testing.expect(inst.loadAssetRuntime(0, T.dir ++ "/map/pair.sfz"));
+    var parsed = try std.json.parseFromSlice(std.json.Value, a,
+        \\{"Pair":{"map":[null,[71,73,90,127,60]]}}
+    , .{});
+    defer parsed.deinit();
+    applyZonesJsonImpl(inst, parsed.value);
+    const km = &inst.asset_keymap[0];
+    try testing.expectEqual(@as(f64, 60), inst.mapped(km, 0).lo_key);
+    try testing.expectEqual(@as(f64, 71), inst.mapped(km, 1).lo_key);
+    try testing.expectEqual(@as(f64, 60), km.zones[1].lo_key);
+    var json: std.ArrayList(u8) = .empty;
+    defer json.deinit(a);
+    try writeZonesJsonImpl(inst, &json, a);
+    var saved = try std.json.parseFromSlice(std.json.Value, a, json.items, .{});
+    defer saved.deinit();
+    resetZoneEdits(inst);
+    try testing.expectEqual(@as(f64, 60), inst.mapped(km, 1).lo_key);
+    applyZonesJsonImpl(inst, saved.value);
+    var out: [512 * 12]f32 = undefined;
+    var miss = [_]machine.NoteEvent{T.on(72, 0.5)};
+    T.play(inst, &miss, 12, &out);
+    try testing.expect(T.rms(&out) < 0.00001);
+    var hit = [_]machine.NoteEvent{T.on(72, 1)};
+    T.play(inst, &hit, 12, &out);
+    try testing.expectApproxEqRel(@as(f64, 480), T.freq(out[2048..]), 0.01);
+    resetZoneEdits(inst);
+    T.play(inst, &.{}, 12, &out);
+    try testing.expectApproxEqRel(@as(f64, 480), T.freq(out[2048..]), 0.01);
+}
+
+test "sampler mapping: full 256-region preset fits and recalls every range" {
+    const T = keymap_test;
+    const a = testing.allocator;
+    T.mkdirs("maxmap");
+    try T.sine(a, T.dir ++ "/maxmap/test.wav", 240, 0.1, null, null);
+    var sfz: std.ArrayList(u8) = .empty;
+    defer sfz.deinit(a);
+    for (0..keymap.MAX_ZONES) |i| {
+        try sfz.print(a, "<region> sample=test.wav key={d} region_label=layer-{d}\n", .{ i % 128, i });
+    }
+    try T.writeAll(T.dir ++ "/maxmap/all.sfz", sfz.items);
+    const inst = try FyRawMachine.create(a, "machines/sampler/sampler.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, a);
+    try testing.expect(inst.loadAssetRuntime(0, T.dir ++ "/maxmap/all.sfz"));
+    try testing.expectEqual(keymap.MAX_ZONES, inst.asset_keymap[0].count);
+    for (&inst.map_edits, 0..) |*r, i| {
+        const k: i32 = @intCast(i % 128);
+        r.* = .{ .low = k, .high = k, .root = k, .soft = if (i < 128) 0 else 64, .hard = if (i < 128) 63 else 127 };
+    }
+    const before = inst.map_edits;
+    var content: [presets_mod.MAX_FILE]u8 = undefined;
+    const n = buildPresetContent(inst, &content, .user).?;
+    try testing.expect(n > 8192);
+    var doc = try std.json.parseFromSlice(std.json.Value, a, content[0..n], .{});
+    defer doc.deinit();
+    inst.map_edits = mapping.empty;
+    applyZonesJsonImpl(inst, doc.value.object.get("zones").?);
+    try testing.expect(std.meta.eql(before, inst.map_edits));
+}
+
+test "sampler gutter: chromatic Weresax uses piano keys, acoustic kit keeps names" {
+    const a = testing.allocator;
+    const inst = try FyRawMachine.create(a, "machines/sampler/sampler.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, a);
+    const km = &inst.asset_keymap[0];
+    try testing.expect(inst.loadAssetRuntime(0, "machines/sampler/assets/karoryfer/weresax-alto.sfz"));
+    try testing.expect(!km.isKit());
+    try testing.expectEqual(@as(usize, 0), mach.noteLabels().len);
+    inst.gutter = .names;
+    inst.rebuildLabels(0);
+    try testing.expectEqual(@as(usize, 32), mach.noteLabels().len);
+    var json: std.ArrayList(u8) = .empty;
+    defer json.deinit(a);
+    try writeZonesJsonImpl(inst, &json, a);
+    var saved = try std.json.parseFromSlice(std.json.Value, a, json.items, .{});
+    defer saved.deinit();
+    resetZoneEdits(inst);
+    try testing.expectEqual(@as(usize, 0), mach.noteLabels().len);
+    applyZonesJsonImpl(inst, saved.value);
+    try testing.expectEqual(@as(usize, 32), mach.noteLabels().len);
+    resetZoneEdits(inst);
+    try testing.expect(inst.loadAssetRuntime(0, "machines/sampler/assets/vcsl/acoustic-kit.sfz"));
+    try testing.expect(km.isKit());
+    try testing.expectEqualStrings("KICK", mach.noteLabels()[0].labelSlice());
+    inst.gutter = .piano;
+    inst.rebuildLabels(0);
+    try testing.expectEqual(@as(usize, 0), mach.noteLabels().len);
+}
+
+test "Ampstack distance defaults close, alters the cab and leaves bypass intact" {
+    const path = "machines/amp2/amp2.fy";
+    const original = try renderEffectImpulse(path, &.{}, 0.1, 0, 2048);
+    defer for (original) |channel| testing.allocator.free(channel);
+    for ([_]f64{ 0, 1 }) |cab| {
+        const close = try renderEffectImpulse(path, &.{ .{ "amp-cab", cab }, .{ "amp-distance", 0 } }, 0.1, 0, 2048);
+        defer for (close) |channel| testing.allocator.free(channel);
+        const far = try renderEffectImpulse(path, &.{ .{ "amp-cab", cab }, .{ "amp-distance", 1 } }, 0.1, 0, 2048);
+        defer for (far) |channel| testing.allocator.free(channel);
+        if (cab == 0) {
+            try testing.expectEqualSlices(f32, close[0], far[0]);
+        } else {
+            try testing.expectEqualSlices(f32, original[0], close[0]);
+            var delta: f64 = 0;
+            for (close[0], far[0]) |a, b| delta += @abs(a - b);
+            try testing.expect(delta > 0.001 and std.math.isFinite(delta));
+        }
+    }
+}
+
+test "Ampstack additional voices remain silent at idle and differ from their base families" {
+    const path = "machines/amp2/amp2.fy";
+    for ([_]f64{ 4, 5 }, [_]f64{ 3, 0 }) |voice, base| {
+        const settings = [_]ParamSet{ .{ "amp-voice", voice }, .{ "amp-cab", 5 } };
+        const idle = try renderEffectImpulse(path, &settings, 0, 0, 512);
+        defer for (idle) |ch| testing.allocator.free(ch);
+        for (idle[0]) |x| try testing.expect(@abs(x) < 1e-7);
+        const hit = try renderEffectImpulse(path, &settings, 0.4, 0, 4096);
+        defer for (hit) |ch| testing.allocator.free(ch);
+        const old = try renderEffectImpulse(path, &.{ .{ "amp-voice", base }, .{ "amp-cab", 5 } }, 0.4, 0, 4096);
+        defer for (old) |ch| testing.allocator.free(ch);
+        var delta: f64 = 0;
+        for (hit[0], old[0]) |x, y| delta += @abs(x - y);
+        try testing.expect(delta > 0.001 and std.math.isFinite(delta));
+    }
+}
+
+test "Ampstack cabinet chain: Convo zero predelay passes the early wet response" {
+    const path = "machines/convo/convo.fy";
+    const zero = try renderEffectImpulse(path, &.{ .{ "convo-mix", 1 }, .{ "convo-predelay", 0 } }, 0.3, 0, 8192);
+    defer for (zero) |channel| testing.allocator.free(channel);
+    const delayed = try renderEffectImpulse(path, &.{ .{ "convo-mix", 1 }, .{ "convo-predelay", 1 } }, 0.3, 0, 8192);
+    defer for (delayed) |channel| testing.allocator.free(channel);
+    var peak: f32 = 0;
+    for (zero[0][0..8144], delayed[0][48..]) |a, b| {
+        peak = @max(peak, @abs(a));
+        try testing.expectApproxEqAbs(a, b, 0.00001);
+    }
+    try testing.expect(peak > 0.00001);
+}
+
+test "Fretwire guitar adds bounded wrist motion to humanized fretted treble notes" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const bend = try fyFieldOffset(inst, "StringState.bend");
+    applyControlValue(inst, "gt-hand", 0);
+    for ([_]u8{ 64, 76, 76, 76 }, [_]f64{ 1, 0, 1, 1 }, [_]f64{ 0, 0, 3, 0 }, 0..) |key, amount, body, i| {
+        mach.reset(mach.state);
+        applyControlValue(inst, "gt-humanize", amount);
+        applyControlValue(inst, "gt-body", body);
+        var on = [_]machine.NoteEvent{keymap_test.on(key, 0.9)};
+        try testing.expect(try testEnergy(mach, &on, 50) > 0);
+        const voice = for (0..inst.regionCount()) |v| {
+            if (inst.voice_gate[v]) break v;
+        } else return error.NoActiveVoice;
+        var peak: f64 = 0;
+        for (0..100) |_| {
+            _ = try testEnergy(mach, &.{}, 1);
+            peak = @max(peak, @abs(inst.readStateF64(voice, bend)));
+        }
+        if (i == 3) try testing.expect(peak > 5 and peak <= 23.7) else try testing.expect(peak <= 1.7);
+    }
+}
+
+test "Fretwire palm damps held notes and feedback releases" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    var levels: [3]f64 = undefined;
+    for (0..3) |i| {
+        mach.reset(mach.state);
+        applyControlValue(inst, "gt-palm", if (i == 1) 1 else 0);
+        applyControlValue(inst, "gt-feedback", if (i == 2) 1 else 0);
+        var on = [_]machine.NoteEvent{keymap_test.on(59, 0.9)};
+        _ = try testEnergy(mach, &on, 150);
+        levels[i] = try testEnergy(mach, &.{}, 30);
+        var off = [_]machine.NoteEvent{keymap_test.off(59)};
+        _ = try testEnergy(mach, &off, 260);
+        try testing.expect((try testEnergy(mach, &.{}, 8)) < 0.00001);
+    }
+    try testing.expect(levels[1] < levels[0] and levels[0] < levels[2] and std.math.isFinite(levels[2]));
+}
+
+test "Fretwire whammy moves held and released strings together and returns to pitch" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const delay = try fyFieldOffset(inst, "StringState.dl");
+    applyControlValue(inst, "gt-release", 2);
+    var chord = [_]machine.NoteEvent{ keymap_test.on(52, 0.9), keymap_test.on(64, 0.85) };
+    _ = try testEnergy(mach, &chord, 20);
+    var voices: [2]usize = undefined;
+    var count: usize = 0;
+    for (0..inst.regionCount()) |v| {
+        if (!inst.voice_gate[v]) continue;
+        try testing.expect(count < voices.len);
+        voices[count] = v;
+        count += 1;
+    }
+    try testing.expectEqual(voices.len, count);
+    var off = [_]machine.NoteEvent{keymap_test.off(52)};
+    _ = try testEnergy(mach, &off, 3);
+    try testing.expect(inst.voice_gate[voices[0]] != inst.voice_gate[voices[1]]);
+    var initial: [2]f64 = undefined;
+    for (voices, &initial) |v, *d| d.* = inst.readStateF64(v, delay);
+    for ([_]f64{ -3, 2, 0 }) |bar| {
+        applyControlValue(inst, "gt-whammy", bar);
+        try testing.expect(try testEnergy(mach, &.{}, 20) > 0);
+        for (voices, initial) |v, d| {
+            const ratio = inst.readStateF64(v, delay) / d;
+            try testing.expectApproxEqAbs(@exp2(-bar / 12), ratio, @as(f64, if (bar == 0) 0.001 else 0.025));
+        }
+    }
+}
+
+test "Fretwire dead velocity latches damping at the split for the whole stroke" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const choke = try fyFieldOffset(inst, "StringState.choke");
+    var levels: [3]f64 = undefined;
+    for ([_]f64{ 0, 64, 63 }, 0..) |limit, i| {
+        mach.reset(mach.state);
+        applyControlValue(inst, "gt-dead-vel", limit);
+        var on = [_]machine.NoteEvent{keymap_test.on(59, 64.0 / 127.0)};
+        try testing.expect(try testEnergy(mach, &on, 4) > 0);
+        applyControlValue(inst, "gt-dead-vel", 0);
+        _ = try testEnergy(mach, &.{}, 16);
+        levels[i] = try testEnergy(mach, &.{}, 5);
+        for (0..inst.regionCount()) |v| {
+            if (inst.voice_gate[v]) try testing.expectEqual(i == 1, inst.readStateF64(v, choke) > 0);
+        }
+    }
+    try testing.expect(levels[1] < levels[0] * 0.1);
+    try testing.expect(levels[2] > levels[0] * 0.9);
+}
+
+test "Fretwire finger lift staggers a chord only with humanize" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const lag = try fyFieldOffset(inst, "StringState.lift-lag");
+    const loss = try fyFieldOffset(inst, "StringState.lift-loss");
+    const stop = try fyFieldOffset(inst, "StringState.stop-at");
+    for ([_]f64{ 0, 1 }) |amount| {
+        mach.reset(mach.state);
+        applyControlValue(inst, "gt-humanize", amount);
+        var chord = [_]machine.NoteEvent{ keymap_test.on(55, 0.8), keymap_test.on(59, 0.8), keymap_test.on(64, 0.8) };
+        _ = try testEnergy(mach, &chord, 20);
+        var off = [_]machine.NoteEvent{ keymap_test.off(55), keymap_test.off(59), keymap_test.off(64) };
+        _ = try testEnergy(mach, &off, 1);
+        var first: f64 = 1e9;
+        var last: f64 = 0;
+        var count: usize = 0;
+        for (0..inst.regionCount()) |v| {
+            const contact = inst.readStateF64(v, stop);
+            if (contact <= 0) continue;
+            const delay = inst.readStateF64(v, lag);
+            const rate = inst.readStateF64(v, loss);
+            try testing.expect(delay >= 0 and delay <= 0.023 * 48000 * amount);
+            try testing.expect(@abs(rate - 1) <= 0.361 * amount);
+            first = @min(first, contact);
+            last = @max(last, contact);
+            count += 1;
+        }
+        try testing.expectEqual(@as(usize, 3), count);
+        try testing.expectEqual(amount > 0, last > first);
+    }
+}
+
+test "Fretwire fundamental reinforces a fresh pluck and skips dead strokes" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const end = try fyFieldOffset(inst, "StringState.fund-end");
+    for ([_]f64{ 0, 0.5, 0.5 }, 0..) |amount, i| {
+        mach.reset(mach.state);
+        applyControlValue(inst, "gt-fund", amount);
+        applyControlValue(inst, "gt-dead-vel", if (i == 2) 100 else 0);
+        var on = [_]machine.NoteEvent{keymap_test.on(64, 0.7)};
+        try testing.expect(try testEnergy(mach, &on, 4) > 0);
+        const v = for (0..inst.regionCount()) |voice| {
+            if (inst.voice_gate[voice]) break voice;
+        } else return error.NoActiveVoice;
+        const samples = inst.readStateF64(v, end);
+        if (i == 1) try testing.expect(samples > 145 and samples < 220) else try testing.expectEqual(@as(f64, 0), samples);
+    }
+}
+
+test "Fretwire humanized sweep keeps string order and endpoints in either direction" {
+    const inst = try FyRawMachine.create(testing.allocator, "machines/guitar/guitar.fy");
+    const mach = inst.machineInterface();
+    defer mach.deinit.?(mach.state, testing.allocator);
+    const et = try fyFieldOffset(inst, "StringState.et");
+    const si = try fyFieldOffset(inst, "StringState.si");
+    for ([_]f64{ 10, -10 }) |strum| {
+        mach.reset(mach.state);
+        applyControlValue(inst, "gt-humanize", 1);
+        applyControlValue(inst, "gt-strum", strum);
+        var chord: [6]machine.NoteEvent = undefined;
+        for (&chord, [_]u8{ 40, 45, 50, 55, 59, 64 }) |*ev, key| ev.* = keymap_test.on(key, 0.8);
+        _ = try testEnergy(mach, &chord, 1);
+        var delays: [6]f64 = @splat(-1);
+        for (0..inst.regionCount()) |v| {
+            if (!inst.voice_gate[v]) continue;
+            const index: usize = @intFromFloat(inst.readStateF64(v, si));
+            delays[if (strum > 0) index else 5 - index] = 256 - inst.readStateF64(v, et);
+        }
+        try testing.expectEqual(@as(f64, 0), delays[0]);
+        try testing.expectEqual(@as(f64, 2400), delays[5]);
+        for (1..6) |i| try testing.expect(delays[i] > delays[i - 1]);
+        try testing.expect(delays[1] > 480 and delays[4] > 1920);
+    }
 }

@@ -1,0 +1,1 @@
+{"slab": "preset", "schema": 1, "machine": "acid", "note": "Hollow square with a low bend. Leave gaps between slides.", "params": {"wave": 1, "cutoff": 188, "resonance": 0.61, "env-mod": 0.56, "decay": 0.37, "accent": 0.69, "slide": 0.083, "drive": 1.15, "level": 0.381, "tune": 0, "mode": 2}}

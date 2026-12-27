@@ -13,16 +13,18 @@ Copyright (C) 2026 Marcin Gasperowicz and the Slab contributors.
 | Everything not listed below: the frame (`src/`), the kernels (`kernels/`), the machines' code (`machines/*/*.fy`, `machines/lib/`), tools, docs, tests | [GPL-3.0-or-later](LICENSE), with the [Slab Machine Exception](#slab-machine-exception) |
 | The fy runtime: `fy/`, Slab's DSP fork of [nooga/fy](https://github.com/nooga/fy) | [GPL-3.0-or-later](LICENSE). Upstream fy is MIT and stays separate; see [NOTICE](NOTICE) |
 | Factory presets: `machines/*/presets/`, except Ambika's golden-card banks | [CC0-1.0](LICENSES/CC0-1.0.txt) |
-| Factory sounds and tables: `machines/*/assets/`, except Ambika's tables | [CC0-1.0](LICENSES/CC0-1.0.txt) |
+| Factory sounds and tables: `machines/*/assets/`, except Ambika's tables and the cymbals below | [CC0-1.0](LICENSES/CC0-1.0.txt) |
+| Session Kit ride, bell and crash files in `machines/kit/assets/cymbals/` | [CC BY 4.0](LICENSES/CC-BY-4.0.txt). See [NOTICE](NOTICE) for credits. |
 | Ambika's golden-card presets (`machines/ambika/presets/A`, `B`, `F`, `S`) and its tables (`machines/ambika/assets/`) | GPL-3.0-or-later, from [pichenettes/ambika](https://github.com/pichenettes/ambika). See [NOTICE](NOTICE) |
 | Demo projects: `demos/` | [CC0-1.0](LICENSES/CC0-1.0.txt) |
 | Songs: `songs/` (the compositions, their scripts and projects) | [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/), Marcin Gasperowicz |
 | The Slab name, the wordmark (`slab.png`), the app icon (`tools/app/icon.png`), the splash (`splash.png`) | Not licensed. See [The name and the look](#the-name-and-the-look) |
 | `vendor/` and code ported from elsewhere | Their own licenses. See [NOTICE](NOTICE) |
 
-CC0 means the factory presets and sounds are in the public domain:
-use them in any music, released anywhere, sold or free, with no credit
-owed. Music you make with Slab is yours. No license here reaches it.
+CC0 sounds can be used without attribution. For Session Kit’s CC BY
+recordings, include the applicable credits from [NOTICE](NOTICE) when
+sharing music that uses them. The `vcsl` kit uses only CC0 samples.
+The software license does not apply to your music.
 
 ## Slab Machine Exception
 

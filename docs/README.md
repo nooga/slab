@@ -9,9 +9,13 @@ musical brief through a runnable sketch, GEQ, routing, automation and export.
 [21-production-guide.md](21-production-guide.md) covers arrangement and mixing
 in more depth; [slabkit](../tools/slabkit/README.md) is the Python API cheat sheet.
 
+For worked funk and surf parts, see [Writing a natural band performance](54-playing-a-band.md).
+
 **Current releases:** [CHANGELOG.md](../CHANGELOG.md). The working beta has
-32 tracks including buses, shared sends, sidechains, clip automation,
-per-note expression and headless mix/stem export. For current machine
+20 instruments and 28 effects (plus Rack and FX Rack), 64 tracks including
+buses, shared sends, sidechains, clip automation, per-note expression,
+audio recording, warp and Tune, and headless mix/stem export. The
+[README](../README.md#what-you-get) lists what's in. For current machine
 controls use [20-machine-reference.md](20-machine-reference.md) or
 `slab --describe`; limits and serialization are in docs/19 and the source.
 
@@ -127,8 +131,8 @@ status and the source before assuming a feature is absent or complete.
     as PIANO, GRID (Push-style fourths) or CHORD plus melody, recording
     into clips, octave echoes, ghost notes and scale marks in the piano roll
 42. [41-physical-models.md](41-physical-models.md) — Hammerwork Grand and
-    Skinwork Kit: modal strings, membranes and plates, implicit hammer and
-    stick contact, the `kernels/10-physical` building blocks
+    Session Kit, covering modal piano strings, hammer contact, acoustic
+    drum recordings and the `kernels/10-physical` building blocks
 43. [42-racks.md](42-racks.md) — racks (built): chains in parallel
     lanes, macro knobs with ranges and formulas, rig presets, grouping,
     automation inside racks
@@ -151,10 +155,16 @@ status and the source before assuming a feature is absent or complete.
 51. [50-authoring-wishlist.md](50-authoring-wishlist.md) — proposals for
     the `dsp:` language, the machine model and the bench, from building
     the Magnet Zither (not built)
+52. [51-modular.md](51-modular.md) — modular mode (proposal): modules on
+    rails patched with cables, played as a device on a track; poly
+    cables, module kernels, existing machines as modules, the PATCH page
 53. [52-organ-rotary.md](52-organ-rotary.md) — the Tonewheel Organ (shared
     wheels, key contacts, percussion, scanner vibrato) and the Rotary
     Speaker (two rotors with inertia, Doppler, two microphones)
 56. [55-portability.md](55-portability.md) — Linux and Windows desktops, Linux audio and headless render comparisons with macOS
+
+54. [53-ampstack.md](53-ampstack.md) — amp and cabinet listening study and proposed measurements
+55. [54-playing-a-band.md](54-playing-a-band.md) — rhythm, articulation and mixing in two demos
 
 ## Terminology crib sheet
 

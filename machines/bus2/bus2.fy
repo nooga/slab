@@ -24,11 +24,11 @@ include "../lib/manifest.fy"
   "COMP" "THRESH" "bus-thresh" CompParams.thresh-db -36.0 0.0 -18.0 curve-lin knob
   "COMP" "RATIO"  "bus-ratio"  CompParams.ratio 1.0 switch
     "2" 2.0 opt  "4" 4.0 opt  "10" 10.0 opt
-  "TIME" "ATK" "bus-atk" CompParams.atk-s 4.0 switch
+  "TIME" "ATK ms" "bus-atk" CompParams.atk-s 4.0 switch
     ".1" 0.0001 opt  ".3" 0.0003 opt  "1" 0.001 opt  "3" 0.003 opt  "10" 0.01 opt  "30" 0.03 opt
-  "TIME" "REL" "bus-rel" CompParams.rel-s 4.0 switch
+  "TIME" "REL s" "bus-rel" CompParams.rel-s 4.0 switch
     ".1" 0.1 opt  ".3" 0.3 opt  ".6" 0.6 opt  "1.2" 1.2 opt  "AUTO" 0.0 opt
-  "SC" "HPF" "bus-hpf" CompParams.hpf-hz 0.0 switch
+  "SC" "HPF Hz" "bus-hpf" CompParams.hpf-hz 0.0 switch
     "OFF" 20.0 opt  "60" 60.0 opt  "90" 90.0 opt  "150" 150.0 opt  "250" 250.0 opt
   "OUT" "COLOR"  "bus-color"  CompParams.size BusParams.color + 0.0 1.0 0.0 curve-lin knob
   "OUT" "MAKEUP" "bus-makeup" CompParams.makeup-db 0.0 15.0 0.0 curve-lin knob

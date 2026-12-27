@@ -1,5 +1,5 @@
-( acid_voice.fy - a TB-303-style mono bassline voice around the HOT/WET
-  lowpass [ms20_lpf.fy].
+( acid_voice.fy - a TB-303-style mono bassline voice with a diode ladder.
+  Modes 0 and 1 retain the HOT/WET lowpass [ms20_lpf.fy].
 
   That filter was the SM-24 Mono's first LPF and sounded like a 303, not
   an MS-20 [docs/14]: its clipped lowpass is subtracted at a hot input,
@@ -35,6 +35,8 @@ include "../03-envelopes/primitives/env_rc.fy"
 include "../04-filters/coeffs.fy"   ( svf-g )
 include "../04-filters/ms20_lpf.fy"
 
+include "../04-filters/diode33.fy"
+
 ustruct: AcidState
   f64 phase
   f64 oct          ( current pitch, log2 Hz: slides toward target-oct )
@@ -48,6 +50,7 @@ ustruct: AcidState
   Ms20Lpf lpf
   Up4 up
   Dec4 dec
+  Diode33 ladder
 ;
 
 ustruct: AcidParams
@@ -60,7 +63,7 @@ ustruct: AcidParams
   f64 accent       ( ACCENT 0..1 )
   f64 slide        ( slide time, seconds )
   f64 drive        ( LPF input drive, x the mode's own )
-  f64 mode         ( 0 HOT 1 WET - switch )
+  f64 mode         ( 0 HOT 1 WET 2 DIODE - switch )
   f64 level
   ( derived per block by acid-block-prepare )
   f64 inv-sample-rate
@@ -69,6 +72,7 @@ ustruct: AcidParams
   EnvRcCoefs mega-co
   EnvRcCoefs vca-co
   Ms20LpfProfile lpf-pr
+  f64 warp
   f64 slide-c      ( slide one-pole, per sample )
   f64 tune-ratio
   f64 env-oct      ( ENV MOD in octaves )
@@ -82,7 +86,9 @@ dsp: acid-note-on | ctx:Ctx state:AcidState params:AcidParams |
   o -> state.target-oct
   ctx.legato 0.5  o state.oct  fsel-lt -> state.oct
   ctx.vel 0.8 f- 6.666666666666667 f* 0.0 1.0 fclamp | av |
-  av params.accent f* -> state.acc
+  ( On the ladder, a tie carries the original strike through the glide. )
+  params.mode 1.5 f> ctx.legato 0.5 f> and
+    state.acc av params.accent f* select -> state.acc
   ctx.legato 0.5  0.0 av 1.0 0.0 fsel-lt  state.accf  fsel-lt -> state.accf
   state.meg& params.meg-co& ctx.legato env-rc-trigger
   state.mega& params.mega-co& ctx.legato env-rc-trigger
@@ -120,7 +126,8 @@ dsp: k-acid-voice-sample | io ctx state:AcidState params:AcidParams -- |
   ph dt 0.1 vco-saw fneg | saw |
   params.wave 0.5 f<
   [ saw ]
-  [ ph dt 0.5 pulse-polyblep  saw 0.15 f*  f+  0.72 f* ]  ifte  0.62 f* | x |
+  [ ph dt params.mode 1.5 0.5
+      0.455 dt 9.0 f* 0.04 fmin f+ fsel-lt pulse-polyblep  saw 0.15 f*  f+  0.72 f* ]  ifte  0.62 f* | x |
   ( the MEG: the accented one for an accented note )
   state.meg& params.meg-co& env-rc-step | fn |
   state.mega& params.mega-co& env-rc-step | fa |
@@ -131,12 +138,32 @@ dsp: k-acid-voice-sample | io ctx state:AcidState params:AcidParams -- |
   fenv params.env-oct f*  acv 4.0 f*  f+  exp2  params.cutoff f* | hz |
   hz params.osr svf-g | g |
   state.up& x up4 | x0 x1 x2 x3 |
-  state.dec&
-    state params x0 g acid-lpf-sub
-    state params x1 g acid-lpf-sub
-    state params x2 g acid-lpf-sub
-    state params x3 g acid-lpf-sub
-  dec4 | y |
+  params.mode 1.5 f<
+  [
+    state.dec&
+      state params x0 g acid-lpf-sub
+      state params x1 g acid-lpf-sub
+      state params x2 g acid-lpf-sub
+      state params x3 g acid-lpf-sub
+    dec4
+  ] [
+    ( The peak is near 1.45 normalized radians. Warp into ladder time. )
+    hz params.warp f* params.osr svf-g | h |
+    1.0 1.0 h f+ f/ | id |
+    h h f* | hh |
+    1.0 h 2.0 f* f+ | diag |
+    1.0 diag hh id f* f- f/ | ic |
+    1.0 diag hh ic f* f- f/ | ib |
+    1.0 1.0 h 4.0 f* f+ hh 2.0 f* ib f* f- f/ | ia |
+    params.resonance 21.65 f* | k |
+    params.drive 0.62 f* | drive |
+    state.dec&
+      state.ladder& x0 drive f* h ia ib ic id k diode33-step
+      state.ladder& x1 drive f* h ia ib ic id k diode33-step
+      state.ladder& x2 drive f* h ia ib ic id k diode33-step
+      state.ladder& x3 drive f* h ia ib ic id k diode33-step
+    dec4  1.0 k 0.64 f* f+ f*
+  ] ifte | y |
   ( VCA: the envelope, the accent's push, the level; a ~20 Hz DC block )
   1.0  fa state.acc f* 1.2 f*  f+ | ag |
   y aenv f*  ag f*  params.level f*  1.78 f* | v |

@@ -20,7 +20,7 @@ include "../lib/manifest.fy"
   8 voices!
   P5State.size  state-size!
   P5Params.size params-size!
-  780.0 panel-w!
+  860.0 panel-w!
 
   "POLY-MOD" "F ENV" "p5-pm-fenv" P5Params.pm-fenv 0.0 1.0 0.0 curve-pow knob
   "POLY-MOD" "OSC B" "p5-pm-oscb" P5Params.pm-oscb 0.0 1.0 0.0 curve-pow knob
@@ -58,8 +58,8 @@ include "../lib/manifest.fy"
   "MIXER" "OSC B" "p5-lvl-b" P5Params.lvl-b 0.0 1.0 0.8 curve-pow knob
   "MIXER" "NOISE" "p5-lvl-n" P5Params.lvl-n 0.0 1.0 0.0 curve-pow knob
 
-  "FILTER" "TYPE"   "p5-ftype"  P5Params.ftype 0 switch
-    "P5" 0.0 opt  "OB" 1.0 opt  "OB BP" 2.0 opt  as-list span-rows
+  "FILTER" "TYPE"   "p5-ftype"  P5Params.ftype 3 switch
+    "P5" 0.0 opt  "OB" 1.0 opt  "OB BP" 2.0 opt  "REV 3" 3.0 opt  as-list span-rows
   "FILTER" "CUTOFF" "p5-cutoff" P5Params.cutoff 20.0 18000.0 1600.0 curve-exp knob
   "FILTER" "RES"    "p5-res"    P5Params.res 0.0 1.1 0.15 curve-lin knob
   "FILTER" "ENV"    "p5-env"    P5Params.env-amt 0.0 1.0 0.35 curve-lin knob
@@ -94,7 +94,12 @@ include "../lib/manifest.fy"
   "A ENV" 4 strip
   "OUT" 3 strip
 
-  "ENVELOPES" "F ENV,A ENV" adsr-display
+  "FILTER EG" "F ENV"
+    P5State.f-env EnvRc.level + P5State.f-env EnvRc.stage +
+    P5State.f-env EnvRc.gate + P5State.f-env EnvRc.timer + rc-env-display
+  "AMP EG" "A ENV"
+    P5State.a-env EnvRc.level + P5State.a-env EnvRc.stage +
+    P5State.a-env EnvRc.gate + P5State.a-env EnvRc.timer + rc-env-display
 
   ( The Prophet's face in two rows: modulation and oscillators over the
     mixer, filter, envelopes and output. )
@@ -106,7 +111,8 @@ include "../lib/manifest.fy"
   1.0 row
     1.0 cell  "MIXER" 1.0 item
     1.0 cell  "FILTER" 1.0 item
-    1.0 cell  "F ENV" 0.0 item  "A ENV" 0.0 item  "ENVELOPES" 1.0 item
+    1.0 cell  "F ENV" 1.0 item  "A ENV" 1.0 item
+    1.0 cell  "FILTER EG" 1.0 item  "AMP EG" 1.0 item
     1.0 cell  "OUT" 1.0 item
 
   machine-desc

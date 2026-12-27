@@ -1,0 +1,29 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "verb2",
+  "note": "A fast gated burst that leaves space for the next sixteenth.",
+  "params": {
+    "verb-algo": 1,
+    "verb-dens": 2,
+    "verb-size": 0.87,
+    "verb-decay": 4.1,
+    "verb-predelay": 0.009,
+    "verb-lowcut": 193,
+    "verb-tone": 12700,
+    "verb-damp": 7900,
+    "verb-bass": 0.68,
+    "verb-xover": 520,
+    "verb-diff": 0.98,
+    "verb-bloom": 0.08,
+    "verb-early": 0.23,
+    "verb-mod": 5,
+    "verb-mod-rate": 0.78,
+    "verb-width": 1.29,
+    "verb-mix": 0.34,
+    "verb-mode": 1,
+    "verb-gate-thr": -36,
+    "verb-gate-hold": 0.134,
+    "verb-gate-shape": -0.19
+  }
+}

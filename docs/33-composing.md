@@ -1,5 +1,8 @@
 # 33 — Composing with Slab
 
+For a two-bar funk exercise and a surf guitar walkthrough, see
+[Writing a natural band performance](54-playing-a-band.md).
+
 Build a small musical idea, listen to it, then expand it into a song.
 This walkthrough uses Slab's native machines and Python `slabkit` to
 make an eight-bar sketch with extended chords, an octave bass, an arp,
@@ -192,7 +195,7 @@ and third harmonics land in the 150–400 Hz range that small speakers
 reproduce. After rendering, measure the stem's lowest strong peak in
 the spectrum and compare it with the line you wrote.
 
-There are **32 tracks including buses**, with **64 note clips and 2,048
+There are **64 tracks including buses**, with **64 note clips and 2,048
 notes per track**. Eight bars of straight sixteenth notes use 128 notes;
 128 bars use the whole 2,048-note budget before any extra layer. More
 clips on that same track do not raise the note limit. Split long parts

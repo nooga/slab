@@ -147,7 +147,7 @@ struct: ItemDesc    ptr next  ptr name  ptr weight ;
 struct: ConstDesc   ptr next  ptr offset  ptr value ;
 struct: NoteLabelDesc ptr next  ptr pitch  ptr label ;
 struct: BufferDesc  ptr next  ptr name  ptr ptr-offset  ptr len-offset  ptr seconds ;
-struct: AssetDesc   ptr next  ptr name  ptr ptr-offset  ptr len-offset  ptr sr-offset  ptr file  ptr kind  ptr edits-offset  ptr aa-control  ptr aa-ratio  ptr aa-cap ;
+struct: AssetDesc   ptr next  ptr name  ptr ptr-offset  ptr len-offset  ptr sr-offset  ptr file  ptr kind  ptr edits-offset  ptr aa-control  ptr aa-ratio  ptr aa-cap  ptr window ;
 
 ( --- builder state ------------------------------------------------ )
 :: _mf-md         8 alloc ;
@@ -420,6 +420,12 @@ struct: AssetDesc   ptr next  ptr name  ptr ptr-offset  ptr len-offset  ptr sr-o
 
 ( bind a waveform oscillogram to a host asset (by asset name); the panel
   draws the loaded sample plus a LOAD button. )
+( Optional pool cursor and exclusive end for the last sample display. )
+: sample-heads  ( ph-off end-off -- )
+  _mf-last-disp @64 DisplayDesc.off1! drop
+  _mf-last-disp @64 DisplayDesc.off0! drop
+;
+
 : waveform-display  ( name asset-name -- )
   DisplayDesc.alloc
   swap cstr-new swap DisplayDesc.sources!
@@ -568,10 +574,135 @@ struct: AssetDesc   ptr next  ptr name  ptr ptr-offset  ptr len-offset  ptr sr-o
   _mf-last-disp !64
 ;
 
-( A reverb's decay [kind 10]: the predelay gap, the early reflections and
-  the low / mid / high decay lines, from the machine's `<prefix>-decay` /
-  -bass / -damp / -early / -algo / -size / -predelay / -pre-sync / -mode /
-  -gate-hold controls and the host tempo. )
+( Compact readouts from a machine's control prefix. )
+: _mf-readout  ( name prefix kind -- )
+  DisplayDesc.alloc
+  DisplayDesc.kind!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  _mf-append-disp
+;
+: chorus-display  19 _mf-readout ;
+( The tape splice position. )
+: heads-display  ( name prefix phase-off -- )
+  DisplayDesc.alloc
+  DisplayDesc.off0!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  20 swap DisplayDesc.kind!
+  _mf-append-disp
+;
+( Amp head envelope and two contiguous groups of response coefficients. )
+: amp-display  ( name prefix env stack presence -- )
+  DisplayDesc.alloc
+  DisplayDesc.off2!
+  DisplayDesc.off1!
+  DisplayDesc.off0!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  34 swap DisplayDesc.kind!
+  _mf-append-disp
+;
+: pitch-display  ( name prefix level-off -- )
+  DisplayDesc.alloc
+  DisplayDesc.off0!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  32 swap DisplayDesc.kind!
+  _mf-append-disp
+;
+: sideband-display  21 _mf-readout ;
+: tuning-display  22 _mf-readout ;
+: tape-display  25 _mf-readout ;
+: kit-display  ( name piece-off -- )
+  DisplayDesc.alloc
+  DisplayDesc.off0!
+  "" cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  26 swap DisplayDesc.kind!
+  _mf-append-disp
+;
+
+( Rotor speeds in turns per sample. )
+: rotor-display  ( name prefix horn-off drum-off horn-phase drum-phase -- )
+  DisplayDesc.alloc
+  DisplayDesc.off3!
+  DisplayDesc.off2!
+  DisplayDesc.off1!
+  DisplayDesc.off0!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  23 swap DisplayDesc.kind!
+  _mf-append-disp
+;
+
+: rc-env-display  ( name module level stage gate timer -- )
+  DisplayDesc.alloc
+  DisplayDesc.off3!
+  DisplayDesc.off2!
+  DisplayDesc.off1!
+  DisplayDesc.off0!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  27 swap DisplayDesc.kind!
+  _mf-append-disp
+;
+
+: jp-env-display  ( name module off0 off1 off2 -- )
+  DisplayDesc.alloc
+  DisplayDesc.off2!
+  DisplayDesc.off1!
+  DisplayDesc.off0!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  28 swap DisplayDesc.kind!
+  _mf-append-disp
+;
+: cb-env-display  ( name module off0 off1 -- )
+  DisplayDesc.alloc
+  DisplayDesc.off1!
+  DisplayDesc.off0!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  29 swap DisplayDesc.kind!
+  _mf-append-disp
+;
+: fm-env-display  ( name module off0 off1 -- )
+  DisplayDesc.alloc
+  DisplayDesc.off1!
+  DisplayDesc.off0!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  30 swap DisplayDesc.kind!
+  _mf-append-disp
+;
+: drum-display  ( name module off0 off1 off2 off3 off4 off5 off6 -- )
+  DisplayDesc.alloc
+  DisplayDesc.off6!
+  DisplayDesc.off5!
+  DisplayDesc.off4!
+  DisplayDesc.off3!
+  DisplayDesc.off2!
+  DisplayDesc.off1!
+  DisplayDesc.off0!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  31 swap DisplayDesc.kind!
+  _mf-append-disp
+;
+
+: sweep-display  ( name prefix phase-off beat-off -- )
+  DisplayDesc.alloc
+  DisplayDesc.off1!
+  DisplayDesc.off0!
+  swap cstr-new swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  24 swap DisplayDesc.kind!
+  _mf-append-disp
+;
+
+( Reverb timing [kind 10]: predelay, estimated low/mid/high decay
+  times and gate hold, from the machine controls and host tempo. )
 : decay-display  ( name prefix -- )
   DisplayDesc.alloc
   swap cstr-new swap DisplayDesc.sources!
@@ -677,6 +808,15 @@ struct: AssetDesc   ptr next  ptr name  ptr ptr-offset  ptr len-offset  ptr sr-o
   0 swap DisplayDesc.sources!
   swap cstr-new swap DisplayDesc.name!
   17 swap DisplayDesc.kind!
+  _mf-append-disp
+;
+
+( Stereo output pairs for the vectorscope and correlation meter. )
+: stereo-scope-display  ( name -- )
+  DisplayDesc.alloc
+  0 swap DisplayDesc.sources!
+  swap cstr-new swap DisplayDesc.name!
+  33 swap DisplayDesc.kind!
   _mf-append-disp
 ;
 
@@ -829,6 +969,7 @@ struct: AssetDesc   ptr next  ptr name  ptr ptr-offset  ptr len-offset  ptr sr-o
   0 swap AssetDesc.edits-offset!
   0 swap AssetDesc.aa-control!
   0 swap AssetDesc.aa-ratio!
+  0 swap AssetDesc.window!
   0 swap AssetDesc.aa-cap!
   swap cstr-new swap AssetDesc.file!
   AssetDesc.sr-offset!
@@ -878,6 +1019,11 @@ struct: AssetDesc   ptr next  ptr name  ptr ptr-offset  ptr len-offset  ptr sr-o
   swap >r asset
   1 _mf-last-asset @64 AssetDesc.kind! drop
   r> _mf-last-asset @64 AssetDesc.edits-offset! drop
+;
+
+( Fixed attack reader: at most n native frames per file, no octave copies. )
+: keymap-window ( n -- )
+  _mf-last-asset @64 AssetDesc.window! drop
 ;
 
 ( Low-pass the last keymap's samples ahead of the rate the machine

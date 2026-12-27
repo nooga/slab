@@ -495,8 +495,14 @@ pub fn tip(ui: *Ui, r: Rect, text: []const u8) void;
   the push-pixels escape hatch.
 - **One atlas:** fonts, halos, the noise tile and every control sprite
   share one texture, and raylib's shapes texture points at the atlas's
-  white texel, so fills batch with sprites. A frame is one texture bind
-  and close to one draw call.
+  white texel, so fills batch with sprites.
+- **Clipping:** each push intersects its parent in logical pixels. At
+  integer zoom the renderer crops fills, screen-anchored tiles and
+  unscaled glyphs before submission. This keeps them in the same batch
+  across clip boundaries. An edge that needs hardware clipping (such as
+  a partially visible gradient) starts a scissor for that clip. Popping
+  it leaves the parent on the logical stack. At fractional zoom the
+  renderer uses hardware clipping to preserve device-pixel rounding.
 - **Redraw on demand.** The frame is rebuilt when there's input, when the
   transport plays, or when something calls `ui.animate()` (afterglow,
   blinking, tooltips pending). Otherwise the loop waits for events
@@ -648,8 +654,9 @@ the grid is quiet.
   per note with a lit cap.
 - **Pane titles** (clip editor, machine bay) are 20px faceplates with the
   same 3px color bar and the name in bold body type. The clip editor's
-  head is a flush toolbar: DRAW latch, title (engraved NOTES/AUDIO + clip
-  name), key/scale tile and swing, collapse and close.
+  head uses flush SELECT, DRAW and CHORD tools, follow mode, a title
+  (engraved NOTES/AUDIO + clip name), expression, audition, key/scale,
+  groove, collapse and close. Groove hides first when space runs short.
 
 ## App layout (current)
 
@@ -675,8 +682,9 @@ the grid is quiet.
 - The clip editor opens when a clip is selected and collapses when empty.
 - The machine bay shows the selected track's chain; machines are added
   from its "+" menu. Each machine is a faceplate with a title strip
-  (name, title display, preset, bypass) and its declared panel. Effect
-  cards end in an I/O column: IN and OUT stereo bargraphs around a shared
+  (name, title display, preset, bypass) and its declared panel. The green LED beside
+  the instrument name flashes on note-on events for the selected track.
+  Effect cards end in an I/O column: IN and OUT stereo bargraphs around a shared
   dB scale, fed by block peaks the engine writes per effect
   (`Effect.io_peak`), so every effect meters without kernel support.
 - Mixer view (Tab, planned): channel strips per track + master, built

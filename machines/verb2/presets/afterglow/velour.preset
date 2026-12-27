@@ -1,0 +1,25 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "verb2",
+  "note": "Close and warm for a dry electric piano or soft vocal.",
+  "params": {
+    "verb-algo": 1,
+    "verb-dens": 2,
+    "verb-size": 1.19,
+    "verb-decay": 1.47,
+    "verb-predelay": 0.019,
+    "verb-lowcut": 135,
+    "verb-tone": 8200,
+    "verb-damp": 3900,
+    "verb-bass": 1.06,
+    "verb-xover": 350,
+    "verb-diff": 0.92,
+    "verb-bloom": 0.35,
+    "verb-early": 0.3,
+    "verb-mod": 5,
+    "verb-mod-rate": 0.57,
+    "verb-width": 1.12,
+    "verb-mix": 0.2
+  }
+}

@@ -1,4 +1,4 @@
-"""Skinwork Kit demo (docs/41): one hit of each piece, then a beat.
+"""Session Kit demo (docs/41): one hit of each piece, then a beat.
 
 Generate: PYTHONPATH=tools python3 songs/kit_demo.py
 Render:   ... --render

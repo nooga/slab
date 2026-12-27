@@ -28,7 +28,7 @@ include "../01-oscillators/primitives/phase.fy"
 include "../01-oscillators/primitives/blep.fy"
 include "../03-envelopes/primitives/env_rc.fy"
 include "../04-filters/coeffs.fy"   ( svf-g, svf-damping, svf-dc-coeff )
-include "../04-filters/ladder.fy"     ( ZDF 4-pole ladder, saturating input pair )
+include "../04-filters/ir3109.fy"
 include "../08-analog/analog.fy"      ( AGE: drift + per-voice spread )
 
 ustruct: JunoState
@@ -43,6 +43,8 @@ ustruct: JunoState
   f64 ic2         ( ladder4-core indexes &ic1 as a 4-cell LadderState )
   f64 ic3
   f64 ic4
+  f64 fb-dc
+  f64 pole-skew
   f64 hpf-lp      ( HPF one-pole lowpass state )
   EnvRc env
   Drift drift     ( this voice's slow pitch wander )
@@ -89,6 +91,12 @@ ustruct: JunoParams
   f64 vib-frac    ( vibrato * 0.03 - peak pitch deviation ratio )
   f64 drift-c
   f64 oc-a        ( the output coupling cap's one-pole coefficient, 10 Hz )
+  f64 color       ( 0 original, 1 full DCO spread, contour and VCA coloration )
+  f64 model       ( 0 classic, 1 post compensation, 2 IR3109 )
+  f64 noise-mix
+  f64 fc-limit
+  f64 fb-a
+  f64 ring-tune
   EnvRcCoefs co
 ;
 
@@ -98,6 +106,19 @@ dsp: juno-block-prepare
   ctx.sr | sr |
   1.0 sr f/ | inv |
   inv -> params.inv-sr
+  ( Keep prewarping below Nyquist at lower sample rates. Seed the
+    resonance loop from the existing noise source above threshold so
+    a filter-only patch can start from an all-zero state. )
+  params.model 1.5 f> | ir |
+  ir sr 0.44 f* 20160.0 fmin 20160.0 select -> params.fc-limit
+  ir params.resonance 0.90909091 f> and
+    params.noise-level 0.000001 fmax params.noise-level select -> params.noise-mix
+  ( The saturated pairs lower the ringing frequency. Compensate above
+    k = 4, allowing for the small phase lead from the coupling cap.
+    Fit at full resonance, oscillators muted, 48 kHz. )
+  params.resonance 4.4 f* 4.0 f- 0.0 fmax | excess |
+  excess 0.053 f* -> params.ring-tune
+  12.566370614 inv f* -> params.fb-a   ( 2 Hz resonance coupling )
   params.lfo-rate inv f* -> params.lfo-inc
   ( HPF: the slider's four steps; position 0's shelf lives at 90 Hz )
   params.hpf-pos | hp |
@@ -125,11 +146,14 @@ dsp: juno-note-on
   state.env& params.co& 0.0 env-rc-trigger
   state.drift& ctx.chan 1.0 f+ drift-seed-once
   state.noise-rng& ctx.chan 37.0 f+ rand-seed-once
-  ( unison: a fresh voice's DCO starts at the host's phase, not 0 )
-  state.phase 0.0 f=  ctx.phase  state.phase  select -> state.phase
-  state.sub-phase 0.0 f=  ctx.phase 0.5 f*  state.sub-phase  select -> state.sub-phase
+  ( Offset the first cycle across a chord, keeping the sub locked to
+    its DCO. Subsequent hits inherit the running phases. )
+  ctx.phase  ctx.chan 0.61803398875 f* ffrac params.color f* f+ ffrac | start |
+  state.phase 0.0 f=  start  state.phase  select -> state.phase
+  state.sub-phase 0.0 f=  start 0.5 f*  state.sub-phase  select -> state.sub-phase
   ( AGE: each voice's parts are a little off, the same way every time )
   1.0  ctx.chan 7.0 spread params.age-amt f* 0.08 f*  f+ -> state.t-spread
+  ctx.chan 11.0 spread params.age-amt f* 0.015 f* -> state.pole-skew
   ctx.chan 5.0 spread params.age-amt f* 0.14 f* exp2 -> state.cut-spread
 ;
 
@@ -155,7 +179,10 @@ dsp: jn-mod | state:JunoState params:JunoParams -- lfo env |
   ph 0.5 f- | u |
   u fabs 4.0 f* 1.0 f-
   age  params.lfo-delay 0.001 fmax  f/  1.0 fmin  f*
-  state.env& params.co& env-rc-step
+  ( AGE varies the time constant by voice. Use its reciprocal for
+    the RC rate, fading back to the original timing at COLOR 0. )
+  1.0  state.t-spread 1.0 f- params.color f* f+ | time |
+  state.env& params.co& 1.0 time f/ env-rc-step-rate
 ;
 
 ( DCO: saw + PWM pulse + sub + noise. )
@@ -184,13 +211,19 @@ dsp: jn-dco | ctx:Ctx state:JunoState params:JunoParams lfo env -- osc |
   ( a wave switched off or a SUB at 0 isn't computed; the sub's phase
     runs on either way )
   phs dt saw-falling-polyblep params.saw-on f*
-  params.pulse-on 0.0 f=  [ 0.0 ]  [ phs dt width pulse-polyblep params.pulse-on f* ]  ifte f+
+  ( A pulse has mean 2*width-1. Centre it before the nonlinear filter
+    so narrow PWM does not use up the input pair's headroom. )
+  params.pulse-on 0.0 f=  [ 0.0 ]  [
+    phs dt width pulse-polyblep
+    1.0 width 2.0 f* f- params.color f* f+
+    params.pulse-on f*
+  ] ifte f+
   ( sub: blep square at half rate )
   state.sub-phase dt 0.5 f* phase-advance01 | sph |
   sph -> state.sub-phase
   params.sub-level 0.0 f=  [ 0.0 ]  [ sph  dt 0.5 f*  0.5 pulse-polyblep params.sub-level f* ]  ifte f+
   ( noise )
-  state.noise-rng& rand-b  params.noise-level f* f+
+  state.noise-rng& rand-b  params.noise-mix f* f+
   0.32 f*
 ;
 
@@ -203,18 +236,30 @@ dsp: jn-cutoff | state:JunoState params:JunoParams lfo env -- g k |
   lfo params.lfo-oct f* f+
   state.note-hz 261.6 f/ log2  params.kybd f*  f+
   exp2 params.cutoff-hz f*
-  state.cut-spread f*
+  state.cut-spread f* params.fc-limit fmin
   1.0 params.inv-sr f/ svf-g
   ( resonance -> feedback; past 4 the saturating input keeps the
     self-oscillation bounded )
   params.resonance 4.4 f*
 ;
 
-( The ZDF 4-pole ladder with its input pair saturating [ladder4-sat].
-  Mild input gain compensation [1 + 0.2*k] keeps the low end from
-  thinning as resonance rises, the way the Juno's IR3109 stays full. )
-dsp: jn-ladder | state:JunoState x g k -- y |
-  state.ic1&  x 1.0 k 0.2 f* f+ f*  g k  1.6 ladder4-sat
+( CLASSIC retains pre-emphasis. A moves that gain after saturation.
+  IR3109 also uses post gain, with its own resonance VCA and coupling. )
+dsp: jn-ladder | state:JunoState params:JunoParams x g k -- y |
+  1.0 k 0.2 f* f+ | trim |
+  params.model 0.5 f< [
+    state.ic1& x trim f* g k 1.6 ladder4-sat
+  ] [
+    params.model 1.5 f< [
+      state.ic1& x g k 1.6 ladder4-sat
+    ] [
+      ( 220/sr is the small-angle g at about 70 Hz, the fit's pivot. )
+      g 220.0 params.inv-sr f* f- 0.0 fmax params.ring-tune f* g f+ | tuned |
+      state.ic1& x tuned k 0.83 3.65 state.pole-skew state.fb-dc ir3109-step | p2 p4 fb |
+      state.fb-dc fb state.fb-dc f- params.fb-a f* f+ -> state.fb-dc
+      p4
+    ] ifte trim f*
+  ] ifte
 ;
 
 ( The HPF slider on the ladder output, one one-pole lowpass: positions
@@ -235,7 +280,14 @@ dsp: jn-vca | out state:JunoState params:JunoParams env y -- |
     env
     state.env& env-rc-gate
   fsel-lt | amp |
-  y amp f*  state.vel f* params.level f* 3.5 f* | v |  ( +11 dB makeup )
+  ( Bow the VCA law below unity, leaving the attack peak and GATE
+    intact. Bias the transfer slightly and subtract its resting value
+    before LEVEL so silence stays silent and LEVEL remains a trim. )
+  y amp  1.0  1.0 amp f- params.color f* 0.55 f* f-  f* f* | x |
+  x params.color 0.0 f= [ 0.0 ] [
+    x 2.8 f* 0.16 f+ tanh-fast  0.16 tanh-fast f- 0.44 f*
+    x f- params.color f*
+  ] ifte f+ state.vel f* params.level f* 3.5 f* | v |  ( +11 dB makeup )
   state.oc-y v f+ state.oc-x f-  params.oc-a f* | o |
   v -> state.oc-x
   o -> state.oc-y
@@ -245,7 +297,7 @@ dsp: jn-vca | out state:JunoState params:JunoParams env y -- |
 ( io ctx state params -- : one polyphonic voice tick. )
 dsp: k-juno-voice | io ctx state params -- |
   state params jn-mod | lfo env |
-  state  ctx state params lfo env jn-dco
+  state params  ctx state params lfo env jn-dco
   state params lfo env jn-cutoff  jn-ladder
   state params rot jn-hpf | y |
   io state params env y jn-vca

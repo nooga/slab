@@ -68,11 +68,13 @@ pub const Renderer = struct {
     zoom: f32 = 1,
     clip_stack: [16]Rect = undefined,
     clip_depth: usize = 0,
+    /// A hardware scissor, once needed, stays valid until its clip pops.
+    scissor_depth: usize = 0,
     draw_calls: usize = 0,
 
     pub fn init(a: *const atlas_mod.Atlas) Renderer {
         const img = c.rl.Image{
-            .data = @constCast(@ptrCast(a.bytes().ptr)),
+            .data = @ptrCast(@constCast(a.bytes().ptr)),
             .width = atlas_mod.SIZE,
             .height = atlas_mod.SIZE,
             .mipmaps = 1,
@@ -126,7 +128,22 @@ pub const Renderer = struct {
         c.rl.EndMode2D();
     }
 
-    fn exec(r: *Renderer, cmd: Cmd) void {
+    fn exec(r: *Renderer, original: Cmd) void {
+        var cmd = original;
+        if (r.clip_depth > r.scissor_depth and cmd != .clip_push and cmd != .clip_pop) {
+            const clip = r.clip_stack[r.clip_depth - 1];
+            // BeginScissorMode flushes the whole batch. Keep atlas draws
+            // together unless an edge needs exact hardware clipping.
+            const action = if (r.zoom == @floor(r.zoom)) clipCommand(&cmd, clip) else ClipAction.scissor;
+            switch (action) {
+                .skip => return,
+                .draw => {},
+                .scissor => {
+                    r.scissor(clip);
+                    r.scissor_depth = r.clip_depth;
+                },
+            }
+        }
         switch (cmd) {
             .rect => |q| c.rl.DrawRectangle(q.r.x, q.r.y, q.r.w, q.r.h, rl(q.c)),
             .vgrad => |q| c.rl.DrawRectangleGradientV(q.r.x, q.r.y, q.r.w, q.r.h, rl(q.top), rl(q.bot)),
@@ -164,13 +181,17 @@ pub const Renderer = struct {
             r.clip_stack[r.clip_depth] = eff;
             r.clip_depth += 1;
         }
-        r.scissor(eff);
     }
 
     fn popClip(r: *Renderer) void {
         if (r.clip_depth == 0) return;
         r.clip_depth -= 1;
-        if (r.clip_depth > 0) r.scissor(r.clip_stack[r.clip_depth - 1]) else c.rl.EndScissorMode();
+        if (r.clip_depth < r.scissor_depth) {
+            c.rl.EndScissorMode();
+            // The parent is still on the logical stack. Re-evaluate it
+            // at the next draw instead of flushing to restore it here.
+            r.scissor_depth = 0;
+        }
     }
 
     fn scissor(r: *Renderer, q: Rect) void {
@@ -185,3 +206,106 @@ pub const Renderer = struct {
         );
     }
 };
+
+const ClipAction = enum { draw, skip, scissor };
+
+/// Crop in logical pixels only where the result is exact. Keep gradients,
+/// filtered textures and fractional sprites intact at a clipping edge.
+fn clipCommand(cmd: *Cmd, clip: Rect) ClipAction {
+    if (clip.empty()) return .skip;
+    switch (cmd.*) {
+        .rect => |*q| {
+            q.r = q.r.intersect(clip);
+            return if (q.r.empty()) .skip else .draw;
+        },
+        .tile => |*q| {
+            // Tile coordinates are anchored at the screen origin.
+            q.r = q.r.intersect(clip);
+            return if (q.r.empty()) .skip else .draw;
+        },
+        .sprite => |*q| {
+            const left: f32 = @floatFromInt(clip.x);
+            const top: f32 = @floatFromInt(clip.y);
+            const right: f32 = @floatFromInt(clip.right());
+            const bottom: f32 = @floatFromInt(clip.bottom());
+            if (q.x >= right or q.y >= bottom or q.x + q.w <= left or q.y + q.h <= top) return .skip;
+            if (q.x >= left and q.y >= top and q.x + q.w <= right and q.y + q.h <= bottom) return .draw;
+            if (q.x != @floor(q.x) or q.y != @floor(q.y) or
+                q.w != @as(f32, @floatFromInt(q.src.w)) or q.h != @as(f32, @floatFromInt(q.src.h))) return .scissor;
+            const dst = Rect.xywh(@intFromFloat(q.x), @intFromFloat(q.y), q.src.w, q.src.h);
+            const part = dst.intersect(clip);
+            q.src.x += @intCast(part.x - dst.x);
+            q.src.y += @intCast(part.y - dst.y);
+            q.src.w = @intCast(part.w);
+            q.src.h = @intCast(part.h);
+            q.x = @floatFromInt(part.x);
+            q.y = @floatFromInt(part.y);
+            q.w = @floatFromInt(part.w);
+            q.h = @floatFromInt(part.h);
+            return .draw;
+        },
+        .texture => |q| return clipBounds(q.r, clip),
+        .vgrad => |q| return clipBounds(q.r, clip),
+        .line => |q| {
+            // Leave room for the line's half-pixel thickness.
+            const left: f32 = @floatFromInt(clip.x);
+            const top: f32 = @floatFromInt(clip.y);
+            const right: f32 = @floatFromInt(clip.right());
+            const bottom: f32 = @floatFromInt(clip.bottom());
+            if (@min(q.x0, q.x1) >= left + 0.5 and @max(q.x0, q.x1) <= right - 0.5 and
+                @min(q.y0, q.y1) >= top + 0.5 and @max(q.y0, q.y1) <= bottom - 0.5) return .draw;
+            return .scissor;
+        },
+        .clip_push, .clip_pop => unreachable,
+    }
+}
+
+fn clipBounds(rect: Rect, clip: Rect) ClipAction {
+    const part = rect.intersect(clip);
+    if (part.empty()) return .skip;
+    return if (std.meta.eql(part, rect)) .draw else .scissor;
+}
+
+test "logical clipping intersects nested stacks and leaves tile phase anchored" {
+    var r = Renderer{ .tex = undefined };
+    r.pushClip(Rect.xywh(2, 4, 10, 12));
+    r.pushClip(Rect.xywh(6, 2, 20, 6));
+    var cmd = Cmd{ .tile = .{ .r = Rect.xywh(0, 0, 15, 20), .src = .{ .w = 8, .h = 8 }, .tint = style.accent } };
+    try std.testing.expectEqual(ClipAction.draw, clipCommand(&cmd, r.clip_stack[1]));
+    try std.testing.expectEqual(Rect.xywh(6, 4, 6, 4), cmd.tile.r);
+    r.popClip();
+    try std.testing.expectEqual(Rect.xywh(2, 4, 10, 12), r.clip_stack[r.clip_depth - 1]);
+    var fill = Cmd{ .rect = .{ .r = Rect.xywh(12, 4, 3, 5), .c = style.accent } };
+    try std.testing.expectEqual(ClipAction.skip, clipCommand(&fill, r.clip_stack[0]));
+}
+
+test "clipped glyphs advance their atlas origin by the pixels removed" {
+    var cmd = Cmd{ .sprite = .{ .src = .{ .x = 100, .y = 120, .w = 8, .h = 12 }, .x = -2, .y = 3, .w = 8, .h = 12, .tint = style.accent } };
+    try std.testing.expectEqual(ClipAction.draw, clipCommand(&cmd, Rect.xywh(0, 5, 5, 7)));
+    try std.testing.expectEqual(Region{ .x = 102, .y = 122, .w = 5, .h = 7 }, cmd.sprite.src);
+    try std.testing.expectEqual(@as(f32, 0), cmd.sprite.x);
+    try std.testing.expectEqual(@as(f32, 5), cmd.sprite.y);
+    try std.testing.expectEqual(@as(f32, 5), cmd.sprite.w);
+    try std.testing.expectEqual(@as(f32, 7), cmd.sprite.h);
+}
+
+test "edge clipping preserves gradient and fractional sprite geometry" {
+    const clip = Rect.xywh(2, 2, 4, 4);
+    var grad = Cmd{ .vgrad = .{ .r = Rect.xywh(2, 0, 4, 8), .top = style.accent, .bot = style.chassis } };
+    try std.testing.expectEqual(ClipAction.scissor, clipCommand(&grad, clip));
+    try std.testing.expectEqual(@as(i32, 8), grad.vgrad.r.h);
+    var dot = Cmd{ .sprite = .{ .src = .{ .w = 1, .h = 1 }, .x = 1.5, .y = 3, .w = 1, .h = 1, .tint = style.accent } };
+    try std.testing.expectEqual(ClipAction.scissor, clipCommand(&dot, clip));
+    dot.sprite.x = 2.5;
+    try std.testing.expectEqual(ClipAction.draw, clipCommand(&dot, clip));
+    try std.testing.expectEqual(ClipAction.skip, clipCommand(&dot, .{}));
+}
+
+test "a line's stroke can cross the edge even when its endpoints are inside" {
+    const clip = Rect.xywh(0, 0, 10, 10);
+    var line = Cmd{ .line = .{ .x0 = 1, .x1 = 9, .y0 = 0.25, .y1 = 0.25, .c = style.accent } };
+    try std.testing.expectEqual(ClipAction.scissor, clipCommand(&line, clip));
+    line.line.y0 = 1;
+    line.line.y1 = 1;
+    try std.testing.expectEqual(ClipAction.draw, clipCommand(&line, clip));
+}

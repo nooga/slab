@@ -177,15 +177,22 @@ display|EG|adsr|FLT ENV,AMP ENV       # one field, two overlaid labelled curves
 cell|1.6|HPF*4/EG*1                    # short display under a taller HPF
 ```
 
-- `kind` selects a built-in renderer (`adsr` today; `lfo`, `scope`,
-  `schematic`, `vu` are the obvious next ones — each is a new `switch` arm).
+- `kind` selects a built-in renderer from the list below.
 - `source` names the module(s) the renderer reads. Comma-separated sources
   are **overlaid** in the one field, one accent pen each, labelled inline.
 - `adsr` reads the source module's ATK/DEC/SUS/REL (or A/D/S/R) knob norms and draws the
   cap-discharge envelope shape, reacting live as the knobs move.
 - `eg4-display ( name module -- )` draws a DX-style four-rate / four-level
-  envelope from the module's R1..R4 (level per sample) and L1..L4 controls;
-  segment widths follow each segment's duration on a log scale.
+  envelope from the module's R1..R4 and L1..L4 controls. Segment widths
+  approximate duration on a log scale.
+- `fm-env-display ( name module stage down -- )` adds live stage and
+  key-state offsets. FM-7.11 shows all four rate/level pairs on each
+  operator and pitch page. HOLD L3 lasts until key-up, when R4 begins.
+- `drum-display ( name module kick snare clap closed tom open snap -- )`
+  reads the seven DS-404 state offsets in note-map order plus snap.
+  The six bars show envelope levels before the mixer on a −80 to 0 dB
+  scale. The snare uses the larger of body and snap. Closing the hat
+  cuts the open envelope.
 - `algo-display ( name selector ops stride matrix carriers feedback -- )`
   draws an operator-routing graph from the machine's derive-data table: the
   row is the `selector` int-step's value, and the row holds a modulation
@@ -195,12 +202,57 @@ cell|1.6|HPF*4/EG*1                    # short display under a taller HPF
   diagonals), feedback as a loop over the box. The routing stays the
   machine's data: FM-86's table lives in `fm86_algo.fy`.
 
+- Sampler’s `waveform-display` shows the selected zone and its velocity
+  range. Pinch over the waveform to zoom around the pointer. Scroll on
+  either axis to pan. The − and + buttons zoom around the center. FIT restores the full sample. ZERO snaps
+  drags to the nearest zero crossing within 256 source frames. Drag the
+  lower green handles to trim START and STOP. The upper handles set the
+  loop. AUTO follows embedded points when present and shows them locked.
+  Choose ON for manual points. One-shots and sliced playback disable loops.
+  XFADE blends the two shaded ends of the loop, up to half its length.
+  Drag the blue grip at the loop end left to increase XFADE. The readout
+  shows the effective fade in milliseconds. The next pass skips the head
+  already mixed into the tail.
+- Sampler’s ROLL button on both WAVE and MAP cycles through AUTO, PIANO
+  and NAMES. AUTO shows a keyboard for pitched instruments like Weresax
+  and named lanes for kits and sample banks. PIANO forces the chromatic
+  keyboard and key/scale tools. NAMES shows the first sample name on
+  each mapped key and enables lane folding. Each Sampler saves its own
+  choice with the project or preset.
+- Sampler’s MAP page opens fitted to the loaded keymap. Pitch runs left
+  to right and velocity rises from bottom to top. Green flashes show
+  triggered zones. Click a block to select it or step through individual
+  regions with the header arrows, including takes that share a name.
+  FOLLOW selects incoming hits. Editing in the map turns FOLLOW off.
+  Pinch to zoom around the pointer and scroll to pan. The − and +
+  buttons zoom around the center. FIT frames the mapped range again.
+  - Drag the selected block to move it and its root. Shift-drag its body
+    to move all layers on that exact key range, including release samples.
+    Alternating takes with the same range and root move together.
+  - Drag a side for the key range or a horizontal edge for velocity.
+    Adjacent velocity layers on the same keys share their split. A brighter
+    amber overlap marks competing zones. The first matching region in
+    file order plays, as before.
+  - Click or drag on the keyboard to set the root. Drag any of the five
+    values vertically for fine adjustment. AUTO uses the instrument ROOT.
+    RESET restores the selected layer’s file mapping. Map edits affect
+    subsequent triggers and leave the source files untouched.
+- `sample-heads ( ph-off end-off -- )` follows a waveform or segment
+  display. Both offsets address f64 pool positions in the voice state.
+  Visible panels request a snapshot of active cursors once per UI frame.
+
 - `segment-display ( name asset -- )` draws a CMI voice's RAM: the
   selected zone as the Unfairlight stores it (16,384 samples at
   `cmi-rate`) across 128 segments, a grid every 16, the unused tail
   dimmed, the loop span (`cmi-loop-start`..`cmi-loop-end`, lit while
   `cmi-loop` is on) and the START segment (`cmi-start`). The three
-  markers drag in whole segments; the title row is a waveform-display's.
+  markers drag in whole segments. The waveform previews the order of
+  playback. TRUNC indicates that the source exceeds RAM at this rate.
+  EDIT transforms BEG through END inclusive on the next note, even in
+  one-shot playback. PLAY uses the original order, REV reverses the span,
+  FLIP reverses each segment, SWAP exchanges adjacent complete pairs and
+  HOLD repeats the first segment. Short final segments remain bounded.
+  The source recording is unchanged.
 
 - `dyn-display ( name prefix gr lvl -- )` draws a compressor's transfer
   curve: the static curve of the `<prefix>-thresh` / `-ratio` / `-knee`
@@ -209,20 +261,61 @@ cell|1.6|HPF*4/EG*1                    # short display under a taller HPF
   dot at the gain actually applied, so attack and release show as the
   dot leaving and rejoining the curve, and a GR bar (state f64 at `gr`,
   dB) down the right edge with a `GR x.x` readout. comp2 puts it beside
-  THRESH / RATIO / KNEE.
+  THRESH / RATIO / KNEE. Multi labels each band with its crossover
+  range in Hz. Its blue curve segment shows lift below threshold minus
+  10 dB, including the floor fade and cap. Negative GR appears as UP
+  with a rising blue bar. The curves exclude makeup and output gain.
 
-- `taps-display ( name prefix -- )` draws a delay's repeat train for one
-  hit: left taps up from a centre line, right taps down, each bar the
-  repeat's gain, over the host tempo's beat grid (bars brighter), with an
-  `L x  R y ms` readout. It follows `<prefix>-mode`: STEREO two trains,
-  PING alternating sides, WIDE a right tap offset on one ring. delay2 puts
-  it over its TIME strip.
-- `decay-display ( name prefix -- )` draws a reverb's level against time
-  on a square-root time axis (so the predelay gap and the early taps get
-  room): the dry hit, the early reflections when `<prefix>-early` is up,
-  then from the predelay the low band (DECAY × BASS), the mid band
-  (DECAY) and 8 kHz (faster by the loop's damping lowpass per pass), and
-  the gate's hold as a line when GATED. verb2 puts it beside SPACE.
+- `tape-display ( name prefix -- )` shows nominal head bump, bandwidth,
+  stereo or mono playback and hiss level from the tape format, WEAR,
+  BIAS and HISS controls. The horizontal marker spans 0 to 20 kHz.
+- `chorus-display ( name prefix -- )` shows the nominal BBD sweep
+  frequency and depth for the selected chorus2 mode, including the RATE
+  and DEPTH multipliers. The depth is the excursion on each side of centre.
+- `taps-display ( name prefix -- )` shows estimated first arrivals and
+  feedback repeats on separate L/R rows. The ruler spans four quarter
+  notes in SYNC and two seconds in FREE. PING's first right echo needs
+  feedback and arrives after both delay lines. FREEZE shows the line
+  times and stops predicting a decay.
+- `decay-display ( name prefix -- )` estimates low, mid and 8 kHz decay
+  times in seconds. All three bars begin at the predelay on one linear
+  ruler, starting at four quarter notes and doubling to fit longer tails.
+  GATED adds a separate HOLD duration measured from the trigger.
+
+These read the displayed settings, including automation and macro
+positions. The time rulers follow the selected track's tempo even when
+stopped. These estimates describe the settings.
+
+Verb also opens on a live TAIL view. The top trace shows peak input
+and the two lower traces show the wet signal contributed to the mix,
+left above the centre and right below it. All share a −80 to 0 dBFS
+scale. Each heavy grid line marks a quarter note, with sixteenths
+between. The right edge is now. PRE and RT60 (or HOLD) show the
+settings. Select DECAY to see the frequency estimates. The history
+uses the existing scope buffer and clears after 100 ms of processed
+audio without a panel request.
+
+- `sideband-display ( name prefix -- )` shows the left and right shifts
+  in Hz after SPREAD. RING uses absolute carrier frequencies.
+- `tuning-display ( name prefix -- )` shows Modal Bank's centre pitch
+  as Hz and the nearest note plus cents (A4 = 440 Hz). The eight bars
+  show mode spacing relative to the fundamental, one octave between
+  grid lines. Height shows relative decay time as DAMP increases.
+  Modes at or above 45% of sample rate are omitted as in the kernel.
+- `rotor-display ( name prefix horn-speed drum-speed horn-phase drum-phase -- )`
+  follows Rotary Speaker's motor positions and speeds. The dials show
+  rotation and the bars span 0–600 RPM. White ticks show the requested
+  speeds, so the two motors' different response times are visible.
+- `heads-display ( name prefix phase-off -- )` places four playback heads
+  along the tape. The bright heads are enabled. The moving mark follows
+  the splice. The numbers are nominal delays at the selected length,
+  speed and sync setting, excluding motor slew, wow and flutter.
+- `sweep-display ( name prefix phase-off beat-off -- )` draws a cycle
+  of Phaser's left and right LFOs. The dots follow oscillator phase in
+  FREE or track beat divided by the selected duration in SYNC.
+
+The moving marks use the last published DSP state, so they stop advancing
+when processing stops. The render thread never draws these diagrams.
 
 - `graphic-display ( name sources wpos -- )` draws an EQ Eight style
   face: a live spectrum analyser under the response of the machine's
@@ -261,12 +354,38 @@ shared with the gallery's CONCOCTION page:
 - `lfo-display ( name prefix ph-off val-off -- )` draws one cycle of
   `<prefix>-shape` (`-uni` sits it on the floor), `-sync` or `-rate` and
   `-mode` in its caption, and the voice's phase and value riding it.
-- `env-display ( name module level-off stage-off -- )` is an
-  adsr-display of one module with the voice riding the curve, placed by
-  its env_dig level and stage.
+- `env-display ( name module level-off stage-off -- )` shows EnvD's
+  linear attack, optional peak hold, decay, sustain and release.
+- `rc-env-display ( name module level stage gate timer -- )` takes four
+  state offsets from EnvRc. The attack rises toward 1.2 and changes to
+  decay at 1. Delay precedes attack. Hold extends the gate after key-up.
+  SM-24, Ju-Know, Profit-5 and Mog Passenger use this display.
+
+- `jp-env-display ( name module level stage key-rate -- )` follows
+  Juniper-8's polarity switch. KEY scales the displayed times for
+  the newest voice using its keyboard rate multiplier.
+- `cb-env-display ( name module level stage -- )` shows each C-Beam 80
+  channel's VCF in volts and VCA in percent. The filter starts at IL,
+  attacks to AL, decays to zero and releases back to IL.
+
+These live envelope displays highlight the newest voice's stage and
+meter its level on the right, including releases from a partial attack.
+The curve illustrates a complete note. Stage widths follow knob travel
+with a minimum width for short transients. The horizontal axis is
+schematic. Sustain occupies a fixed span. Where space permits, the
+footer shows the control settings in stage order, in ms, seconds or
+percent. DLY and HOLD appear when their times are nonzero.
+
+- `pitch-display ( name prefix level -- )` draws Concoction's pitch
+  envelope on a ±48 semitone scale. TIME is the time to reach 1% of
+  the original pitch offset. The marker shows the latest voice.
 - `mod-dock ( name -- )` is the modulation dock (§Modulation).
 - `matrix-display ( name -- )` is the mod matrix on one display
   (§Modulation).
+- `stereo-scope-display ( name -- )` draws a vectorscope and correlation
+  meter from the last 2048 output frames. It uses the same snapshot
+  ring as the mono scope, with interleaved pairs. Choose one scope type
+  per machine. Prism shows an example.
 - `scope-display ( name -- )` draws the machine's output: the engine
   appends each block, mono, to a ring, and the display shows two cycles
   of the newest voice's note from a rising zero crossing, scaled to fit.
@@ -280,6 +399,17 @@ These visualizers are **drawn in Zig today** (selected by the manifest kind).
 They are the visual reference for the planned fy-drawn displays.
 
 ## Modulation
+
+In Concoction, drag any of the nine sources, including PRESS and SLIDE,
+to a destination knob or a matrix slot. ENV2 drives the filter and ENV3
+is the modulation envelope. The first eight routes are assignable.
+Built-in routes have fixed endpoints and editable amounts.
+
+In Concoction, HZ uses RATE. Every other SYNC choice sets the cycle
+length in beats. FREE starts at the transport phase for that division.
+The LFO rate meter includes tempo and modulation. Projects saved when
+divisions shorter than half a beat fell back to RATE can select HZ to
+reproduce the old timing.
 
 A machine with a mod matrix declares it, its sources and the knobs they
 reach, and the panel does the rest (Concoction is the reference):

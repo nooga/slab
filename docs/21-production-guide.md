@@ -215,7 +215,7 @@ Passenger, `ms20` SM-24 Mono, `juno2` Ju-Know, `profit5` Profit-5 (a Prophet-5 w
 parameters are the DX7's own, 0..99, and .syx voices import byte for byte
 into your library, never the repository; factory presets are Slab's own,
 e.g. `slab/glass-lead`),
-`rhodes` Rhodes E-Piano, `bass` Fretwire and `guitar` Fretwire Guitar
+`rhodes` Rhodes E-Piano, `bass` Knuckle Bass and `guitar` Fretwire Guitar
 (waveguide strings: the string, pluck and pickup are modeled, HAND picks
 the string a note is played on, and a note's pitch curve bends the
 string or slides it fret by fret, MOTION; a note that overlaps the one
@@ -250,7 +250,167 @@ Tweak after loading a preset: `track.set(cutoff=..., level=...)`. The
 most useful moves are the filter cutoff (darker sits further back),
 env amount, `age` (analog drift on juno2, cream and profit5) and level.
 
+### Factory bank auditions
+
+Slabkit accepts bank and preset together, for example
+`song.track("Sub", "ms20", preset="basalt/deep-fault")`.
+These are instrument patches. They need no external effects.
+
+| Instrument | Bank | Start here |
+|---|---|---|
+| Ju-Know | Sodium | Hold an open ninth on `sodium-lamps` to hear pulse width and filter movement. Try `bottle-green` for a pitched, resonant pluck or `floorboard` for bass. |
+| SM-24 | Basalt | Start with `deep-fault` on A1. Compare the K35 growl on `tar-pit` with the OTA on `slipstream`. Try pressure on `red-clay` or change the clock rate on `telemetry`. |
+| Mog Passenger | Wildwood | Compare `walnut` and `redwood` in stereo. Overlap notes for glide on `low-slung`. Play `sea-glass` above A3 with gaps between notes. |
+
+C-Beam 80 (`cs80`) starts in M BOARD mode. On CONTROL, the MASTER
+section also offers CLASSIC. Try `nocturne/meridian` on E4 and draw a
+pressure curve from 0.5 to 0.85 and back. On `nocturne/nightfall`,
+hold an open chord and press its highest key. The lower notes stay still.
+
+| Part | Nocturne presets |
+|---|---|
+| Brass and leads | meridian, harbour, gold-leaf, solstice |
+| Pads and textures | nightfall, slow-glass, high-tide, downpour, oxide |
+| Keys and bells | carbon-paper, vesper, frostline, pendulum, porcelain |
+| Bass | keel, switchyard |
+
+Juniper-8 (`jp8`) starts in IR3109 mode. Select CLASSIC under MASTER
+to compare the old voice. Try `song.track("Strings", "jp8", preset="aurora/silk-road")`.
+Switch SLOPE between 12 and 24 dB on a held chord to hear the difference
+between the second and fourth filter outputs.
+
+| Part | Aurora presets | Playing tip |
+|---|---|---|
+| Bass | deep-blue, panther, torque, night-bus | Play a slow A1 riff and sustain the last note to hear the pulse move. |
+| Plucks | crystal-radio, opal, laser-harp, celeste | Play broken ninths from A3 to E5. |
+| Pads | silk-road, ion-tail, pacific, eclipse | Hold a wide chord for four seconds on ion-tail. |
+| Brass and leads | grand-prix, flashbulb, sunflare, blue-hour | Try short chords on flashbulb and a single sustained melody on sunflare. |
+| Textures | polar-night, white-dwarf | Hold an open fifth and ride the cutoff slowly. |
+
+Profit-5 (`profit5`) starts on REV 3. Use TYPE in FILTER to compare
+with the original P5. For a dry oscillator check, bring OSC B down in
+the mixer, turn RES, ENV, KBD and HEAT to zero, open CUTOFF and step
+through C1 to C6. Then set RES near 1 and sweep CUTOFF down through
+100 Hz with the monitoring level low. REV 3 can keep oscillating into
+the sub-bass. High DRIVE limits resonance as the input saturates.
+The two OB modes keep their previous signal paths.
+
+On REV 3, stack saw and pulse on one oscillator to hear the mixer
+soften their combined peaks. For Poly-Mod, turn OSC B down in the
+mixer and raise its amount in POLY-MOD with FILT selected. Start low,
+especially with resonance up. B still modulates at audio rate. Its
+triangle swings around zero, while saw and pulse can also lift cutoff
+or pull A sharp when routed to its frequency. For a sync sweep, enable
+SYNC and route the filter envelope to A's frequency. Raise AGE on a
+held chord to stagger the sweep slightly across voices. Each voice
+keeps its own envelope timing and modulation trim across notes. At full
+AGE, filter envelope rates vary by up to 16% and Poly-Mod envelope
+depth by up to 1.5%, so voices can peak at different times while
+reaching similar pitches. Load `slow-sync-sweep` and hold Ab2, Ab3,
+C4 and Eb4 for six seconds to hear the rise and fall.
+
+The Halation bank uses REV 3 throughout. In slabkit, use
+`song.track("Glass", "profit5", preset="halation/vitreous")`.
+Try the same phrase on the patches in each row to compare them dry.
+
+| Part | Halation presets | Playing tip |
+|---|---|---|
+| Bass | breakwater, carbon, low-tide, black-chrome, rubber-sole, brass-knuckle, relay, kiln | Start on A1. Alternate held roots and short octave jumps. |
+| Plucks | vitreous, ice-nine, dewpoint, sugar-wire, lightwell, tines, quartz, chandelier | Break an Am9 chord into eighth notes from A3 up to E5. |
+| Pads | sundown, silk-screen, night-train, high-cloud, slow-orbit | Hold an open chord for two bars to hear the modulation. |
+| Brass and strings | marquee, copper-cut, parade, viola-section | Play short stabs on copper-cut and connect the chords on viola-section. |
+| Keys | felt, clavinetta, polaroid | Vary velocity on repeated triads. |
+| Leads | flare, velour, torch, switchback | Hold a note on switchback and adjust LFO rate for the octave trill. |
+| Bells and percussion | alloy, radio-star, foundry | Compare the bells high up, then play foundry around C2. |
+| Dark textures | black-ice, drowned-bell, dust-storm, undertow, red-shift | Hold a low fifth on black-ice for six seconds. Try a wide minor ninth on red-shift. |
+
+Mog Passenger (`cream`) includes the three Amber Thread parts. Play
+`amber-silk` through a short dub delay, hold A1 on `amber-low-a` and
+answer with `amber-glass` through a plate. These presets store the
+synth settings only. For the Soft Current bass, use `broadside-light`.
+
+For width on a single Passenger voice, try SPREAD (`cr-spread`) at
+75% on `highwater`. OSC 2 leans left and free OSC 3 leans right.
+OSC 1 and the locked sub stay centered. The difference signal follows
+the filter and rolls off below 120 Hz. Summing to mono recovers the
+original voice before any downstream processing. Zero is the default.
+
+On Mog Passenger, try `honey-drop` or `dew` with alternating
+velocities of 65 and 120. VEL (`cr-vel`) reduces the filter contour depth
+on softer notes. At 127 you always get the full AMOUNT. Leave a gap
+between notes to retrigger the contours. Legato keeps the first velocity.
+
+For bass, hold G1 on `broadside` or `heavy-water`. BODY (`cr-body`) blends
+in a biased mixer before the ladder and rounds peaks after it, including
+the signal sent back through FEEDBACK. DRIVE sets the level into the
+ladder. Trim LEVEL when comparing settings. Both new controls default
+to zero, preserving the original response.
+
+New Passenger instances start with ANALOG oscillators and the SWEET
+ladder. The VCOs switch in MODEL (`cr-vco`) selects CLASSIC (0, the default
+for patches without this parameter) or ANALOG (1) for all three
+oscillators. ANALOG shifts the triangle peak, bows the saw and slightly
+offsets pulse widths. Each oscillator has its own output buffer with
+different rise and fall times. The locked sub keeps its 50% duty cycle
+before buffering. AGE controls drift independently. Allow headroom when
+stacking oscillators, especially with feedback.
+
+For a softer pluck, set LADDER (`cr-ladder`) in MODEL to SWEET (1).
+Start with a single saw, DRIVE at 0.15, EMPH around 0.6 and BODY at zero.
+SWEET biases the ladder input pair, eases the middle of the resonance
+range and moves part of the BASS compensation to the filter output.
+Its effect fades above 0.25 DRIVE or 0.8 EMPH. At DRIVE 0.65 or EMPH 1
+the response matches STD (0), the fallback for patches without `cr-ladder`.
+Check output peaks as you switch, especially with several oscillators.
+
+On Ju-Know, raise `color` for more contrast between the attack and tail
+in ENV mode and a little asymmetric saturation. It also offsets the starting
+phase of fresh voices, centers the pulse before the filter and lets `age`
+vary envelope speed across voices. At zero you get the original VCA curve.
+Try `voltage-bass` around MIDI 36 or hold a chord with `night-ferry`.
+
+Ju-Know’s FILTER section puts MODE (`jn-model`) beside CUTOFF and RES.
+SOFT (0, formerly CLASSIC) boosts the signal before the filter as resonance
+rises. OPEN (1, formerly A) moves that boost to the output, leaving more
+room for the peak. IR3109 (2, the default) keeps OPEN’s output gain and models four
+nonlinear stages plus a separate resonance amplifier. AGE introduces small
+differences between the poles. For a ringing sine, select IR3109, switch
+off SAW and PULSE, turn SUB and NOISE down, set RES to maximum and ENV
+and KYBD to zero, then play and sweep CUTOFF. Start with LEVEL low.
+
+For stereo strings, add Chorus in mode I for slow movement or II for a
+faster sweep. I+II is fast and shallow. On new instances, LPF is HZ (1)
+and TONE sets the wet low-pass cutoff at −3 dB. OLD (0) recalls earlier
+projects, where high settings could bypass the filter. Try `juno-i-mild`
+for a darker, narrower layer behind dry keys.
+
+### Playing sampled instruments
+
+Try Sampler’s `after-hours/tabla-cuts`. Play MIDI 60 through 67 as eighth
+notes at 120 BPM to reconstruct the loop. Reorder those notes to write
+a new groove. SLICES divides the START–STOP range into 1–32 equal parts.
+Above one, the pattern repeats across the keyboard from MIDI 60 with
+constant pitch. TUNE transposes all slices together. Multisamples retain
+their key maps. Right-click a zone for Reverse or Duplicate.
+
+For sustained sounds, try `after-hours/velour` and shorten XFADE to hear
+where the bow changes direction. For a different use of loops, play
+Unfairlight’s `after-hours/rubber-room` and move BEG one segment at a
+time between notes. The attack leads into a repeating 128-byte waveform.
+Try `after-hours/rewind` for a reversed orchestral swell.
+
 ## 8. Mixing
+
+### Vocal dynamics
+
+Use [LEVEL](30-extract.md#vocal-leveling) on a dry solo clip before
+compression. For sharp consonants, insert **De-Esser** and set LISTEN
+to DIFF. Sweep FREQ until you hear the offending S or SH. THRESH
+compares high-frequency energy with the full voice, so lowering it
+catches more consonants. If you hear whole vowels, raise THRESH or
+shorten REL. Switch back to OUT and reduce RANGE until articulation
+sounds natural. RANGE limits the high-band cut in dB. The stereo
+channels share one detector and the low end passes through.
 
 ### Gain structure in Slab
 
@@ -399,19 +559,19 @@ Leave pads alone; they're already even.
   TUBE for keys. XFMR for bass weight. DIODE and FUZZ are effects. Keep
   `out` compensating so the stem level doesn't jump.
 - `amp2` (Ampstack) is the amp and speaker for a bass or a guitar: put it
-  first on the track. Fretwire is a direct signal, so a bass usually
+  first on the track. Both instruments produce a direct signal, so a bass usually
   wants `bass-blend` (tube head, 8x10, the DI under it), `bass-vintage-15`
   or `bass-grind`. Guitars: `guitar-clean`, `guitar-crunch`,
   `guitar-lead`, `guitar-heavy`. Leave CAB on unless another cabinet
   follows, and use BLEND, not a parallel track, to keep the DI's low end.
-- **Pick the instrument before the amp.** Fretwire's GUITAR or BASS page
+- **Pick the instrument before the amp.** The GUITAR or BASS page
   is the instrument: pickups (SELECT, TYPE, HEIGHT), wiring (TONE and VOL
   pots) and BODY (docs/41). Start from a preset: `twin-humbucker` or
   `p90-crunch` for a driven amp, `funk` for chops, `jazz` or
   `semi-hollow` for warm clean parts; on bass, `jazz-both`, `p-bass` or
   `hollow`. Roll VOL back to clean up an amp's drive. The `acoustic`
   presets are miked bodies with a little piezo: skip Ampstack for them.
-- **Slap bass is one track.** Fretwire's `slap` preset thumbs the low
+- **Slap bass is one track.** Use `pocket-switch` for fingerstyle below velocity 105 and slap or pop from 105 up. The `slap` preset thumbs the low
   strings and pops E2 and up, so write the line as plain notes: octaves
   come out thumb and pop. Velocity is how hard the string meets the fret
   (under about 50 it only thuds); ghost notes are short notes near 60.
@@ -426,6 +586,20 @@ Leave pads alone; they're already even.
   hall are useful distinct roles; use only what the arrangement needs.
   An insert reverb with a lower `mix` is still useful for a sound's own
   space. See [23-routing.md](23-routing.md) for groups, returns and keys.
+- **Verb** opens on Hall. New Hall and Room instances scatter echoes
+  through a velvet feedback matrix. Depth and Rate move four delay taps
+  with a mixture of periodic motion and smooth random drift. Try low Depth
+  on piano and slow Rate on sustained brass. Plate keeps its figure-eight
+  tank. **Bloom** spreads the sound entering any tank through two short
+  allpasses per side. Size spaces out their arrivals. At zero the tank
+  receives the direct predelayed input. Early reflections stay separate.
+  Try **Afterglow / Night Terminal** on a brass send, **Glasshouse** on
+  piano or **Relay** for a short room.
+- Old projects and presets keep their algorithm and density. Missing
+  `verb-algo` and `verb-dens` recall Plate and Classic. The density ID
+  remains available for recall and automation (0 Classic, 1 Velvet,
+  2 Wander) with no panel switch. Choose an Afterglow preset or set
+  `dens=2` in slabkit to use the new motion on an older Hall or Room.
 - **Pre-delay** (10–40 ms) keeps a sound dry and upfront with a tail
   behind it. **Damp** darkens tails so they sit behind the dry sound.
 - **Delays** synced (`sync="SYNC"`, `div="1/8."`) are the lead's
@@ -439,6 +613,25 @@ wide. Pads get width from chorus spread, not pan. The report's
 correlation is a clue, not a pass/fail threshold. Check the mix in mono
 and listen for disappearing parts; a whole-song average can hide local
 cancellation.
+
+**Prism** starts at unity. LOW and HIGH scale the stereo difference
+below and above SPLIT (Hz). At 1 the width is unchanged. At 0 that
+band narrows toward mono. BASS rolls the difference off at 12 dB per
+octave below the chosen frequency in Hz. Zero bypasses that filter.
+Try `solid-floor` on a wide bass or a mix bus.
+
+AIR creates width from a mono source using phase dispersion. MOVE
+sweeps the image at RATE in Hz, starting from center on reset. Zero
+MOVE leaves the image stationary. Try `slow-orbit` for sustained pads
+and `glass-rain` for FM percussion. Increasing HIGH also widens the
+movement. Trim LEVEL in dB if either channel peaks too high.
+
+LISTEN switches the output between STEREO, MONO and SIDE. SIDE plays
+the half-difference through both speakers. Restore STEREO before export.
+In stereo the vertical axis shows the center and horizontal displacement
+shows the difference. The bar below shows output correlation from −1 to
++1. A vertical trace reads +1. A horizontal trace reads −1 and cancels in
+mono. The trace scales to fit, so use the channel meters to check levels.
 
 ### The master
 
@@ -552,3 +745,15 @@ project name before regenerating, then transfer the edits you want back
 to the script. `Song.save()` writes a package but is not the app's asset
 collection workflow: for sample-based projects use collect-on-save and
 verify the copied project opens, as described in [25-storage.md](25-storage.md).
+
+### Squelch 33
+
+Start with `warehouse/lockstep` for saw or `warehouse/rubber-sole` for
+square. Try velocities 90 and 122 on alternate sixteenths. Overlap the
+accent into an octave jump to carry its sweep through the slide. Leave
+a gap for a fresh attack. The DIODE model uses a coupled four-stage
+ladder with input saturation and partial resonance gain compensation.
+It is a reduced model based on [Stinchcombe, §3.3](https://www.timstinchcombe.co.uk/synth/Moog_ladder_tf.pdf).
+Mode 0 (HOT) and 1 (WET) recall the original filters. New instruments and
+partial parameter maps omitting mode use 2 (DIODE). Specify mode 0 and
+level 0.68 to reproduce the previous initial settings.

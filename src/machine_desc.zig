@@ -228,6 +228,8 @@ pub const AssetReq = struct {
     aa_control_len: usize = 0,
     aa_ratio: f64 = 0,
     aa_cap: usize = 0,
+    /// Native frames per keymap file, zero for full-length playback with mips.
+    window: usize = 0,
 
     pub fn aaControl(self: *const AssetReq) []const u8 {
         return self.aa_control[0..self.aa_control_len];
@@ -256,7 +258,7 @@ pub const Strip = struct {
     }
 };
 
-pub const DisplayKind = enum { adsr, waveform, meter, response, algo, eg4, zones, segments, dynamics, taps, decay, graphic, wavetable, filter, lfo, env, dock, scope, matrix };
+pub const DisplayKind = enum { adsr, waveform, meter, response, algo, eg4, zones, segments, dynamics, taps, decay, graphic, wavetable, filter, lfo, env, dock, scope, matrix, chorus, heads, sideband, tuning, rotor, sweep, tape, kit, rc_env, jp_env, cb_env, fm_env, drums, pitch, stereo_scope, amp };
 
 /// Wavetable display slots: the newest voice's position and warp amount
 /// (state byte offsets), then the frames in each bank table.
@@ -639,7 +641,7 @@ const ItemRaw = extern struct { next: Fy.Value, name: Fy.Value, weight: Fy.Value
 const ConstRaw = extern struct { next: Fy.Value, offset: Fy.Value, value: Fy.Value };
 const NoteLabelRaw = extern struct { next: Fy.Value, pitch: Fy.Value, label: Fy.Value };
 const BufferRaw = extern struct { next: Fy.Value, name: Fy.Value, ptr_offset: Fy.Value, len_offset: Fy.Value, seconds: Fy.Value };
-const AssetRaw = extern struct { next: Fy.Value, name: Fy.Value, ptr_offset: Fy.Value, len_offset: Fy.Value, sr_offset: Fy.Value, file: Fy.Value, kind: Fy.Value, edits_offset: Fy.Value, aa_control: Fy.Value, aa_ratio: Fy.Value, aa_cap: Fy.Value };
+const AssetRaw = extern struct { next: Fy.Value, name: Fy.Value, ptr_offset: Fy.Value, len_offset: Fy.Value, sr_offset: Fy.Value, file: Fy.Value, kind: Fy.Value, edits_offset: Fy.Value, aa_control: Fy.Value, aa_ratio: Fy.Value, aa_cap: Fy.Value, window: Fy.Value };
 
 // ── tagged-value decode ───────────────────────────────────────────────
 
@@ -859,6 +861,22 @@ pub fn read(host: *FyHost) !Desc {
             16 => .dock,
             17 => .scope,
             18 => .matrix,
+            19 => .chorus,
+            20 => .heads,
+            21 => .sideband,
+            22 => .tuning,
+            23 => .rotor,
+            24 => .sweep,
+            25 => .tape,
+            26 => .kit,
+            27 => .rc_env,
+            28 => .jp_env,
+            29 => .cb_env,
+            30 => .fm_env,
+            31 => .drums,
+            32 => .pitch,
+            33 => .stereo_scope,
+            34 => .amp,
             else => return error.InvalidMachineDesc,
         };
         out.source_len = try copyText(&out.source, cstrSlice(disp.sources));
@@ -872,7 +890,7 @@ pub fn read(host: *FyHost) !Desc {
             }
         }
         switch (out.kind) {
-            .wavetable, .filter, .lfo, .env => {
+            .wavetable, .filter, .lfo, .env, .sweep => {
                 const raw = [_]Fy.Value{ disp.off0, disp.off1 };
                 for (out.offsets[0..2], raw) |*o, v| {
                     const off: usize = @intCast(asInt(v));
@@ -882,6 +900,30 @@ pub fn read(host: *FyHost) !Desc {
                 if (out.kind == .wavetable) out.offsets[2] = @intCast(@max(1, asInt(disp.off2)));
             },
             else => {},
+        }
+        const offset_count: usize = switch (out.kind) {
+            .rotor, .rc_env => 4,
+            .jp_env => 3,
+            .waveform, .segments => if (asInt(disp.off1) > 0) 2 else 0,
+            .cb_env, .fm_env => 2,
+            .heads, .kit, .pitch, .amp => 1,
+            .drums => 7,
+            else => 0,
+        };
+        if (offset_count > 0) {
+            const raw = [_]Fy.Value{ disp.off0, disp.off1, disp.off2, disp.off3, disp.off4, disp.off5, disp.off6 };
+            for (out.offsets[0..offset_count], raw[0..offset_count]) |*o, v| {
+                const off = asInt(v);
+                if (off < 0 or @as(usize, @intCast(off)) + 8 > d.state_size) return error.InvalidMachineDesc;
+                o.* = @intCast(off);
+            }
+        }
+        if (out.kind == .amp) {
+            for ([_]Fy.Value{ disp.off1, disp.off2 }, [_]usize{ 7, 23 }, 1..) |value, count, i| {
+                const off = asInt(value);
+                if (off < 0 or @as(usize, @intCast(off)) + count * 8 > d.params_size or @mod(off, 8) != 0) return error.InvalidMachineDesc;
+                out.offsets[i] = @intCast(off);
+            }
         }
         if (out.kind == .graphic) {
             const off: usize = @intCast(asInt(disp.off0));
@@ -946,6 +988,7 @@ pub fn read(host: *FyHost) !Desc {
         out.wavetable = asInt(as.kind) == 2;
         out.convolver = asInt(as.kind) == 3;
         if (out.keymap) {
+            out.window = @intCast(@max(0, asInt(as.window)));
             out.edits_offset = @intCast(asInt(as.edits_offset));
             if (out.edits_offset + 8 > d.params_size) return error.InvalidMachineDesc;
             if (as.aa_control != 0 and asInt(as.aa_control) != 0) {
@@ -1156,17 +1199,18 @@ test "descriptor walker reads the drum2 note map" {
     try testing.expectEqualStrings("CH", d.note_labels[3].labelSlice());
     try testing.expectEqual(@as(u8, 46), d.note_labels[5].pitch);
     try testing.expectEqualStrings("OH", d.note_labels[5].labelSlice());
-    try testing.expectEqual(@as(usize, 30), d.control_count);
+    try testing.expectEqual(@as(usize, 39), d.control_count);
     try testing.expectEqual(@as(usize, 7), d.strip_count);
-    try testing.expectEqual(@as(usize, 2), d.const_count);
-    try testing.expectEqual(@as(usize, 1), d.row_count);
+    try testing.expectEqual(@as(usize, 1), d.const_count);
+    try testing.expectEqual(@as(usize, 2), d.row_count);
+    try testing.expectEqual(DisplayKind.drums, d.displays[0].kind);
 
     // Snare controls land past the kick params region (offset computed in
     // fy as KickParams.size + SnareParams.field).
     var found = false;
     for (d.controls[0..d.control_count]) |*ctl| {
         if (std.mem.eql(u8, ctl.idSlice(), "snare-tune")) {
-            try testing.expectEqual(@as(usize, 88 + 0), ctl.offset);
+            try testing.expectEqual(@as(usize, 128 + 0), ctl.offset);
             found = true;
         }
     }
@@ -1182,11 +1226,15 @@ test "descriptor walker reads the MS-20 manifest from fy" {
     try testing.expect(d.prepareWord() == null);
     try testing.expectEqualStrings("ms20-block-prepare", d.blockPrepareWord().?);
     try testing.expectEqual(@as(usize, 928), d.state_size);
-    try testing.expectEqual(@as(usize, 768), d.params_size);
+    try testing.expectEqual(@as(usize, 824), d.params_size);
     try testing.expectEqual(@as(f32, 940.0), d.panel_w);
     try testing.expectEqual(@as(usize, 47), d.control_count);
     try testing.expectEqual(@as(usize, 14), d.strip_count);
-    try testing.expectEqual(@as(usize, 4), d.display_count);
+    try testing.expectEqual(@as(usize, 5), d.display_count);
+    try testing.expectEqual(DisplayKind.rc_env, d.displays[3].kind);
+    try testing.expectEqualStrings("FLT ENV", d.displays[3].sourceSlice());
+    try testing.expectEqual(DisplayKind.rc_env, d.displays[4].kind);
+    try testing.expectEqualStrings("AMP ENV", d.displays[4].sourceSlice());
     try testing.expectEqual(@as(usize, 0), d.row_count);
     try testing.expectEqual(@as(usize, 2), d.page_count);
     try testing.expectEqualStrings("PANEL", d.pages[0].nameSlice());
@@ -1198,7 +1246,7 @@ test "descriptor walker reads the MS-20 manifest from fy" {
     try testing.expectEqualStrings("VCO1", c0.moduleSlice());
     try testing.expectEqual(ParamKind.switch_sel, c0.kind);
     try testing.expectEqual(@as(usize, 184), c0.offset); // Ms20VoiceParams.vco1-wave
-    try testing.expectEqual(@as(usize, 3), c0.option_count);
+    try testing.expectEqual(@as(usize, 4), c0.option_count);
     try testing.expectApproxEqAbs(@as(f64, 1.0), c0.option_values[1], 1e-12);
 
     // An exp knob: LPF CUT at the cutoff offset.

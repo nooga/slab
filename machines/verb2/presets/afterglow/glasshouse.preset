@@ -1,0 +1,25 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "verb2",
+  "note": "Clear upper mids and little pitch movement for piano or glassy keys.",
+  "params": {
+    "verb-algo": 2,
+    "verb-dens": 2,
+    "verb-size": 1.14,
+    "verb-decay": 3.8,
+    "verb-predelay": 0.036,
+    "verb-lowcut": 172,
+    "verb-tone": 13700,
+    "verb-damp": 8800,
+    "verb-bass": 0.87,
+    "verb-xover": 485,
+    "verb-diff": 0.81,
+    "verb-bloom": 0.41,
+    "verb-early": 0.19,
+    "verb-mod": 3,
+    "verb-mod-rate": 0.27,
+    "verb-width": 1.16,
+    "verb-mix": 0.22
+  }
+}

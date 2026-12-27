@@ -78,6 +78,7 @@ pub const builtin_machines = [_][]const u8{
     "machines/sampler/sampler.fy",
     "machines/concoction/concoction.fy",
     "machines/unfairlight/unfairlight.fy",
+    "machines/prism/prism.fy",
     "machines/shift2/shift2.fy",
     "machines/resonator2/resonator2.fy",
     "machines/buffer2/buffer2.fy",
@@ -91,6 +92,7 @@ pub const builtin_machines = [_][]const u8{
     "machines/echo2/echo2.fy",
     "machines/organ/organ.fy",
     "machines/rotary/rotary.fy",
+    "machines/deesser/deesser.fy",
 };
 
 // Soft cap used to size UI-side menu arrays; the registry itself is a
@@ -410,7 +412,7 @@ test "fy manifest loads MS-20 machine entry" {
     try std.testing.expect(e.in_notes);
     try std.testing.expect(!e.in_audio);
     try std.testing.expectEqual(@as(usize, 928), e.raw_state_size);
-    try std.testing.expectEqual(@as(usize, 768), e.params_size);
+    try std.testing.expectEqual(@as(usize, 824), e.params_size);
     try std.testing.expectEqual(@as(f32, 940.0), e.panel_w);
 }
 

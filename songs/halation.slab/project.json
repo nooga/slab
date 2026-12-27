@@ -1,0 +1,7818 @@
+{
+ "slab": "project",
+ "schema": 1,
+ "transport": {
+  "bpm": 122.0,
+  "loop": {
+   "on": false,
+   "start": 0.0,
+   "end": 128.0
+  }
+ },
+ "meter": [
+  {
+   "bar": 0,
+   "num": 4,
+   "den": 4
+  }
+ ],
+ "sections": [
+  {
+   "beat": 0.0,
+   "name": "Refraction",
+   "color": 4
+  },
+  {
+   "beat": 16.0,
+   "name": "Undertow",
+   "color": 5
+  },
+  {
+   "beat": 48.0,
+   "name": "Open sky",
+   "color": 6
+  },
+  {
+   "beat": 64.0,
+   "name": "Suspended",
+   "color": 7
+  },
+  {
+   "beat": 80.0,
+   "name": "Return",
+   "color": 8
+  },
+  {
+   "beat": 112.0,
+   "name": "Afterglow",
+   "color": 9
+  }
+ ],
+ "end": 128.0,
+ "tracks": [
+  {
+   "name": "Silk tide",
+   "color": [
+    230,
+    90,
+    120
+   ],
+   "volume": 0.66,
+   "pan": 0.0,
+   "mute": false,
+   "solo": false,
+   "instrument": {
+    "machine": "juno2",
+    "params": {
+     "jn-lfo-rate": 0.8,
+     "jn-vib": 0.04,
+     "jn-range": 1,
+     "jn-saw": 1,
+     "jn-pulse": 1,
+     "jn-pwm": 0.55,
+     "jn-pwmod": 1,
+     "jn-sub": 0,
+     "jn-noise": 0,
+     "jn-detune": 0.35,
+     "jn-hpf": 1,
+     "jn-cutoff": 900,
+     "jn-res": 0.135,
+     "jn-env": 0.28,
+     "jn-lfovcf": 0.062,
+     "jn-kybd": 0.6,
+     "jn-atk": 0.54,
+     "jn-dec": 1.2,
+     "jn-sus": 0.75,
+     "jn-rel": 1.5,
+     "jn-vca-mode": 0,
+     "jn-level": 0.066,
+     "jn-model": 2,
+     "jn-color": 0.55
+    },
+    "preset": "lush-pad"
+   },
+   "effects": [
+    {
+     "machine": "prism",
+     "params": {
+      "pr-bass": 145,
+      "pr-cross": 1050,
+      "pr-low": 0.82,
+      "pr-high": 1.42,
+      "pr-air": 0.19,
+      "pr-motion": 0.38,
+      "pr-rate": 0.075,
+      "pr-out": -1
+     },
+     "bypass": false,
+     "preset": "slow-orbit"
+    },
+    {
+     "machine": "chorus2",
+     "params": {
+      "chorus-mode": 0,
+      "chorus-rate": 1,
+      "chorus-depth": 1,
+      "chorus-tone": 8000,
+      "chorus-spread": 1,
+      "chorus-mix": 0.5,
+      "chorus-lpf": 1
+     },
+     "bypass": false,
+     "preset": "juno-i"
+    },
+    {
+     "machine": "verb2",
+     "params": {
+      "verb-predelay": 0.03,
+      "verb-decay": 2.8,
+      "verb-damp": 4200,
+      "verb-tone": 8000,
+      "verb-mix": 0.24,
+      "verb-mod": 8,
+      "verb-algo": 2,
+      "verb-size": 1.15,
+      "verb-diff": 0.35,
+      "verb-dens": 1,
+      "verb-early": 0.25,
+      "verb-bass": 1.15,
+      "verb-xover": 400
+     },
+     "bypass": false,
+     "preset": "velvet-hall"
+    }
+   ],
+   "clips": [
+    {
+     "type": "note",
+     "name": "Bloom",
+     "start": 0.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 54,
+       "start": 0.0,
+       "len": 7.53,
+       "vel": 88
+      },
+      {
+       "pitch": 57,
+       "start": 0.036,
+       "len": 7.478,
+       "vel": 85
+      },
+      {
+       "pitch": 61,
+       "start": 0.072,
+       "len": 7.426,
+       "vel": 82
+      },
+      {
+       "pitch": 64,
+       "start": 0.108,
+       "len": 7.374,
+       "vel": 79
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Bloom",
+     "start": 8.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 52,
+       "start": 0.0,
+       "len": 7.53,
+       "vel": 88
+      },
+      {
+       "pitch": 59,
+       "start": 0.036,
+       "len": 7.478,
+       "vel": 85
+      },
+      {
+       "pitch": 66,
+       "start": 0.072,
+       "len": 7.426,
+       "vel": 82
+      },
+      {
+       "pitch": 68,
+       "start": 0.108,
+       "len": 7.374,
+       "vel": 79
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Bloom",
+     "start": 16.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 54,
+       "start": 0.0,
+       "len": 7.53,
+       "vel": 88
+      },
+      {
+       "pitch": 61,
+       "start": 0.036,
+       "len": 7.478,
+       "vel": 85
+      },
+      {
+       "pitch": 64,
+       "start": 0.072,
+       "len": 7.426,
+       "vel": 82
+      },
+      {
+       "pitch": 69,
+       "start": 0.108,
+       "len": 7.374,
+       "vel": 79
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Bloom",
+     "start": 24.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 54,
+       "start": 0.0,
+       "len": 7.53,
+       "vel": 88
+      },
+      {
+       "pitch": 57,
+       "start": 0.036,
+       "len": 7.478,
+       "vel": 85
+      },
+      {
+       "pitch": 61,
+       "start": 0.072,
+       "len": 7.426,
+       "vel": 82
+      },
+      {
+       "pitch": 64,
+       "start": 0.108,
+       "len": 7.374,
+       "vel": 79
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Bloom",
+     "start": 32.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 52,
+       "start": 0.0,
+       "len": 7.53,
+       "vel": 88
+      },
+      {
+       "pitch": 59,
+       "start": 0.036,
+       "len": 7.478,
+       "vel": 85
+      },
+      {
+       "pitch": 61,
+       "start": 0.072,
+       "len": 7.426,
+       "vel": 82
+      },
+      {
+       "pitch": 68,
+       "start": 0.108,
+       "len": 7.374,
+       "vel": 79
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Bloom",
+     "start": 40.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 52,
+       "start": 0.0,
+       "len": 7.53,
+       "vel": 88
+      },
+      {
+       "pitch": 59,
+       "start": 0.036,
+       "len": 7.478,
+       "vel": 85
+      },
+      {
+       "pitch": 66,
+       "start": 0.072,
+       "len": 7.426,
+       "vel": 82
+      },
+      {
+       "pitch": 68,
+       "start": 0.108,
+       "len": 7.374,
+       "vel": 79
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Bloom",
+     "start": 48.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 54,
+       "start": 0.0,
+       "len": 7.53,
+       "vel": 88
+      },
+      {
+       "pitch": 61,
+       "start": 0.036,
+       "len": 7.478,
+       "vel": 85
+      },
+      {
+       "pitch": 64,
+       "start": 0.072,
+       "len": 7.426,
+       "vel": 82
+      },
+      {
+       "pitch": 69,
+       "start": 0.108,
+       "len": 7.374,
+       "vel": 79
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Bloom",
+     "start": 56.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 54,
+       "start": 0.0,
+       "len": 7.53,
+       "vel": 88
+      },
+      {
+       "pitch": 61,
+       "start": 0.036,
+       "len": 7.478,
+       "vel": 85
+      },
+      {
+       "pitch": 64,
+       "start": 0.072,
+       "len": 7.426,
+       "vel": 82
+      },
+      {
+       "pitch": 69,
+       "start": 0.108,
+       "len": 7.374,
+       "vel": 79
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Bloom",
+     "start": 64.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 54,
+       "start": 0.0,
+       "len": 7.53,
+       "vel": 88
+      },
+      {
+       "pitch": 57,
+       "start": 0.036,
+       "len": 7.478,
+       "vel": 85
+      },
+      {
+       "pitch": 62,
+       "start": 0.072,
+       "len": 7.426,
+       "vel": 82
+      },
+      {
+       "pitch": 66,
+       "start": 0.108,
+       "len": 7.374,
+       "vel": 79
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Bloom",
+     "start": 72.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 53,
+       "start": 0.0,
+       "len": 7.53,
+       "vel": 88
+      },
+      {
+       "pitch": 59,
+       "start": 0.036,
+       "len": 7.478,
+       "vel": 85
+      },
+      {
+       "pitch": 61,
+       "start": 0.072,
+       "len": 7.426,
+       "vel": 82
+      },
+      {
+       "pitch": 68,
+       "start": 0.108,
+       "len": 7.374,
+       "vel": 79
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Bloom",
+     "start": 80.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 54,
+       "start": 0.0,
+       "len": 7.53,
+       "vel": 88
+      },
+      {
+       "pitch": 57,
+       "start": 0.036,
+       "len": 7.478,
+       "vel": 85
+      },
+      {
+       "pitch": 61,
+       "start": 0.072,
+       "len": 7.426,
+       "vel": 82
+      },
+      {
+       "pitch": 68,
+       "start": 0.108,
+       "len": 7.374,
+       "vel": 79
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Bloom",
+     "start": 88.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 54,
+       "start": 0.0,
+       "len": 7.53,
+       "vel": 88
+      },
+      {
+       "pitch": 61,
+       "start": 0.036,
+       "len": 7.478,
+       "vel": 85
+      },
+      {
+       "pitch": 64,
+       "start": 0.072,
+       "len": 7.426,
+       "vel": 82
+      },
+      {
+       "pitch": 69,
+       "start": 0.108,
+       "len": 7.374,
+       "vel": 79
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Bloom",
+     "start": 96.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 52,
+       "start": 0.0,
+       "len": 7.53,
+       "vel": 88
+      },
+      {
+       "pitch": 59,
+       "start": 0.036,
+       "len": 7.478,
+       "vel": 85
+      },
+      {
+       "pitch": 61,
+       "start": 0.072,
+       "len": 7.426,
+       "vel": 82
+      },
+      {
+       "pitch": 68,
+       "start": 0.108,
+       "len": 7.374,
+       "vel": 79
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Bloom",
+     "start": 104.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 52,
+       "start": 0.0,
+       "len": 7.53,
+       "vel": 88
+      },
+      {
+       "pitch": 59,
+       "start": 0.036,
+       "len": 7.478,
+       "vel": 85
+      },
+      {
+       "pitch": 66,
+       "start": 0.072,
+       "len": 7.426,
+       "vel": 82
+      },
+      {
+       "pitch": 68,
+       "start": 0.108,
+       "len": 7.374,
+       "vel": 79
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Bloom",
+     "start": 112.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 54,
+       "start": 0.0,
+       "len": 7.53,
+       "vel": 88
+      },
+      {
+       "pitch": 57,
+       "start": 0.036,
+       "len": 7.478,
+       "vel": 85
+      },
+      {
+       "pitch": 61,
+       "start": 0.072,
+       "len": 7.426,
+       "vel": 82
+      },
+      {
+       "pitch": 64,
+       "start": 0.108,
+       "len": 7.374,
+       "vel": 79
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Bloom",
+     "start": 120.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 54,
+       "start": 0.0,
+       "len": 7.53,
+       "vel": 88
+      },
+      {
+       "pitch": 61,
+       "start": 0.036,
+       "len": 7.478,
+       "vel": 85
+      },
+      {
+       "pitch": 64,
+       "start": 0.072,
+       "len": 7.426,
+       "vel": 82
+      },
+      {
+       "pitch": 69,
+       "start": 0.108,
+       "len": 7.374,
+       "vel": 79
+      }
+     ]
+    }
+   ],
+   "automation": [
+    {
+     "target": "inst:jn-cutoff",
+     "points": [
+      [
+       0,
+       390
+      ],
+      [
+       16,
+       1600
+      ],
+      [
+       28,
+       710
+      ],
+      [
+       44,
+       2450
+      ],
+      [
+       48,
+       850
+      ],
+      [
+       64,
+       3400
+      ],
+      [
+       68,
+       490
+      ],
+      [
+       80,
+       2300
+      ],
+      [
+       92,
+       750
+      ],
+      [
+       108,
+       3100
+      ],
+      [
+       120,
+       1150
+      ],
+      [
+       128,
+       360
+      ]
+     ]
+    },
+    {
+     "target": "fx0:pr-motion",
+     "points": [
+      [
+       0,
+       0.14
+      ],
+      [
+       15,
+       0.52
+      ],
+      [
+       28,
+       0.18
+      ],
+      [
+       62,
+       0.5
+      ],
+      [
+       76,
+       0.7
+      ],
+      [
+       82,
+       0.18
+      ],
+      [
+       120,
+       0.43
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Solar wind",
+   "color": [
+    64,
+    206,
+    174
+   ],
+   "volume": 0.39,
+   "pan": 0.0,
+   "mute": false,
+   "solo": false,
+   "instrument": {
+    "machine": "cs80",
+    "params": {
+     "cb1-feet": 1,
+     "cb1-pwm-spd": 0.2,
+     "cb1-pwm": 0.0,
+     "cb1-pw": 0.0,
+     "cb1-sqr": 0,
+     "cb1-saw": 1,
+     "cb1-noise": 0.0,
+     "cb1-hpf": 4.0,
+     "cb1-res-h": 0.0,
+     "cb1-lpf": 6.5,
+     "cb1-res-l": 3,
+     "cb1-il": 0.0,
+     "cb1-al": 0.0,
+     "cb1-f-a": 0.001,
+     "cb1-f-d": 0.01,
+     "cb1-f-r": 0.01,
+     "cb1-vcf-lvl": 10.0,
+     "cb1-sine": 0.0,
+     "cb1-a-a": 0.181,
+     "cb1-a-d": 10.24,
+     "cb1-a-s": 9.5,
+     "cb1-a-r": 1.8102,
+     "cb1-level": 10.0,
+     "cb1-i-bril": 0.0,
+     "cb1-i-lvl": 1.5,
+     "cb1-a-bril": 4,
+     "cb1-a-lvl": 10.0,
+     "cb2-feet": 3,
+     "cb2-pwm-spd": 0.6,
+     "cb2-pwm": 4,
+     "cb2-pw": 3,
+     "cb2-sqr": 1,
+     "cb2-saw": 0,
+     "cb2-noise": 0.0,
+     "cb2-hpf": 4.0,
+     "cb2-res-h": 0.0,
+     "cb2-lpf": 5,
+     "cb2-res-l": 0.0,
+     "cb2-il": 0.0,
+     "cb2-al": 0.0,
+     "cb2-f-a": 0.001,
+     "cb2-f-d": 0.01,
+     "cb2-f-r": 0.01,
+     "cb2-vcf-lvl": 10.0,
+     "cb2-sine": 0.0,
+     "cb2-a-a": 0.256,
+     "cb2-a-d": 10.24,
+     "cb2-a-s": 9.5,
+     "cb2-a-r": 2.56,
+     "cb2-level": 10.0,
+     "cb2-i-bril": 0.0,
+     "cb2-i-lvl": 1.5,
+     "cb2-a-bril": 3,
+     "cb2-a-lvl": 10.0,
+     "cb-sub-fn": 0,
+     "cb-sub-spd": 0.9,
+     "cb-sub-vco": 0,
+     "cb-sub-vcf": 1.5,
+     "cb-sub-vca": 0,
+     "cb-tr-pitch": 0,
+     "cb-tr-speed": 0,
+     "cb-tr-vco": 0,
+     "cb-tr-vcf": 0,
+     "cb-kb-bl": 0,
+     "cb-kb-bh": 0,
+     "cb-kb-ll": 0,
+     "cb-kb-lh": 0,
+     "cb-ring-spd": 6.7,
+     "cb-ring-mod": 0,
+     "cb-ring-depth": 0,
+     "cb-ring-a": 0.03,
+     "cb-ring-d": 0.5,
+     "cb-cho-mode": 1,
+     "cb-cho-spd": 3,
+     "cb-cho-depth": 6,
+     "cb-mix": 4.5,
+     "cb-bril": 0,
+     "cb-reso": 0,
+     "cb-vol": 1.0,
+     "cb-pitch": 0,
+     "cb-detune": 0,
+     "cb-porta": 0,
+     "cb-porta-t": 0.01,
+     "cb-sus-mode": 0,
+     "cb-sus-t": 2.0,
+     "cb-age": 0.5
+    },
+    "preset": "tears-pad"
+   },
+   "effects": [
+    {
+     "machine": "prism",
+     "params": {
+      "pr-bass": 145,
+      "pr-cross": 1050,
+      "pr-low": 0.82,
+      "pr-high": 1.16,
+      "pr-air": 0.19,
+      "pr-motion": 0.48,
+      "pr-rate": 0.11,
+      "pr-out": -1
+     },
+     "bypass": false,
+     "preset": "slow-orbit"
+    },
+    {
+     "machine": "verb2",
+     "params": {
+      "verb-predelay": 0.03,
+      "verb-decay": 2.8,
+      "verb-damp": 4200,
+      "verb-tone": 8000,
+      "verb-mix": 0.38,
+      "verb-mod": 8,
+      "verb-algo": 2,
+      "verb-size": 1.15,
+      "verb-diff": 0.35,
+      "verb-dens": 1,
+      "verb-early": 0.25,
+      "verb-bass": 1.15,
+      "verb-xover": 400
+     },
+     "bypass": false,
+     "preset": "velvet-hall"
+    }
+   ],
+   "clips": [
+    {
+     "type": "note",
+     "name": "Horizon",
+     "start": 0.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 76,
+       "start": 0.17,
+       "len": 7.4,
+       "vel": 78
+      },
+      {
+       "pitch": 73,
+       "start": 0.8,
+       "len": 6.93,
+       "vel": 71
+      },
+      {
+       "pitch": 57,
+       "start": 1.2,
+       "len": 6.3,
+       "vel": 69
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Horizon",
+     "start": 8.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 78,
+       "start": 0.17,
+       "len": 7.4,
+       "vel": 78
+      },
+      {
+       "pitch": 78,
+       "start": 0.8,
+       "len": 6.93,
+       "vel": 71
+      },
+      {
+       "pitch": 59,
+       "start": 1.2,
+       "len": 6.3,
+       "vel": 69
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Horizon",
+     "start": 16.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 80,
+       "start": 0.17,
+       "len": 7.4,
+       "vel": 78
+      },
+      {
+       "pitch": 76,
+       "start": 0.8,
+       "len": 6.93,
+       "vel": 71
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Horizon",
+     "start": 24.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 76,
+       "start": 0.17,
+       "len": 7.4,
+       "vel": 78
+      },
+      {
+       "pitch": 73,
+       "start": 0.8,
+       "len": 6.93,
+       "vel": 71
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Horizon",
+     "start": 32.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 76,
+       "start": 0.17,
+       "len": 7.4,
+       "vel": 78
+      },
+      {
+       "pitch": 73,
+       "start": 0.8,
+       "len": 6.93,
+       "vel": 71
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Horizon",
+     "start": 40.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 78,
+       "start": 0.17,
+       "len": 7.4,
+       "vel": 78
+      },
+      {
+       "pitch": 78,
+       "start": 0.8,
+       "len": 6.93,
+       "vel": 71
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Horizon",
+     "start": 48.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 80,
+       "start": 0.17,
+       "len": 7.4,
+       "vel": 78
+      },
+      {
+       "pitch": 76,
+       "start": 0.8,
+       "len": 6.93,
+       "vel": 71
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Horizon",
+     "start": 56.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 81,
+       "start": 0.17,
+       "len": 7.4,
+       "vel": 78
+      },
+      {
+       "pitch": 76,
+       "start": 0.8,
+       "len": 6.93,
+       "vel": 71
+      },
+      {
+       "pitch": 61,
+       "start": 1.2,
+       "len": 6.3,
+       "vel": 69
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Horizon",
+     "start": 64.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 73,
+       "start": 0.17,
+       "len": 7.4,
+       "vel": 78
+      },
+      {
+       "pitch": 74,
+       "start": 0.8,
+       "len": 6.93,
+       "vel": 71
+      },
+      {
+       "pitch": 57,
+       "start": 1.2,
+       "len": 6.3,
+       "vel": 69
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Horizon",
+     "start": 72.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 74,
+       "start": 0.17,
+       "len": 7.4,
+       "vel": 78
+      },
+      {
+       "pitch": 73,
+       "start": 0.8,
+       "len": 6.93,
+       "vel": 71
+      },
+      {
+       "pitch": 59,
+       "start": 1.2,
+       "len": 6.3,
+       "vel": 69
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Horizon",
+     "start": 80.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 76,
+       "start": 0.17,
+       "len": 7.4,
+       "vel": 78
+      },
+      {
+       "pitch": 73,
+       "start": 0.8,
+       "len": 6.93,
+       "vel": 71
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Horizon",
+     "start": 88.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 81,
+       "start": 0.17,
+       "len": 7.4,
+       "vel": 78
+      },
+      {
+       "pitch": 76,
+       "start": 0.8,
+       "len": 6.93,
+       "vel": 71
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Horizon",
+     "start": 96.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 76,
+       "start": 0.17,
+       "len": 7.4,
+       "vel": 78
+      },
+      {
+       "pitch": 73,
+       "start": 0.8,
+       "len": 6.93,
+       "vel": 71
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Horizon",
+     "start": 104.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 78,
+       "start": 0.17,
+       "len": 7.4,
+       "vel": 78
+      },
+      {
+       "pitch": 78,
+       "start": 0.8,
+       "len": 6.93,
+       "vel": 71
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Horizon",
+     "start": 112.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 76,
+       "start": 0.17,
+       "len": 7.4,
+       "vel": 78
+      },
+      {
+       "pitch": 73,
+       "start": 0.8,
+       "len": 6.93,
+       "vel": 71
+      },
+      {
+       "pitch": 57,
+       "start": 1.2,
+       "len": 6.3,
+       "vel": 69
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Horizon",
+     "start": 120.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 80,
+       "start": 0.17,
+       "len": 7.4,
+       "vel": 78
+      },
+      {
+       "pitch": 76,
+       "start": 0.8,
+       "len": 6.93,
+       "vel": 71
+      },
+      {
+       "pitch": 61,
+       "start": 1.2,
+       "len": 6.3,
+       "vel": 69
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Piston",
+   "color": [
+    150,
+    110,
+    230
+   ],
+   "volume": 0.47,
+   "pan": 0.0,
+   "mute": false,
+   "solo": false,
+   "instrument": {
+    "machine": "cream",
+    "params": {
+     "cr-range1": 2,
+     "cr-wave1": 0,
+     "cr-range2": 2,
+     "cr-wave2": 1,
+     "cr-detune2": 0.035,
+     "cr-sync2": 0,
+     "cr-env-osc2": 0,
+     "cr-osc3-mode": 0,
+     "cr-sub-oct": 0,
+     "cr-range3": 1,
+     "cr-wave3": 2,
+     "cr-detune3": -0.049999892711639404,
+     "cr-lvl1": 1,
+     "cr-lvl2": 0.7,
+     "cr-lvl3": 0,
+     "cr-noise": 0,
+     "cr-drive": 0.37,
+     "cr-cutoff": 320,
+     "cr-emphasis": 0.23,
+     "cr-contour": 2.58,
+     "cr-kbd": 0.44,
+     "cr-flt-mode": 0,
+     "cr-bass-comp": 1,
+     "cr-f-atk": 0.004,
+     "cr-f-dec": 0.43,
+     "cr-f-sus": 0.18,
+     "cr-f-rel": 0.18,
+     "cr-a-atk": 0.002,
+     "cr-a-dec": 0.34,
+     "cr-a-sus": 0.65,
+     "cr-a-rel": 0.026,
+     "cr-lfo-rate": 0.58,
+     "cr-lfo-wave": 0,
+     "cr-lfo-pitch": 0,
+     "cr-lfo-cut": 0,
+     "cr-glide": 0.022,
+     "cr-age": 0.18,
+     "cr-level": 0.6,
+     "cr-fbk": 0.07,
+     "cr-body": 0.7,
+     "cr-vel": 0.2,
+     "cr-vco": 1,
+     "cr-ladder": 1
+    },
+    "preset": "piston"
+   },
+   "effects": [
+    {
+     "machine": "prism",
+     "params": {
+      "pr-bass": 105,
+      "pr-cross": 540,
+      "pr-low": 0.68,
+      "pr-high": 1.22,
+      "pr-air": 0,
+      "pr-motion": 0,
+      "pr-rate": 0.1,
+      "pr-out": 0
+     },
+     "bypass": false,
+     "preset": "solid-floor"
+    }
+   ],
+   "clips": [
+    {
+     "type": "note",
+     "name": "Shove",
+     "start": 16.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 30,
+       "start": 0.5,
+       "len": 0.4,
+       "vel": 114
+      },
+      {
+       "pitch": 30,
+       "start": 1.26,
+       "len": 0.22,
+       "vel": 114
+      },
+      {
+       "pitch": 42,
+       "start": 1.51,
+       "len": 0.31,
+       "vel": 89
+      },
+      {
+       "pitch": 30,
+       "start": 2.5,
+       "len": 0.67,
+       "vel": 114
+      },
+      {
+       "pitch": 37,
+       "start": 3.5,
+       "len": 0.25,
+       "vel": 89
+      },
+      {
+       "pitch": 30,
+       "start": 4.5,
+       "len": 0.43,
+       "vel": 114
+      },
+      {
+       "pitch": 30,
+       "start": 5.26,
+       "len": 0.38,
+       "vel": 114
+      },
+      {
+       "pitch": 30,
+       "start": 6.5,
+       "len": 0.34,
+       "vel": 114
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Shove",
+     "start": 24.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 26,
+       "start": 0.5,
+       "len": 0.4,
+       "vel": 114
+      },
+      {
+       "pitch": 26,
+       "start": 1.26,
+       "len": 0.22,
+       "vel": 114
+      },
+      {
+       "pitch": 38,
+       "start": 1.51,
+       "len": 0.31,
+       "vel": 89
+      },
+      {
+       "pitch": 26,
+       "start": 2.5,
+       "len": 0.67,
+       "vel": 114
+      },
+      {
+       "pitch": 33,
+       "start": 3.5,
+       "len": 0.25,
+       "vel": 89
+      },
+      {
+       "pitch": 26,
+       "start": 4.5,
+       "len": 0.43,
+       "vel": 114
+      },
+      {
+       "pitch": 26,
+       "start": 5.26,
+       "len": 0.38,
+       "vel": 114
+      },
+      {
+       "pitch": 26,
+       "start": 6.5,
+       "len": 0.34,
+       "vel": 114
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Shove",
+     "start": 32.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 33,
+       "start": 0.5,
+       "len": 0.4,
+       "vel": 114
+      },
+      {
+       "pitch": 33,
+       "start": 1.26,
+       "len": 0.22,
+       "vel": 114
+      },
+      {
+       "pitch": 45,
+       "start": 1.51,
+       "len": 0.31,
+       "vel": 89
+      },
+      {
+       "pitch": 33,
+       "start": 2.5,
+       "len": 0.67,
+       "vel": 114
+      },
+      {
+       "pitch": 40,
+       "start": 3.5,
+       "len": 0.25,
+       "vel": 89
+      },
+      {
+       "pitch": 33,
+       "start": 4.5,
+       "len": 0.43,
+       "vel": 114
+      },
+      {
+       "pitch": 33,
+       "start": 5.26,
+       "len": 0.38,
+       "vel": 114
+      },
+      {
+       "pitch": 33,
+       "start": 6.5,
+       "len": 0.34,
+       "vel": 114
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Shove",
+     "start": 40.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 28,
+       "start": 0.5,
+       "len": 0.4,
+       "vel": 114
+      },
+      {
+       "pitch": 28,
+       "start": 1.26,
+       "len": 0.22,
+       "vel": 114
+      },
+      {
+       "pitch": 40,
+       "start": 1.51,
+       "len": 0.31,
+       "vel": 89
+      },
+      {
+       "pitch": 28,
+       "start": 2.5,
+       "len": 0.67,
+       "vel": 114
+      },
+      {
+       "pitch": 35,
+       "start": 3.5,
+       "len": 0.25,
+       "vel": 89
+      },
+      {
+       "pitch": 28,
+       "start": 4.5,
+       "len": 0.43,
+       "vel": 114
+      },
+      {
+       "pitch": 28,
+       "start": 5.26,
+       "len": 0.38,
+       "vel": 114
+      },
+      {
+       "pitch": 28,
+       "start": 6.5,
+       "len": 0.34,
+       "vel": 114
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Shove",
+     "start": 48.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 30,
+       "start": 0.5,
+       "len": 0.4,
+       "vel": 114
+      },
+      {
+       "pitch": 30,
+       "start": 1.26,
+       "len": 0.22,
+       "vel": 114
+      },
+      {
+       "pitch": 42,
+       "start": 1.51,
+       "len": 0.31,
+       "vel": 89
+      },
+      {
+       "pitch": 30,
+       "start": 2.5,
+       "len": 0.67,
+       "vel": 114
+      },
+      {
+       "pitch": 37,
+       "start": 3.5,
+       "len": 0.25,
+       "vel": 89
+      },
+      {
+       "pitch": 30,
+       "start": 4.5,
+       "len": 0.43,
+       "vel": 114
+      },
+      {
+       "pitch": 30,
+       "start": 5.26,
+       "len": 0.38,
+       "vel": 114
+      },
+      {
+       "pitch": 30,
+       "start": 6.5,
+       "len": 0.34,
+       "vel": 114
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Shove",
+     "start": 56.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 26,
+       "start": 0.5,
+       "len": 0.4,
+       "vel": 114
+      },
+      {
+       "pitch": 26,
+       "start": 1.26,
+       "len": 0.22,
+       "vel": 114
+      },
+      {
+       "pitch": 38,
+       "start": 1.51,
+       "len": 0.31,
+       "vel": 89
+      },
+      {
+       "pitch": 26,
+       "start": 2.5,
+       "len": 0.67,
+       "vel": 114
+      },
+      {
+       "pitch": 33,
+       "start": 3.5,
+       "len": 0.25,
+       "vel": 89
+      },
+      {
+       "pitch": 26,
+       "start": 4.5,
+       "len": 0.43,
+       "vel": 114
+      },
+      {
+       "pitch": 26,
+       "start": 5.26,
+       "len": 0.38,
+       "vel": 114
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Shove",
+     "start": 80.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 30,
+       "start": 0.5,
+       "len": 0.4,
+       "vel": 114
+      },
+      {
+       "pitch": 30,
+       "start": 1.26,
+       "len": 0.22,
+       "vel": 114
+      },
+      {
+       "pitch": 42,
+       "start": 1.51,
+       "len": 0.31,
+       "vel": 89
+      },
+      {
+       "pitch": 30,
+       "start": 2.5,
+       "len": 0.67,
+       "vel": 114
+      },
+      {
+       "pitch": 37,
+       "start": 3.5,
+       "len": 0.25,
+       "vel": 89
+      },
+      {
+       "pitch": 30,
+       "start": 4.5,
+       "len": 0.43,
+       "vel": 114
+      },
+      {
+       "pitch": 30,
+       "start": 5.26,
+       "len": 0.38,
+       "vel": 114
+      },
+      {
+       "pitch": 30,
+       "start": 6.5,
+       "len": 0.34,
+       "vel": 114
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Shove",
+     "start": 88.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 26,
+       "start": 0.5,
+       "len": 0.4,
+       "vel": 114
+      },
+      {
+       "pitch": 26,
+       "start": 1.26,
+       "len": 0.22,
+       "vel": 114
+      },
+      {
+       "pitch": 38,
+       "start": 1.51,
+       "len": 0.31,
+       "vel": 89
+      },
+      {
+       "pitch": 26,
+       "start": 2.5,
+       "len": 0.67,
+       "vel": 114
+      },
+      {
+       "pitch": 33,
+       "start": 3.5,
+       "len": 0.25,
+       "vel": 89
+      },
+      {
+       "pitch": 26,
+       "start": 4.5,
+       "len": 0.43,
+       "vel": 114
+      },
+      {
+       "pitch": 26,
+       "start": 5.26,
+       "len": 0.38,
+       "vel": 114
+      },
+      {
+       "pitch": 26,
+       "start": 6.5,
+       "len": 0.34,
+       "vel": 114
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Shove",
+     "start": 96.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 33,
+       "start": 0.5,
+       "len": 0.4,
+       "vel": 114
+      },
+      {
+       "pitch": 33,
+       "start": 1.26,
+       "len": 0.22,
+       "vel": 114
+      },
+      {
+       "pitch": 45,
+       "start": 1.51,
+       "len": 0.31,
+       "vel": 89
+      },
+      {
+       "pitch": 33,
+       "start": 2.5,
+       "len": 0.67,
+       "vel": 114
+      },
+      {
+       "pitch": 40,
+       "start": 3.5,
+       "len": 0.25,
+       "vel": 89
+      },
+      {
+       "pitch": 33,
+       "start": 4.5,
+       "len": 0.43,
+       "vel": 114
+      },
+      {
+       "pitch": 33,
+       "start": 5.26,
+       "len": 0.38,
+       "vel": 114
+      },
+      {
+       "pitch": 33,
+       "start": 6.5,
+       "len": 0.34,
+       "vel": 114
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Shove",
+     "start": 104.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 28,
+       "start": 0.5,
+       "len": 0.4,
+       "vel": 114
+      },
+      {
+       "pitch": 28,
+       "start": 1.26,
+       "len": 0.22,
+       "vel": 114
+      },
+      {
+       "pitch": 40,
+       "start": 1.51,
+       "len": 0.31,
+       "vel": 89
+      },
+      {
+       "pitch": 28,
+       "start": 2.5,
+       "len": 0.67,
+       "vel": 114
+      },
+      {
+       "pitch": 35,
+       "start": 3.5,
+       "len": 0.25,
+       "vel": 89
+      },
+      {
+       "pitch": 28,
+       "start": 4.5,
+       "len": 0.43,
+       "vel": 114
+      },
+      {
+       "pitch": 28,
+       "start": 5.26,
+       "len": 0.38,
+       "vel": 114
+      }
+     ]
+    }
+   ],
+   "automation": [
+    {
+     "target": "inst:cr-cutoff",
+     "points": [
+      [
+       0,
+       390
+      ],
+      [
+       19,
+       460
+      ],
+      [
+       42,
+       940
+      ],
+      [
+       60,
+       1100
+      ],
+      [
+       80,
+       540
+      ],
+      [
+       97,
+       1440
+      ],
+      [
+       111,
+       470
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Voltage",
+   "color": [
+    250,
+    190,
+    80
+   ],
+   "volume": 0.53,
+   "pan": 0.0,
+   "mute": false,
+   "solo": false,
+   "instrument": {
+    "machine": "ms20",
+    "params": {
+     "vco1-wave": 2,
+     "vco-octave": 2,
+     "vco2-wave": 1,
+     "vco2-octave": 0,
+     "detune": 0.07,
+     "pulse-width": 0.5,
+     "saw-level": 0.85,
+     "pulse-level": 0,
+     "noise-level": 0,
+     "hpf-cutoff": 55,
+     "hpf-resonance": 0.74,
+     "cutoff": 334,
+     "resonance": 1.57,
+     "drive": 1.6,
+     "lpf-mode": 4,
+     "env-amount": 0.77,
+     "level": 0.32,
+     "amp-attack": 0.002,
+     "amp-decay": 0.4,
+     "amp-sustain": 1,
+     "amp-release": 0.17,
+     "filter-attack": 0.7,
+     "filter-decay": 0.31,
+     "filter-sustain": 0.11,
+     "filter-release": 0.48,
+     "mg-freq": 5.0,
+     "mg-wave": 0.5,
+     "mg-pitch": 0,
+     "mg-pw": 0,
+     "mg-cutoff": 0,
+     "eg-pitch": 0,
+     "age": 0.32,
+     "ms20-c1-src": 1,
+     "ms20-c1-dst": 4,
+     "ms20-c1-amt": 0.36
+    },
+    "preset": "k35-claw"
+   },
+   "effects": [
+    {
+     "machine": "prism",
+     "params": {
+      "pr-bass": 240,
+      "pr-cross": 900,
+      "pr-low": 0.85,
+      "pr-high": 1.14,
+      "pr-air": 0.21,
+      "pr-motion": 0,
+      "pr-rate": 0.1,
+      "pr-out": -1
+     },
+     "bypass": false,
+     "preset": "single-source"
+    }
+   ],
+   "clips": [
+    {
+     "type": "note",
+     "name": "Tear",
+     "start": 16.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 1.98,
+       "len": 0.38,
+       "vel": 107
+      },
+      {
+       "pitch": 49,
+       "start": 5.74,
+       "len": 0.49,
+       "vel": 107
+      },
+      {
+       "pitch": 42,
+       "start": 7.24,
+       "len": 0.62,
+       "vel": 107
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Tear",
+     "start": 24.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 38,
+       "start": 1.98,
+       "len": 0.38,
+       "vel": 107
+      },
+      {
+       "pitch": 45,
+       "start": 5.74,
+       "len": 0.49,
+       "vel": 107
+      },
+      {
+       "pitch": 38,
+       "start": 7.24,
+       "len": 0.62,
+       "vel": 107
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Tear",
+     "start": 32.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 45,
+       "start": 1.98,
+       "len": 0.38,
+       "vel": 107
+      },
+      {
+       "pitch": 52,
+       "start": 5.74,
+       "len": 0.49,
+       "vel": 107
+      },
+      {
+       "pitch": 45,
+       "start": 7.24,
+       "len": 0.62,
+       "vel": 107
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Tear",
+     "start": 40.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 40,
+       "start": 1.98,
+       "len": 0.38,
+       "vel": 107
+      },
+      {
+       "pitch": 47,
+       "start": 5.74,
+       "len": 0.49,
+       "vel": 107
+      },
+      {
+       "pitch": 40,
+       "start": 7.24,
+       "len": 0.62,
+       "vel": 107
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Tear",
+     "start": 48.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 1.98,
+       "len": 0.38,
+       "vel": 107
+      },
+      {
+       "pitch": 49,
+       "start": 5.74,
+       "len": 0.49,
+       "vel": 107
+      },
+      {
+       "pitch": 42,
+       "start": 7.24,
+       "len": 0.62,
+       "vel": 107
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Tear",
+     "start": 56.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 38,
+       "start": 1.98,
+       "len": 0.38,
+       "vel": 107
+      },
+      {
+       "pitch": 45,
+       "start": 5.74,
+       "len": 0.49,
+       "vel": 107
+      },
+      {
+       "pitch": 38,
+       "start": 7.24,
+       "len": 0.62,
+       "vel": 107
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Tear",
+     "start": 80.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 1.98,
+       "len": 0.38,
+       "vel": 107
+      },
+      {
+       "pitch": 49,
+       "start": 5.74,
+       "len": 0.49,
+       "vel": 107
+      },
+      {
+       "pitch": 42,
+       "start": 7.24,
+       "len": 0.62,
+       "vel": 107
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Tear",
+     "start": 88.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 38,
+       "start": 1.98,
+       "len": 0.38,
+       "vel": 107
+      },
+      {
+       "pitch": 45,
+       "start": 5.74,
+       "len": 0.49,
+       "vel": 107
+      },
+      {
+       "pitch": 38,
+       "start": 7.24,
+       "len": 0.62,
+       "vel": 107
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Tear",
+     "start": 96.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 45,
+       "start": 1.98,
+       "len": 0.38,
+       "vel": 107
+      },
+      {
+       "pitch": 52,
+       "start": 5.74,
+       "len": 0.49,
+       "vel": 107
+      },
+      {
+       "pitch": 45,
+       "start": 7.24,
+       "len": 0.62,
+       "vel": 107
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Tear",
+     "start": 104.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 40,
+       "start": 1.98,
+       "len": 0.38,
+       "vel": 107
+      },
+      {
+       "pitch": 47,
+       "start": 5.74,
+       "len": 0.49,
+       "vel": 107
+      },
+      {
+       "pitch": 40,
+       "start": 7.24,
+       "len": 0.62,
+       "vel": 107
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Pressure",
+   "color": [
+    90,
+    170,
+    250
+   ],
+   "volume": 0.46,
+   "pan": 0.0,
+   "mute": false,
+   "solo": false,
+   "instrument": {
+    "machine": "drum2",
+    "params": {
+     "kick-tune": 52,
+     "kick-sweep": 9,
+     "kick-bend": 0.045,
+     "kick-decay": 0.32,
+     "kick-click": 0.145,
+     "kick-drive": 1.8,
+     "kick-level": 0.9,
+     "snare-tune": 190,
+     "snare-decay": 0.14,
+     "snare-snap": 0.9,
+     "snare-sdec": 0.09,
+     "snare-tone": 2400,
+     "snare-level": 0.68,
+     "clap-tone": 1300,
+     "clap-spread": 0.009,
+     "clap-decay": 0.22,
+     "clap-level": 0.6,
+     "hat-tune": 1.1,
+     "hat-tone": 1.25,
+     "hat-chdec": 0.05,
+     "hat-ohdec": 0.45,
+     "hat-level": 0.58,
+     "tom-tune": 120,
+     "tom-sweep": 1.6,
+     "tom-decay": 0.28,
+     "tom-drive": 1.6,
+     "tom-level": 0.85,
+     "master-accent": 0.8,
+     "master-drive": 1.6,
+     "master-level": 0.9
+    },
+    "preset": "909-punch"
+   },
+   "effects": [
+    {
+     "machine": "comp2",
+     "params": {
+      "comp-thresh": -15.8,
+      "comp-ratio": 4,
+      "comp-knee": 4,
+      "comp-atk": 0.01,
+      "comp-rel": 0.06,
+      "comp-hpf": 20,
+      "comp-det": 0,
+      "comp-makeup": 3.4,
+      "comp-mix": 1
+     },
+     "bypass": false,
+     "preset": "dry-drum-punch"
+    }
+   ],
+   "clips": [
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 12.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 36,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 38,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 16.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 36,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 36,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 20.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 36,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 36,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 24.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 36,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 36,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 28.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 36,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 36,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 32.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 36,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 36,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 36.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 36,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 36,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 40.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 36,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 36,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 44.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 36,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 36,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 36,
+       "start": 3.25,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 38,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 48.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 36,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 36,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 52.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 36,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 36,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 56.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 36,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 36,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 60.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 36,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 36,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 36,
+       "start": 3.25,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 38,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 76.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 36,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 38,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 80.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 36,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 36,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 84.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 36,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 36,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 88.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 36,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 36,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 92.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 36,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 36,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 96.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 36,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 36,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 100.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 36,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 36,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 104.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 36,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 36,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Impact",
+     "start": 108.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 36,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 36,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 36,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 122
+      },
+      {
+       "pitch": 38,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 39,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 36,
+       "start": 3.25,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 38,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 38,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Chrome",
+   "color": [
+    240,
+    130,
+    70
+   ],
+   "volume": 0.43,
+   "pan": 0.0,
+   "mute": false,
+   "solo": false,
+   "instrument": {
+    "machine": "drum2",
+    "params": {
+     "kick-tune": 53,
+     "kick-sweep": 5,
+     "kick-bend": 0.04,
+     "kick-decay": 0.22,
+     "kick-click": 0.4,
+     "kick-drive": 1.6,
+     "kick-level": 0.9,
+     "snare-tune": 205,
+     "snare-decay": 0.13,
+     "snare-snap": 0.8,
+     "snare-sdec": 0.08,
+     "snare-tone": 2400,
+     "snare-level": 0.85,
+     "clap-tone": 1200,
+     "clap-spread": 0.01,
+     "clap-decay": 0.18,
+     "clap-level": 0.8,
+     "hat-tune": 1.2,
+     "hat-tone": 1.4,
+     "hat-chdec": 0.03,
+     "hat-ohdec": 0.35,
+     "hat-level": 0.95,
+     "tom-tune": 120,
+     "tom-sweep": 1.2,
+     "tom-decay": 0.25,
+     "tom-drive": 1.4,
+     "tom-level": 0.82,
+     "master-accent": 0.55,
+     "master-drive": 1.25,
+     "master-level": 0.9
+    },
+    "preset": "crisp-hat-kit"
+   },
+   "effects": [
+    {
+     "machine": "prism",
+     "params": {
+      "pr-bass": 260,
+      "pr-cross": 1650,
+      "pr-low": 1.02,
+      "pr-high": 1.55,
+      "pr-air": 0.38,
+      "pr-motion": 0.29,
+      "pr-rate": 0.31,
+      "pr-out": -2
+     },
+     "bypass": false,
+     "preset": "glass-rain"
+    },
+    {
+     "machine": "verb2",
+     "params": {
+      "verb-predelay": 0.008,
+      "verb-decay": 1.81,
+      "verb-damp": 6000,
+      "verb-tone": 9000,
+      "verb-mix": 0.14,
+      "verb-mod": 6
+     },
+     "bypass": false,
+     "preset": "short-plate-room"
+    }
+   ],
+   "clips": [
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 12.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 3.25,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 16.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 0.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.75,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 20.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 0.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.75,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 24.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 0.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.75,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 28.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 0.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.75,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 32.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 0.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.75,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 36.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 0.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.75,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 40.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 0.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.75,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 44.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 0.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.75,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 48.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 0.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.75,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 52.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 0.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.75,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 56.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 0.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.75,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 60.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 0.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.75,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 72.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 3.25,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 76.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 3.25,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 80.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 0.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.75,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 84.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 0.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.75,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 88.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 0.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.75,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 92.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 0.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.75,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 96.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 0.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.75,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 100.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 0.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.75,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 104.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 0.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.75,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 108.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 0.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.75,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 2.75,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.0,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 42,
+       "start": 3.75,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 112.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 3.25,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Fleck",
+     "start": 116.0,
+     "len": 4.0,
+     "notes": [
+      {
+       "pitch": 42,
+       "start": 0.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 100
+      },
+      {
+       "pitch": 46,
+       "start": 1.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 2.5,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 42,
+       "start": 3.25,
+       "len": 0.1,
+       "vel": 58
+      },
+      {
+       "pitch": 46,
+       "start": 3.5,
+       "len": 0.1,
+       "vel": 58
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Ice code",
+   "color": [
+    120,
+    200,
+    90
+   ],
+   "volume": 0.75,
+   "pan": 0.0,
+   "mute": false,
+   "solo": false,
+   "instrument": {
+    "machine": "fm86",
+    "params": {
+     "op1-r1": 99,
+     "op1-r2": 30,
+     "op1-r3": 22,
+     "op1-r4": 40,
+     "op1-l1": 99,
+     "op1-l2": 78,
+     "op1-l3": 0,
+     "op1-l4": 0,
+     "op1-bp": 39,
+     "op1-ld": 0,
+     "op1-rd": 0,
+     "op1-lc": 0,
+     "op1-rc": 0,
+     "op1-rs": 3,
+     "op1-det": 0,
+     "op1-ams": 0,
+     "op1-kvs": 3,
+     "op1-ol": 99,
+     "op1-mode": 0,
+     "op1-coarse": 1,
+     "op1-fine": 0,
+     "op2-r1": 99,
+     "op2-r2": 79,
+     "op2-r3": 30,
+     "op2-r4": 40,
+     "op2-l1": 99,
+     "op2-l2": 66,
+     "op2-l3": 0,
+     "op2-l4": 0,
+     "op2-bp": 39,
+     "op2-ld": 0,
+     "op2-rd": 0,
+     "op2-lc": 0,
+     "op2-rc": 0,
+     "op2-rs": 3,
+     "op2-det": 0,
+     "op2-ams": 0,
+     "op2-kvs": 3,
+     "op2-ol": 30,
+     "op2-mode": 0,
+     "op2-coarse": 1,
+     "op2-fine": 0,
+     "op3-r1": 99,
+     "op3-r2": 30,
+     "op3-r3": 22,
+     "op3-r4": 40,
+     "op3-l1": 99,
+     "op3-l2": 78,
+     "op3-l3": 0,
+     "op3-l4": 0,
+     "op3-bp": 39,
+     "op3-ld": 0,
+     "op3-rd": 0,
+     "op3-lc": 0,
+     "op3-rc": 0,
+     "op3-rs": 3,
+     "op3-det": -5,
+     "op3-ams": 0,
+     "op3-kvs": 3,
+     "op3-ol": 73,
+     "op3-mode": 0,
+     "op3-coarse": 1,
+     "op3-fine": 0,
+     "op4-r1": 99,
+     "op4-r2": 37,
+     "op4-r3": 30,
+     "op4-r4": 40,
+     "op4-l1": 99,
+     "op4-l2": 96,
+     "op4-l3": 0,
+     "op4-l4": 0,
+     "op4-bp": 39,
+     "op4-ld": 0,
+     "op4-rd": 0,
+     "op4-lc": 0,
+     "op4-rc": 0,
+     "op4-rs": 3,
+     "op4-det": 0,
+     "op4-ams": 0,
+     "op4-kvs": 7,
+     "op4-ol": 70,
+     "op4-mode": 0,
+     "op4-coarse": 5,
+     "op4-fine": 0,
+     "op5-r1": 99,
+     "op5-r2": 30,
+     "op5-r3": 22,
+     "op5-r4": 40,
+     "op5-l1": 99,
+     "op5-l2": 78,
+     "op5-l3": 0,
+     "op5-l4": 0,
+     "op5-bp": 39,
+     "op5-ld": 0,
+     "op5-rd": 0,
+     "op5-lc": 0,
+     "op5-rc": 0,
+     "op5-rs": 3,
+     "op5-det": 0,
+     "op5-ams": 0,
+     "op5-kvs": 0,
+     "op5-ol": 90,
+     "op5-mode": 0,
+     "op5-coarse": 1,
+     "op5-fine": 0,
+     "op6-r1": 99,
+     "op6-r2": 98,
+     "op6-r3": 30,
+     "op6-r4": 40,
+     "op6-l1": 99,
+     "op6-l2": 4,
+     "op6-l3": 0,
+     "op6-l4": 0,
+     "op6-bp": 39,
+     "op6-ld": 0,
+     "op6-rd": 0,
+     "op6-lc": 0,
+     "op6-rc": 0,
+     "op6-rs": 3,
+     "op6-det": 0,
+     "op6-ams": 0,
+     "op6-kvs": 7,
+     "op6-ol": 85,
+     "op6-mode": 0,
+     "op6-coarse": 1,
+     "op6-fine": 0,
+     "pr1": 99,
+     "pl1": 50,
+     "pr2": 99,
+     "pl2": 50,
+     "pr3": 99,
+     "pl3": 50,
+     "pr4": 99,
+     "pl4": 50,
+     "algo": 5,
+     "feedback": 0,
+     "oks": 1,
+     "lfo-speed": 35,
+     "lfo-delay": 0,
+     "lfo-pmd": 0,
+     "lfo-amd": 0,
+     "lfo-sync": 0,
+     "lfo-wave": 4,
+     "pms": 0,
+     "transpose": 12,
+     "volume": 0.708
+    },
+    "preset": "slab/celesta"
+   },
+   "effects": [
+    {
+     "machine": "prism",
+     "params": {
+      "pr-bass": 260,
+      "pr-cross": 1650,
+      "pr-low": 1.02,
+      "pr-high": 1.55,
+      "pr-air": 0.38,
+      "pr-motion": 0.52,
+      "pr-rate": 0.67,
+      "pr-out": -2
+     },
+     "bypass": false,
+     "preset": "glass-rain"
+    },
+    {
+     "machine": "delay2",
+     "params": {
+      "delay-time": 0.3,
+      "delay-fb": 0.39,
+      "delay-damp": 4000,
+      "delay-mix": 0.32,
+      "delay-mode": 1,
+      "delay-sync": 1,
+      "delay-div": 4
+     },
+     "bypass": false,
+     "preset": "ping-quarter"
+    },
+    {
+     "machine": "verb2",
+     "params": {
+      "verb-predelay": 0.03,
+      "verb-decay": 2.8,
+      "verb-damp": 4200,
+      "verb-tone": 8000,
+      "verb-mix": 0.29,
+      "verb-mod": 8,
+      "verb-algo": 2,
+      "verb-size": 1.15,
+      "verb-diff": 0.35,
+      "verb-dens": 1,
+      "verb-early": 0.25,
+      "verb-bass": 1.15,
+      "verb-xover": 400
+     },
+     "bypass": false,
+     "preset": "velvet-hall"
+    }
+   ],
+   "clips": [
+    {
+     "type": "note",
+     "name": "Scatter",
+     "start": 0.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 73,
+       "start": 0.75,
+       "len": 0.36,
+       "vel": 94
+      },
+      {
+       "pitch": 66,
+       "start": 3.25,
+       "len": 0.36,
+       "vel": 82
+      },
+      {
+       "pitch": 69,
+       "start": 6.76,
+       "len": 0.36,
+       "vel": 78
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Scatter",
+     "start": 8.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 78,
+       "start": 0.75,
+       "len": 0.36,
+       "vel": 94
+      },
+      {
+       "pitch": 64,
+       "start": 3.25,
+       "len": 0.36,
+       "vel": 82
+      },
+      {
+       "pitch": 71,
+       "start": 6.76,
+       "len": 0.36,
+       "vel": 78
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Scatter",
+     "start": 16.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 76,
+       "start": 0.75,
+       "len": 0.36,
+       "vel": 94
+      },
+      {
+       "pitch": 81,
+       "start": 1.5,
+       "len": 0.14,
+       "vel": 75
+      },
+      {
+       "pitch": 73,
+       "start": 1.76,
+       "len": 0.14,
+       "vel": 49
+      },
+      {
+       "pitch": 66,
+       "start": 3.25,
+       "len": 0.36,
+       "vel": 82
+      },
+      {
+       "pitch": 81,
+       "start": 4.5,
+       "len": 0.14,
+       "vel": 96
+      },
+      {
+       "pitch": 76,
+       "start": 5.25,
+       "len": 0.14,
+       "vel": 60
+      },
+      {
+       "pitch": 73,
+       "start": 6.76,
+       "len": 0.36,
+       "vel": 78
+      },
+      {
+       "pitch": 76,
+       "start": 7.5,
+       "len": 0.14,
+       "vel": 59
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Scatter",
+     "start": 24.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 73,
+       "start": 0.75,
+       "len": 0.36,
+       "vel": 94
+      },
+      {
+       "pitch": 76,
+       "start": 1.5,
+       "len": 0.14,
+       "vel": 75
+      },
+      {
+       "pitch": 69,
+       "start": 1.76,
+       "len": 0.14,
+       "vel": 49
+      },
+      {
+       "pitch": 66,
+       "start": 3.25,
+       "len": 0.36,
+       "vel": 82
+      },
+      {
+       "pitch": 76,
+       "start": 4.5,
+       "len": 0.14,
+       "vel": 96
+      },
+      {
+       "pitch": 73,
+       "start": 5.25,
+       "len": 0.14,
+       "vel": 60
+      },
+      {
+       "pitch": 69,
+       "start": 6.76,
+       "len": 0.36,
+       "vel": 78
+      },
+      {
+       "pitch": 73,
+       "start": 7.5,
+       "len": 0.14,
+       "vel": 59
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Scatter",
+     "start": 32.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 73,
+       "start": 0.75,
+       "len": 0.36,
+       "vel": 94
+      },
+      {
+       "pitch": 80,
+       "start": 1.5,
+       "len": 0.14,
+       "vel": 75
+      },
+      {
+       "pitch": 71,
+       "start": 1.76,
+       "len": 0.14,
+       "vel": 49
+      },
+      {
+       "pitch": 64,
+       "start": 3.25,
+       "len": 0.36,
+       "vel": 82
+      },
+      {
+       "pitch": 80,
+       "start": 4.5,
+       "len": 0.14,
+       "vel": 96
+      },
+      {
+       "pitch": 73,
+       "start": 5.25,
+       "len": 0.14,
+       "vel": 60
+      },
+      {
+       "pitch": 71,
+       "start": 6.76,
+       "len": 0.36,
+       "vel": 78
+      },
+      {
+       "pitch": 73,
+       "start": 7.5,
+       "len": 0.14,
+       "vel": 59
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Scatter",
+     "start": 40.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 78,
+       "start": 0.75,
+       "len": 0.36,
+       "vel": 94
+      },
+      {
+       "pitch": 80,
+       "start": 1.5,
+       "len": 0.14,
+       "vel": 75
+      },
+      {
+       "pitch": 71,
+       "start": 1.76,
+       "len": 0.14,
+       "vel": 49
+      },
+      {
+       "pitch": 64,
+       "start": 3.25,
+       "len": 0.36,
+       "vel": 82
+      },
+      {
+       "pitch": 80,
+       "start": 4.5,
+       "len": 0.14,
+       "vel": 96
+      },
+      {
+       "pitch": 78,
+       "start": 5.25,
+       "len": 0.14,
+       "vel": 60
+      },
+      {
+       "pitch": 71,
+       "start": 6.76,
+       "len": 0.36,
+       "vel": 78
+      },
+      {
+       "pitch": 78,
+       "start": 7.5,
+       "len": 0.14,
+       "vel": 59
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Scatter",
+     "start": 48.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 76,
+       "start": 0.75,
+       "len": 0.36,
+       "vel": 94
+      },
+      {
+       "pitch": 81,
+       "start": 1.5,
+       "len": 0.14,
+       "vel": 75
+      },
+      {
+       "pitch": 73,
+       "start": 1.76,
+       "len": 0.14,
+       "vel": 49
+      },
+      {
+       "pitch": 66,
+       "start": 3.25,
+       "len": 0.36,
+       "vel": 82
+      },
+      {
+       "pitch": 81,
+       "start": 4.5,
+       "len": 0.14,
+       "vel": 96
+      },
+      {
+       "pitch": 76,
+       "start": 5.25,
+       "len": 0.14,
+       "vel": 60
+      },
+      {
+       "pitch": 73,
+       "start": 6.76,
+       "len": 0.36,
+       "vel": 78
+      },
+      {
+       "pitch": 76,
+       "start": 7.5,
+       "len": 0.14,
+       "vel": 59
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Scatter",
+     "start": 56.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 76,
+       "start": 0.75,
+       "len": 0.36,
+       "vel": 94
+      },
+      {
+       "pitch": 81,
+       "start": 1.5,
+       "len": 0.14,
+       "vel": 75
+      },
+      {
+       "pitch": 73,
+       "start": 1.76,
+       "len": 0.14,
+       "vel": 49
+      },
+      {
+       "pitch": 66,
+       "start": 3.25,
+       "len": 0.36,
+       "vel": 82
+      },
+      {
+       "pitch": 81,
+       "start": 4.5,
+       "len": 0.14,
+       "vel": 96
+      },
+      {
+       "pitch": 76,
+       "start": 5.25,
+       "len": 0.14,
+       "vel": 60
+      },
+      {
+       "pitch": 73,
+       "start": 6.76,
+       "len": 0.36,
+       "vel": 78
+      },
+      {
+       "pitch": 76,
+       "start": 7.5,
+       "len": 0.14,
+       "vel": 59
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Scatter",
+     "start": 64.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 74,
+       "start": 0.75,
+       "len": 0.36,
+       "vel": 94
+      },
+      {
+       "pitch": 78,
+       "start": 1.5,
+       "len": 0.14,
+       "vel": 75
+      },
+      {
+       "pitch": 69,
+       "start": 1.76,
+       "len": 0.14,
+       "vel": 49
+      },
+      {
+       "pitch": 66,
+       "start": 3.25,
+       "len": 0.36,
+       "vel": 82
+      },
+      {
+       "pitch": 78,
+       "start": 4.5,
+       "len": 0.14,
+       "vel": 96
+      },
+      {
+       "pitch": 74,
+       "start": 5.25,
+       "len": 0.14,
+       "vel": 60
+      },
+      {
+       "pitch": 69,
+       "start": 6.76,
+       "len": 0.36,
+       "vel": 78
+      },
+      {
+       "pitch": 74,
+       "start": 7.5,
+       "len": 0.14,
+       "vel": 59
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Scatter",
+     "start": 72.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 73,
+       "start": 0.75,
+       "len": 0.36,
+       "vel": 94
+      },
+      {
+       "pitch": 80,
+       "start": 1.5,
+       "len": 0.14,
+       "vel": 75
+      },
+      {
+       "pitch": 71,
+       "start": 1.76,
+       "len": 0.14,
+       "vel": 49
+      },
+      {
+       "pitch": 65,
+       "start": 3.25,
+       "len": 0.36,
+       "vel": 82
+      },
+      {
+       "pitch": 80,
+       "start": 4.5,
+       "len": 0.14,
+       "vel": 96
+      },
+      {
+       "pitch": 73,
+       "start": 5.25,
+       "len": 0.14,
+       "vel": 60
+      },
+      {
+       "pitch": 71,
+       "start": 6.76,
+       "len": 0.36,
+       "vel": 78
+      },
+      {
+       "pitch": 73,
+       "start": 7.5,
+       "len": 0.14,
+       "vel": 59
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Scatter",
+     "start": 80.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 73,
+       "start": 0.75,
+       "len": 0.36,
+       "vel": 94
+      },
+      {
+       "pitch": 80,
+       "start": 1.5,
+       "len": 0.14,
+       "vel": 75
+      },
+      {
+       "pitch": 69,
+       "start": 1.76,
+       "len": 0.14,
+       "vel": 49
+      },
+      {
+       "pitch": 66,
+       "start": 3.25,
+       "len": 0.36,
+       "vel": 82
+      },
+      {
+       "pitch": 80,
+       "start": 4.5,
+       "len": 0.14,
+       "vel": 96
+      },
+      {
+       "pitch": 73,
+       "start": 5.25,
+       "len": 0.14,
+       "vel": 60
+      },
+      {
+       "pitch": 69,
+       "start": 6.76,
+       "len": 0.36,
+       "vel": 78
+      },
+      {
+       "pitch": 73,
+       "start": 7.5,
+       "len": 0.14,
+       "vel": 59
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Scatter",
+     "start": 88.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 76,
+       "start": 0.75,
+       "len": 0.36,
+       "vel": 94
+      },
+      {
+       "pitch": 81,
+       "start": 1.5,
+       "len": 0.14,
+       "vel": 75
+      },
+      {
+       "pitch": 73,
+       "start": 1.76,
+       "len": 0.14,
+       "vel": 49
+      },
+      {
+       "pitch": 66,
+       "start": 3.25,
+       "len": 0.36,
+       "vel": 82
+      },
+      {
+       "pitch": 81,
+       "start": 4.5,
+       "len": 0.14,
+       "vel": 96
+      },
+      {
+       "pitch": 76,
+       "start": 5.25,
+       "len": 0.14,
+       "vel": 60
+      },
+      {
+       "pitch": 73,
+       "start": 6.76,
+       "len": 0.36,
+       "vel": 78
+      },
+      {
+       "pitch": 76,
+       "start": 7.5,
+       "len": 0.14,
+       "vel": 59
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Scatter",
+     "start": 96.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 73,
+       "start": 0.75,
+       "len": 0.36,
+       "vel": 94
+      },
+      {
+       "pitch": 80,
+       "start": 1.5,
+       "len": 0.14,
+       "vel": 75
+      },
+      {
+       "pitch": 71,
+       "start": 1.76,
+       "len": 0.14,
+       "vel": 49
+      },
+      {
+       "pitch": 64,
+       "start": 3.25,
+       "len": 0.36,
+       "vel": 82
+      },
+      {
+       "pitch": 80,
+       "start": 4.5,
+       "len": 0.14,
+       "vel": 96
+      },
+      {
+       "pitch": 73,
+       "start": 5.25,
+       "len": 0.14,
+       "vel": 60
+      },
+      {
+       "pitch": 71,
+       "start": 6.76,
+       "len": 0.36,
+       "vel": 78
+      },
+      {
+       "pitch": 73,
+       "start": 7.5,
+       "len": 0.14,
+       "vel": 59
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Scatter",
+     "start": 104.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 78,
+       "start": 0.75,
+       "len": 0.36,
+       "vel": 94
+      },
+      {
+       "pitch": 80,
+       "start": 1.5,
+       "len": 0.14,
+       "vel": 75
+      },
+      {
+       "pitch": 71,
+       "start": 1.76,
+       "len": 0.14,
+       "vel": 49
+      },
+      {
+       "pitch": 64,
+       "start": 3.25,
+       "len": 0.36,
+       "vel": 82
+      },
+      {
+       "pitch": 80,
+       "start": 4.5,
+       "len": 0.14,
+       "vel": 96
+      },
+      {
+       "pitch": 78,
+       "start": 5.25,
+       "len": 0.14,
+       "vel": 60
+      },
+      {
+       "pitch": 71,
+       "start": 6.76,
+       "len": 0.36,
+       "vel": 78
+      },
+      {
+       "pitch": 78,
+       "start": 7.5,
+       "len": 0.14,
+       "vel": 59
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Scatter",
+     "start": 112.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 73,
+       "start": 0.75,
+       "len": 0.36,
+       "vel": 94
+      },
+      {
+       "pitch": 76,
+       "start": 1.5,
+       "len": 0.14,
+       "vel": 75
+      },
+      {
+       "pitch": 69,
+       "start": 1.76,
+       "len": 0.14,
+       "vel": 49
+      },
+      {
+       "pitch": 66,
+       "start": 3.25,
+       "len": 0.36,
+       "vel": 82
+      },
+      {
+       "pitch": 76,
+       "start": 4.5,
+       "len": 0.14,
+       "vel": 96
+      },
+      {
+       "pitch": 73,
+       "start": 5.25,
+       "len": 0.14,
+       "vel": 60
+      },
+      {
+       "pitch": 69,
+       "start": 6.76,
+       "len": 0.36,
+       "vel": 78
+      },
+      {
+       "pitch": 73,
+       "start": 7.5,
+       "len": 0.14,
+       "vel": 59
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Scatter",
+     "start": 120.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 76,
+       "start": 0.75,
+       "len": 0.36,
+       "vel": 94
+      },
+      {
+       "pitch": 81,
+       "start": 1.5,
+       "len": 0.14,
+       "vel": 75
+      },
+      {
+       "pitch": 73,
+       "start": 1.76,
+       "len": 0.14,
+       "vel": 49
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Reflex",
+   "color": [
+    210,
+    120,
+    200
+   ],
+   "volume": 0.78,
+   "pan": 0.0,
+   "mute": false,
+   "solo": false,
+   "instrument": {
+    "machine": "fm86",
+    "params": {
+     "op1-r1": 99,
+     "op1-r2": 46,
+     "op1-r3": 34,
+     "op1-r4": 60,
+     "op1-l1": 99,
+     "op1-l2": 60,
+     "op1-l3": 0,
+     "op1-l4": 0,
+     "op1-bp": 39,
+     "op1-ld": 0,
+     "op1-rd": 0,
+     "op1-lc": 0,
+     "op1-rc": 0,
+     "op1-rs": 3,
+     "op1-det": 0,
+     "op1-ams": 0,
+     "op1-kvs": 3,
+     "op1-ol": 99,
+     "op1-mode": 0,
+     "op1-coarse": 1,
+     "op1-fine": 0,
+     "op2-r1": 99,
+     "op2-r2": 62,
+     "op2-r3": 40,
+     "op2-r4": 60,
+     "op2-l1": 99,
+     "op2-l2": 30,
+     "op2-l3": 0,
+     "op2-l4": 0,
+     "op2-bp": 39,
+     "op2-ld": 0,
+     "op2-rd": 0,
+     "op2-lc": 0,
+     "op2-rc": 0,
+     "op2-rs": 3,
+     "op2-det": 0,
+     "op2-ams": 0,
+     "op2-kvs": 5,
+     "op2-ol": 56,
+     "op2-mode": 0,
+     "op2-coarse": 1,
+     "op2-fine": 0,
+     "op3-r1": 99,
+     "op3-r2": 50,
+     "op3-r3": 40,
+     "op3-r4": 60,
+     "op3-l1": 99,
+     "op3-l2": 74,
+     "op3-l3": 0,
+     "op3-l4": 0,
+     "op3-bp": 39,
+     "op3-ld": 0,
+     "op3-rd": 0,
+     "op3-lc": 0,
+     "op3-rc": 0,
+     "op3-rs": 4,
+     "op3-det": 0,
+     "op3-ams": 0,
+     "op3-kvs": 4,
+     "op3-ol": 90,
+     "op3-mode": 0,
+     "op3-coarse": 6,
+     "op3-fine": 4,
+     "op4-r1": 99,
+     "op4-r2": 70,
+     "op4-r3": 50,
+     "op4-r4": 60,
+     "op4-l1": 99,
+     "op4-l2": 20,
+     "op4-l3": 0,
+     "op4-l4": 0,
+     "op4-bp": 39,
+     "op4-ld": 0,
+     "op4-rd": 0,
+     "op4-lc": 0,
+     "op4-rc": 0,
+     "op4-rs": 4,
+     "op4-det": 0,
+     "op4-ams": 0,
+     "op4-kvs": 4,
+     "op4-ol": 40,
+     "op4-mode": 0,
+     "op4-coarse": 1,
+     "op4-fine": 0,
+     "op5-r1": 99,
+     "op5-r2": 46,
+     "op5-r3": 34,
+     "op5-r4": 60,
+     "op5-l1": 99,
+     "op5-l2": 60,
+     "op5-l3": 0,
+     "op5-l4": 0,
+     "op5-bp": 39,
+     "op5-ld": 0,
+     "op5-rd": 0,
+     "op5-lc": 0,
+     "op5-rc": 0,
+     "op5-rs": 3,
+     "op5-det": -3,
+     "op5-ams": 0,
+     "op5-kvs": 3,
+     "op5-ol": 80,
+     "op5-mode": 0,
+     "op5-coarse": 1,
+     "op5-fine": 0,
+     "op6-r1": 99,
+     "op6-r2": 70,
+     "op6-r3": 50,
+     "op6-r4": 60,
+     "op6-l1": 99,
+     "op6-l2": 10,
+     "op6-l3": 0,
+     "op6-l4": 0,
+     "op6-bp": 39,
+     "op6-ld": 0,
+     "op6-rd": 0,
+     "op6-lc": 0,
+     "op6-rc": 0,
+     "op6-rs": 4,
+     "op6-det": 0,
+     "op6-ams": 0,
+     "op6-kvs": 5,
+     "op6-ol": 40,
+     "op6-mode": 0,
+     "op6-coarse": 3,
+     "op6-fine": 0,
+     "pr1": 99,
+     "pl1": 50,
+     "pr2": 99,
+     "pl2": 50,
+     "pr3": 99,
+     "pl3": 50,
+     "pr4": 99,
+     "pl4": 50,
+     "algo": 5,
+     "feedback": 0,
+     "oks": 1,
+     "lfo-speed": 35,
+     "lfo-delay": 0,
+     "lfo-pmd": 0,
+     "lfo-amd": 0,
+     "lfo-sync": 0,
+     "lfo-wave": 4,
+     "pms": 0,
+     "transpose": 0,
+     "volume": 0.841
+    },
+    "preset": "slab/kalimba"
+   },
+   "effects": [
+    {
+     "machine": "prism",
+     "params": {
+      "pr-bass": 260,
+      "pr-cross": 1650,
+      "pr-low": 1.02,
+      "pr-high": 1.55,
+      "pr-air": 0.38,
+      "pr-motion": 0.66,
+      "pr-rate": 1.21,
+      "pr-out": -2
+     },
+     "bypass": false,
+     "preset": "glass-rain"
+    },
+    {
+     "machine": "delay2",
+     "params": {
+      "delay-time": 0.3,
+      "delay-fb": 0.39,
+      "delay-damp": 4000,
+      "delay-mix": 0.24,
+      "delay-mode": 1,
+      "delay-sync": 1,
+      "delay-div": 4
+     },
+     "bypass": false,
+     "preset": "ping-quarter"
+    },
+    {
+     "machine": "verb2",
+     "params": {
+      "verb-predelay": 0.03,
+      "verb-decay": 2.8,
+      "verb-damp": 4200,
+      "verb-tone": 8000,
+      "verb-mix": 0.23,
+      "verb-mod": 8,
+      "verb-algo": 2,
+      "verb-size": 1.15,
+      "verb-diff": 0.35,
+      "verb-dens": 1,
+      "verb-early": 0.25,
+      "verb-bass": 1.15,
+      "verb-xover": 400
+     },
+     "bypass": false,
+     "preset": "velvet-hall"
+    }
+   ],
+   "clips": [
+    {
+     "type": "note",
+     "name": "Answer",
+     "start": 24.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 66,
+       "start": 2.25,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 73,
+       "start": 2.51,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 76,
+       "start": 3.0,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 73,
+       "start": 5.76,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 76,
+       "start": 6.0,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 69,
+       "start": 6.25,
+       "len": 0.175,
+       "vel": 74
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Answer",
+     "start": 40.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 64,
+       "start": 2.25,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 78,
+       "start": 2.51,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 80,
+       "start": 3.0,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 78,
+       "start": 5.76,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 80,
+       "start": 6.0,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 71,
+       "start": 6.25,
+       "len": 0.175,
+       "vel": 74
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Answer",
+     "start": 48.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 66,
+       "start": 2.25,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 76,
+       "start": 2.51,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 81,
+       "start": 3.0,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 76,
+       "start": 5.76,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 81,
+       "start": 6.0,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 73,
+       "start": 6.25,
+       "len": 0.175,
+       "vel": 74
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Answer",
+     "start": 56.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 66,
+       "start": 2.25,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 76,
+       "start": 2.51,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 81,
+       "start": 3.0,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 76,
+       "start": 5.76,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 81,
+       "start": 6.0,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 73,
+       "start": 6.25,
+       "len": 0.175,
+       "vel": 74
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Answer",
+     "start": 72.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 65,
+       "start": 2.25,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 73,
+       "start": 2.51,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 80,
+       "start": 3.0,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 73,
+       "start": 5.76,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 80,
+       "start": 6.0,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 71,
+       "start": 6.25,
+       "len": 0.175,
+       "vel": 74
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Answer",
+     "start": 80.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 66,
+       "start": 2.25,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 73,
+       "start": 2.51,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 80,
+       "start": 3.0,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 73,
+       "start": 5.76,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 80,
+       "start": 6.0,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 69,
+       "start": 6.25,
+       "len": 0.175,
+       "vel": 74
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Answer",
+     "start": 88.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 66,
+       "start": 2.25,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 76,
+       "start": 2.51,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 81,
+       "start": 3.0,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 76,
+       "start": 5.76,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 81,
+       "start": 6.0,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 73,
+       "start": 6.25,
+       "len": 0.175,
+       "vel": 74
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Answer",
+     "start": 96.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 64,
+       "start": 2.25,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 73,
+       "start": 2.51,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 80,
+       "start": 3.0,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 73,
+       "start": 5.76,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 80,
+       "start": 6.0,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 71,
+       "start": 6.25,
+       "len": 0.175,
+       "vel": 74
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Answer",
+     "start": 104.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 64,
+       "start": 2.25,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 78,
+       "start": 2.51,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 80,
+       "start": 3.0,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 78,
+       "start": 5.76,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 80,
+       "start": 6.0,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 71,
+       "start": 6.25,
+       "len": 0.175,
+       "vel": 74
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Answer",
+     "start": 112.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 66,
+       "start": 2.25,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 73,
+       "start": 2.51,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 76,
+       "start": 3.0,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 73,
+       "start": 5.76,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 76,
+       "start": 6.0,
+       "len": 0.175,
+       "vel": 74
+      },
+      {
+       "pitch": 69,
+       "start": 6.25,
+       "len": 0.175,
+       "vel": 74
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Arc",
+   "color": [
+    230,
+    90,
+    120
+   ],
+   "volume": 0.41,
+   "pan": 0.0,
+   "mute": false,
+   "solo": false,
+   "instrument": {
+    "machine": "cream",
+    "params": {
+     "cr-range1": 2,
+     "cr-wave1": 2,
+     "cr-range2": 2,
+     "cr-wave2": 1,
+     "cr-detune2": 0.041,
+     "cr-sync2": 0,
+     "cr-env-osc2": 0,
+     "cr-osc3-mode": 0,
+     "cr-sub-oct": 0,
+     "cr-range3": 1,
+     "cr-wave3": 2,
+     "cr-detune3": -0.049999892711639404,
+     "cr-lvl1": 0.76,
+     "cr-lvl2": 0,
+     "cr-lvl3": 0,
+     "cr-noise": 0,
+     "cr-drive": 0.17,
+     "cr-cutoff": 498,
+     "cr-emphasis": 0.75,
+     "cr-contour": 3.45,
+     "cr-kbd": 0.69,
+     "cr-flt-mode": 0,
+     "cr-bass-comp": 1,
+     "cr-f-atk": 0.009,
+     "cr-f-dec": 0.61,
+     "cr-f-sus": 0,
+     "cr-f-rel": 0.33,
+     "cr-a-atk": 0.002,
+     "cr-a-dec": 1.1,
+     "cr-a-sus": 0.04,
+     "cr-a-rel": 0.59,
+     "cr-lfo-rate": 4.9999995338627805,
+     "cr-lfo-wave": 0,
+     "cr-lfo-pitch": 0,
+     "cr-lfo-cut": 0,
+     "cr-glide": 0,
+     "cr-age": 0.31,
+     "cr-level": 0.39,
+     "cr-fbk": 0,
+     "cr-body": 0,
+     "cr-vel": 0.85,
+     "cr-vco": 1,
+     "cr-ladder": 1
+    },
+    "preset": "amber-glass"
+   },
+   "effects": [
+    {
+     "machine": "prism",
+     "params": {
+      "pr-bass": 170,
+      "pr-cross": 900,
+      "pr-low": 0.85,
+      "pr-high": 1.14,
+      "pr-air": 0.55,
+      "pr-motion": 0.25,
+      "pr-rate": 0.16,
+      "pr-out": -1
+     },
+     "bypass": false,
+     "preset": "single-source"
+    },
+    {
+     "machine": "delay2",
+     "params": {
+      "delay-time": 0.3,
+      "delay-fb": 0.39,
+      "delay-damp": 4000,
+      "delay-mix": 0.28,
+      "delay-mode": 1,
+      "delay-sync": 1,
+      "delay-div": 4
+     },
+     "bypass": false,
+     "preset": "ping-quarter"
+    },
+    {
+     "machine": "verb2",
+     "params": {
+      "verb-predelay": 0.03,
+      "verb-decay": 2.8,
+      "verb-damp": 4200,
+      "verb-tone": 8000,
+      "verb-mix": 0.22,
+      "verb-mod": 8,
+      "verb-algo": 2,
+      "verb-size": 1.15,
+      "verb-diff": 0.35,
+      "verb-dens": 1,
+      "verb-early": 0.25,
+      "verb-bass": 1.15,
+      "verb-xover": 400
+     },
+     "bypass": false,
+     "preset": "velvet-hall"
+    }
+   ],
+   "clips": [
+    {
+     "type": "note",
+     "name": "Arc",
+     "start": 40.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 66,
+       "start": 0.0,
+       "len": 1.3,
+       "vel": 96
+      },
+      {
+       "pitch": 68,
+       "start": 1.25,
+       "len": 0.68,
+       "vel": 96
+      },
+      {
+       "pitch": 59,
+       "start": 2.5,
+       "len": 0.48,
+       "vel": 96
+      },
+      {
+       "pitch": 66,
+       "start": 3.25,
+       "len": 1.54,
+       "vel": 96
+      },
+      {
+       "pitch": 52,
+       "start": 5.0,
+       "len": 0.7,
+       "vel": 96
+      },
+      {
+       "pitch": 59,
+       "start": 5.75,
+       "len": 1.49,
+       "vel": 96
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Arc",
+     "start": 48.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 76,
+       "start": 0.0,
+       "len": 1.3,
+       "vel": 96
+      },
+      {
+       "pitch": 81,
+       "start": 1.25,
+       "len": 0.68,
+       "vel": 96
+      },
+      {
+       "pitch": 73,
+       "start": 2.5,
+       "len": 0.48,
+       "vel": 96
+      },
+      {
+       "pitch": 76,
+       "start": 3.25,
+       "len": 1.54,
+       "vel": 96
+      },
+      {
+       "pitch": 66,
+       "start": 5.0,
+       "len": 0.7,
+       "vel": 96
+      },
+      {
+       "pitch": 73,
+       "start": 5.75,
+       "len": 1.49,
+       "vel": 96
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Arc",
+     "start": 56.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 64,
+       "start": 0.0,
+       "len": 1.3,
+       "vel": 96
+      },
+      {
+       "pitch": 69,
+       "start": 1.25,
+       "len": 0.68,
+       "vel": 96
+      },
+      {
+       "pitch": 61,
+       "start": 2.5,
+       "len": 0.48,
+       "vel": 96
+      },
+      {
+       "pitch": 64,
+       "start": 3.25,
+       "len": 1.54,
+       "vel": 96
+      },
+      {
+       "pitch": 54,
+       "start": 5.0,
+       "len": 0.7,
+       "vel": 96
+      },
+      {
+       "pitch": 61,
+       "start": 5.75,
+       "len": 1.49,
+       "vel": 96
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Arc",
+     "start": 72.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 61,
+       "start": 0.0,
+       "len": 1.3,
+       "vel": 96
+      },
+      {
+       "pitch": 68,
+       "start": 1.25,
+       "len": 0.68,
+       "vel": 96
+      },
+      {
+       "pitch": 59,
+       "start": 2.5,
+       "len": 0.48,
+       "vel": 96
+      },
+      {
+       "pitch": 61,
+       "start": 3.25,
+       "len": 1.54,
+       "vel": 96
+      },
+      {
+       "pitch": 53,
+       "start": 5.0,
+       "len": 0.7,
+       "vel": 96
+      },
+      {
+       "pitch": 59,
+       "start": 5.75,
+       "len": 1.49,
+       "vel": 96
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Arc",
+     "start": 88.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 64,
+       "start": 0.0,
+       "len": 1.3,
+       "vel": 96
+      },
+      {
+       "pitch": 69,
+       "start": 1.25,
+       "len": 0.68,
+       "vel": 96
+      },
+      {
+       "pitch": 61,
+       "start": 2.5,
+       "len": 0.48,
+       "vel": 96
+      },
+      {
+       "pitch": 64,
+       "start": 3.25,
+       "len": 1.54,
+       "vel": 96
+      },
+      {
+       "pitch": 54,
+       "start": 5.0,
+       "len": 0.7,
+       "vel": 96
+      },
+      {
+       "pitch": 61,
+       "start": 5.75,
+       "len": 1.49,
+       "vel": 96
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Arc",
+     "start": 96.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 73,
+       "start": 0.0,
+       "len": 1.3,
+       "vel": 96
+      },
+      {
+       "pitch": 80,
+       "start": 1.25,
+       "len": 0.68,
+       "vel": 96
+      },
+      {
+       "pitch": 71,
+       "start": 2.5,
+       "len": 0.48,
+       "vel": 96
+      },
+      {
+       "pitch": 73,
+       "start": 3.25,
+       "len": 1.54,
+       "vel": 96
+      },
+      {
+       "pitch": 64,
+       "start": 5.0,
+       "len": 0.7,
+       "vel": 96
+      },
+      {
+       "pitch": 71,
+       "start": 5.75,
+       "len": 1.49,
+       "vel": 96
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Arc",
+     "start": 104.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 66,
+       "start": 0.0,
+       "len": 1.3,
+       "vel": 96
+      },
+      {
+       "pitch": 68,
+       "start": 1.25,
+       "len": 0.68,
+       "vel": 96
+      },
+      {
+       "pitch": 59,
+       "start": 2.5,
+       "len": 0.48,
+       "vel": 96
+      },
+      {
+       "pitch": 66,
+       "start": 3.25,
+       "len": 1.54,
+       "vel": 96
+      },
+      {
+       "pitch": 52,
+       "start": 5.0,
+       "len": 0.7,
+       "vel": 96
+      },
+      {
+       "pitch": 59,
+       "start": 5.75,
+       "len": 1.49,
+       "vel": 96
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "name": "Arc",
+     "start": 112.0,
+     "len": 8.0,
+     "notes": [
+      {
+       "pitch": 61,
+       "start": 0.0,
+       "len": 1.3,
+       "vel": 96
+      },
+      {
+       "pitch": 64,
+       "start": 1.25,
+       "len": 0.68,
+       "vel": 96
+      },
+      {
+       "pitch": 57,
+       "start": 2.5,
+       "len": 0.48,
+       "vel": 96
+      },
+      {
+       "pitch": 61,
+       "start": 3.25,
+       "len": 1.54,
+       "vel": 96
+      },
+      {
+       "pitch": 54,
+       "start": 5.0,
+       "len": 0.7,
+       "vel": 96
+      },
+      {
+       "pitch": 57,
+       "start": 5.75,
+       "len": 1.49,
+       "vel": 96
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "master": {
+  "volume": 1.0,
+  "pan": 0.0,
+  "subsonic": false,
+  "effects": [
+   {
+    "machine": "comp2",
+    "params": {
+     "comp-thresh": -14.1,
+     "comp-ratio": 2,
+     "comp-knee": 9,
+     "comp-atk": 0.03,
+     "comp-rel": 0.2,
+     "comp-hpf": 90,
+     "comp-det": 0,
+     "comp-makeup": 1.3,
+     "comp-mix": 1
+    },
+    "bypass": false,
+    "preset": "gentle-bus-glue"
+   },
+   {
+    "machine": "limiter2",
+    "params": {
+     "lim-gain": 7,
+     "lim-ceil": -3.5
+    },
+    "bypass": false
+   }
+  ]
+ }
+}

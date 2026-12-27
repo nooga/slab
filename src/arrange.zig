@@ -63,6 +63,7 @@ pub fn splitOff(alloc: std.mem.Allocator, clip: *Clip, beat: f64, tmap: *const t
         right.selected = clip.selected;
         right.muted = clip.muted;
         right.audio = clip.audio;
+        try right.tune_edits.appendSlice(alloc, clip.tune_edits.items);
         right.audio.offset_beats += local;
         right.audio.fade_in_sec = 0;
         try right.warp_markers.appendSlice(alloc, clip.warp_markers.items);
@@ -75,7 +76,10 @@ pub fn splitOff(alloc: std.mem.Allocator, clip: *Clip, beat: f64, tmap: *const t
         var right = Clip.initAudio(clip.name(), beat, clip.start_beat + clip.length_beats - beat, clip.audio.source);
         right.selected = clip.selected;
         right.muted = clip.muted;
-        right.audio.gain = clip.audio.gain;
+        errdefer right.deinit(alloc);
+        right.audio = clip.audio;
+        right.audio.fade_in_sec = 0;
+        try right.tune_edits.appendSlice(alloc, clip.tune_edits.items);
         right.audio.reversed = clip.audio.reversed;
         right.audio.dur_sec = @max(0.0, clip.audio.dur_sec - split_sec);
         right.audio.fade_out_sec = clip.audio.fade_out_sec;
@@ -93,14 +97,14 @@ pub fn splitOff(alloc: std.mem.Allocator, clip: *Clip, beat: f64, tmap: *const t
     right.selected = clip.selected;
     right.muted = clip.muted;
     var ni: usize = 0;
-    while (ni < clip.notes.items.len) {
-        var note = clip.notes.items[ni];
+    while (ni < clip.notes().len) {
+        var note = clip.notes()[ni];
         if (note.start_beat >= local) {
-            _ = clip.notes.orderedRemove(ni);
+            clip.removeNoteAt(ni);
             note.start_beat -= local;
             try right.addNote(alloc, note);
         } else {
-            if (note.start_beat + note.length_beats > local) clip.notes.items[ni].length_beats = local - note.start_beat;
+            if (note.start_beat + note.length_beats > local) clip.editNotes()[ni].length_beats = local - note.start_beat;
             ni += 1;
         }
     }
@@ -283,7 +287,7 @@ fn tidyTempo(m: *tempo_mod.TempoMap) void {
 }
 
 fn sameMeter(a: meter_mod.MeterPoint, b: meter_mod.MeterPoint) bool {
-    return a.numerator == b.numerator and a.denominator == b.denominator and a.groups.eql(b.groups);
+    return !a.fibonacci and !b.fibonacci and a.numerator == b.numerator and a.denominator == b.denominator and a.groups.eql(b.groups);
 }
 
 /// Drop meter points that change nothing, and all but the last at a bar.
@@ -725,7 +729,7 @@ const Fixture = struct {
     /// Every note's song beat and pitch, in order.
     fn notes(f: *Fixture, out: *[32][2]f64) usize {
         var n: usize = 0;
-        for (f.tracks[0].clips.items) |*c| for (c.notes.items) |nt| {
+        for (f.tracks[0].clips.items) |*c| for (c.notes()) |nt| {
             out[n] = .{ c.start_beat + nt.start_beat, @floatFromInt(nt.pitch) };
             n += 1;
         };
@@ -737,6 +741,23 @@ const Fixture = struct {
         return n;
     }
 };
+
+test "audio roll: split a take and edit its copy independently" {
+    const alloc = std.testing.allocator;
+    const tm = tempo_mod.TempoMap.constant(120);
+    var c = Clip.initAudio("Take", 0, 8, 0);
+    defer c.deinit(alloc);
+    c.audio.dur_sec = 4;
+    c.audio.tune.on = true;
+    c.audio.level.on = true;
+    try c.tune_edits.append(alloc, .{ .start = 210, .end = 300, .target = 62, .db = -3 });
+    var r = (try splitOff(alloc, &c, 4, &tm)).?;
+    defer r.deinit(alloc);
+    try std.testing.expect(r.audio.tune.on and r.audio.level.on);
+    try std.testing.expectEqual(@as(f64, 2), r.audio.start_sec);
+    r.tune_edits.items[0].db = 4;
+    try std.testing.expectEqual(@as(i8, -3), c.tune_edits.items[0].db);
+}
 
 test "delete a section: its notes, bars, meter and tempo go, the rest moves up" {
     const alloc = testing.allocator;
@@ -884,9 +905,9 @@ test "copy a stretch: pieces cut at its edges, the clip untouched" {
     try testing.expectEqual(@as(f64, 0), c.start_beat);
     try testing.expectEqual(@as(f64, 8), c.length_beats);
     // The notes at 8 and 12 land at 2 and 6.
-    try testing.expectEqual(@as(usize, 2), c.notes.items.len);
-    try testing.expectEqual(@as(f64, 2), c.notes.items[0].start_beat);
-    try testing.expectEqual(@as(f64, 6), c.notes.items[1].start_beat);
+    try testing.expectEqual(@as(usize, 2), c.notes().len);
+    try testing.expectEqual(@as(f64, 2), c.notes()[0].start_beat);
+    try testing.expectEqual(@as(f64, 6), c.notes()[1].start_beat);
     try testing.expectEqual(@as(usize, 1), f.tracks[0].clips.items.len);
     try testing.expectEqual(@as(f64, 32), f.tracks[0].clips.items[0].length_beats);
 }
@@ -971,7 +992,7 @@ test "trim overlaps: the clip on top keeps its stretch, the others are cut aroun
     // The cut clip keeps the notes that are still under it: beats 0, 8.
     var kept: usize = 0;
     for (t.clips.items) |*cl| if (std.mem.eql(u8, cl.name(), "under")) {
-        kept += cl.notes.items.len;
+        kept += cl.notes().len;
     };
     try testing.expectEqual(@as(usize, 2), kept);
     // Nothing to do on a second run.

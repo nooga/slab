@@ -77,8 +77,10 @@ dsp: k-convo-tick | io:Io ctx state:ConvoState params:ConvoParams -- |
   io.cv-r  buf PD-R pp f+ f!i
   pp params.pd f- | r0 |
   r0 0.0 f<  r0 PD-CAP f+  r0  select | r |
-  buf PD-L r f+ f@i | pl |
-  buf PD-R r f+ f@i | pr |
+  ( At zero, use the incoming sample directly. The ring read can
+    precede its same-tick write and fetch a full cycle ago. )
+  params.pd 0.5 f< io.cv-l buf PD-L r f+ f@i select | pl |
+  params.pd 0.5 f< io.cv-r buf PD-R r f+ f@i select | pr |
   pp PD-CAP cv-next -> state.pd-pos
   ( LO CUT and HI CUT, one pole each )
   state.lc-l  pl state.lc-l f-  params.lc-a f*  f+ | ll |

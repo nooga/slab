@@ -135,6 +135,8 @@ const MAX_OVERLAY = 1 << 12;
 const ID_DEPTH = 32;
 
 pub const Ui = struct {
+    /// A zoomed sample view under the pointer owns horizontal scrolling.
+    sample_pan: bool = false,
     in: Input = .{},
     /// This frame's input before any `suppressInput` (see `unsuppressInput`).
     raw_in: Input = .{},
@@ -177,6 +179,7 @@ pub const Ui = struct {
     /// the machine bay sets it around a panel so every control in it,
     /// however deeply scoped, feeds that machine's title display.
     touch_scope: ?Id = null,
+    panel_tempo: ?f64 = null, // Playhead tempo including the selected track ratio, even while stopped.
     /// A rack's MAP is armed around the panels it draws: every control a
     /// macro can take is outlined (docs/42 §UI).
     map_mode: bool = false,
@@ -293,6 +296,7 @@ pub const Ui = struct {
 
         ui.frame += 1;
         ui.hot = ui.hot_next;
+        ui.sample_pan = false;
         ui.hot_next = 0;
         ui.hot_next_prio = 0;
         ui.cursor = c.rl.MOUSE_CURSOR_DEFAULT;

@@ -1,0 +1,34 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "sampler",
+  "note": "Slow the ring down into a glass harp. Try C4 through C6.",
+  "params": {
+    "smp-tune": 0,
+    "smp-root": 90.32,
+    "smp-start": 0.27,
+    "smp-stop": 1,
+    "smp-slices": 1,
+    "smp-loop": 2,
+    "smp-loop-start": 0.35,
+    "smp-loop-end": 0.78,
+    "smp-xfade": 0.155,
+    "smp-model": 0,
+    "smp-engine": 0,
+    "smp-rate": 48000,
+    "smp-bits": 16,
+    "smp-quant": 0,
+    "smp-filter": 14200,
+    "smp-trk": 0,
+    "smp-res": 0,
+    "smp-atk": 0.004,
+    "smp-dec": 0.72,
+    "smp-sus": 0.22,
+    "smp-rel": 0.94,
+    "smp-vel": 0.5,
+    "smp-level": 0.88
+  },
+  "assets": {
+    "smp": "factory:machines/unfairlight/assets/glass.wav"
+  }
+}

@@ -62,20 +62,23 @@ dsp: moog-step | m:MoogLadder x g k -- y |
   s3
 ;
 
-( m x g k off toff slope hpa -- y : moog-step with an aged loop.  The
+( m x g k off toff slope hpa bias -- y : moog-step with an aged loop.  The
   feedback runs through a lopsided tanh, tanh[fb + off] - tanh[off] at
   unit slope [the pairs' mismatch: a screaming ladder grows even
   harmonics], then a coupling highpass [hpa from ota-hp-coef-style
   1/[1 + w/osr]; ~3 Hz keeps the bass oscillating].  off 0 with hpa 1
-  is moog-step. )
-dsp: moog-step-aged | m:MoogLadder x g k off toff slope hpa -- y |
+  still limits feedback. Input bias is tanh of the offset. The addition
+  identity gives a shifted tanh with DC removed and unit slope at zero:
+  u / [1 + bias*u]. Zero bias keeps the original response. )
+dsp: moog-step-biased | m:MoogLadder x g k off toff slope hpa bias -- y |
   m.fb off f+ tanh-fast toff f-  slope f* | fs |
   m.hp-y fs f+ m.hp-x f- hpa f* | fh |
   fs -> m.hp-x
   fh -> m.hp-y
   x k fh f* f- | v |
   v -> m.in
-  v MOOG-THERMAL f* tanh-fast | u |
+  v MOOG-THERMAL f* tanh-fast | pair |
+  pair 1.0 bias pair f* f+ f/ | u |
   m.s0  u m.t0 f- g f* f+ | s0 |
   s0 MOOG-THERMAL f* tanh-fast | t0 |
   m.s1  t0 m.t1 f- g f* f+ | s1 |
@@ -89,6 +92,11 @@ dsp: moog-step-aged | m:MoogLadder x g k off toff slope hpa -- y |
   s3 m.y-prev f+ 0.5 f* -> m.fb
   s3 -> m.y-prev
   s3
+;
+
+( Original aged ladder with a centered input pair. )
+dsp: moog-step-aged | m:MoogLadder x g k off toff slope hpa -- y |
+  m x g k off toff slope hpa 0.0 moog-step-biased
 ;
 
 ( m a b c d e -- y : pole mixing after a moog-step, the Xpander / Messenger

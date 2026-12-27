@@ -1,0 +1,16 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "prism",
+  "note": "A long sweep for sustained chords. Bass stays centered.",
+  "params": {
+    "pr-bass": 145,
+    "pr-cross": 1050,
+    "pr-low": 0.82,
+    "pr-high": 1.42,
+    "pr-air": 0.19,
+    "pr-motion": 0.38,
+    "pr-rate": 0.075,
+    "pr-out": -1
+  }
+}

@@ -14,7 +14,7 @@ include "../lib/manifest.fy"
   "k-grinder-tick" render!  "grinder-block-prepare" block-prepare!
   GrindState.size state-size!  GrindParams.size params-size!
   GrindParams.lat latency!
-  640.0 panel-w!
+  488.0 panel-w!
 
   ( 60 ms PHASE ring per channel )
   "phase" GrindState.buf GrindState.buf-len 0.06 buffer
@@ -37,7 +37,7 @@ include "../lib/manifest.fy"
   "OUT" "AUTO" "grind-auto" GrindParams.auto-on 1.0 switch
     "OFF" 0.0 opt "ON" 1.0 opt as-button
   "OUT" "CLIP" "grind-clip" GrindParams.clip 1.0 switch
-    "OFF" 0.0 opt "SOFT" 1.0 opt "HARD" 2.0 opt as-radio
+    "OFF" 0.0 opt "SOFT" 1.0 opt "HARD" 2.0 opt as-vradio
   "OUT" "MIX" "grind-mix" GrindParams.mix 0.0 1.0 1.0 curve-pow knob
   "OUT" "LEVEL" "grind-out" GrindParams.out-db -24.0 12.0 0.0 curve-lin knob
   "GRIND" 2 strip

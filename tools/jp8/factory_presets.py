@@ -52,7 +52,7 @@ BLANK = dict(
     lfo_vco=0, env_vco=0, vmod_dst="both",
     cross=0, range1=8, wave1="saw",
     range2=0, fine2=0, wave2="saw", sync=0, low2=0,
-    pwm=0, pwm_src="man", mix=0, hpf=0,
+    pwm=0, pwm_src="man", mix=5, hpf=0,
     slope=24, cutoff=5, res=0, env_src="env1", env_mod=0, lfo_vcf=0, kf=5,
     vca_lfo=0, level=8,
     e1=(0, 5, 5, 3), e1_kf=0, e1_pol=0,
@@ -101,7 +101,7 @@ def params(p):
         "jp-bend-vco": p["bend_vco"], "jp-bend-vcf": p["bend_vcf"],
         "jp-bend-v1": p["bend_v1"], "jp-bend-v2": p["bend_v2"],
         "jp-porta": p["porta"], "jp-porta-t": p["porta_t"],
-        "jp-tune": 0.0, "jp-age": p["age"], "jp-vol": p["vol"],
+        "jp-model": 1, "jp-tune": 0.0, "jp-age": p["age"], "jp-vol": p["vol"],
     }
 
 
@@ -221,11 +221,25 @@ preset("cross-bells", "(ours) CROSS MOD: VCO-2's sine a fifth up drives VCO-1's 
        cutoff=6, env_mod=4, kf=10, level=7,
        e1=(0, 6, 0, 6), e2=(0, 7.5, 0, 7))
 
+# Ear-matched adjustments after translating slider values to seconds.
+# Preserve the original sheet readings above. Both patches are compared
+# against SynthMania (light reverb), so keep these local to the patches.
+VOICING = {
+    "31-lo-strings": {"jp-e2-a": 1.77, "jp-e2-r": 0.62, "jp-e1-a": 1.07,
+                      "jp-e1-r": 0.54, "jp-cutoff": 3.37, "jp-env-mod": 2.1,
+                      "jp-lfo-vco": 1.18, "jp-fine2": 10.4, "jp-lfo-rate": 4.83,
+                      "jp-mix": 5.45, "jp-pwm": 6.4},
+    "35-lo-brass": {"jp-e1-d": 2.27, "jp-e1-a": 0.014, "jp-e2-r": 0.405,
+                    "jp-e2-d": 0.109, "jp-e2-s": 6.9, "jp-e1-r": 0.115,
+                    "jp-cutoff": 2.34, "jp-e1-s": 1.65},
+}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, note, p in PRESETS:
         doc = {"slab": "preset", "schema": 1, "machine": "jp8", "note": note,
-               "params": params(p)}
+               "params": {**params(p), **VOICING.get(name, {})}}
         with open(os.path.join(OUT, name + ".preset"), "w") as f:
             json.dump(doc, f)
             f.write("\n")

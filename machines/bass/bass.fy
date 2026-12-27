@@ -1,4 +1,4 @@
-( bass.fy — Fretwire: a waveguide electric bass.
+( bass.fy — Knuckle Bass: a waveguide electric bass.
 
   The voice is the plucked-string waveguide in kernels/06-voices/string.fy;
   this file declares the machine.  Every voice owns a string: its delay
@@ -11,7 +11,7 @@ include "../../kernels/06-voices/string_body.fy"
 include "../lib/manifest.fy"
 
 : manifest
-  "Fretwire" voice-sample machine*
+  "Knuckle Bass" voice-sample machine*
   "k-string-voice"       render!
   "string-note-on"       note-on!
   "string-note-off"      note-off!
@@ -92,11 +92,15 @@ include "../lib/manifest.fy"
     "AUTO" 0.0 opt  "BEND" 1.0 opt  "SLIDE" 2.0 opt  as-list
   "FEEL" "SLIDE" "bs-slide" StringParams.slide 0.0 1.0 0.4 curve-lin knob
   "FEEL" "LEVEL" "bs-level" StringParams.level 0.0 1.0 0.55 curve-pow knob
+  "FEEL" "SLAP AT" "bs-slap-at" StringParams.slap-at 0.0 127.0 0.0 curve-lin knob
   "FEEL" 3 strip
 
-  "VIBRATO" "RATE"  "bs-vibrate"  StringParams.vib-rate  2.0 9.0 5.0 curve-lin knob
-  "VIBRATO" "DEPTH" "bs-vibdepth" StringParams.vib-depth 0.0 2.0 0.5 curve-lin knob
-  "VIBRATO" 1 strip
+  "TOUCH" "VIB RATE"  "bs-vibrate"  StringParams.vib-rate  2.0 9.0 5.0 curve-lin knob
+  "TOUCH" "VIB DEP" "bs-vibdepth" StringParams.vib-depth 0.0 2.0 0.5 curve-lin knob
+  "TOUCH" "HUMANIZE" "bs-humanize" StringParams.humanize 0.0 1.0 0.0 curve-lin knob
+  "TOUCH" "BOARD" "bs-fretless" StringParams.fretless 0.0 switch
+    "FRETTED" 0.0 opt "FRETLESS" 1.0 opt as-list
+  "TOUCH" 2 strip
 
   "PLAY" page
     1.0 row
@@ -104,7 +108,7 @@ include "../lib/manifest.fy"
       1.0 cell  "PLUCK" 1.0 item
     1.0 row
       1.0 cell  "FEEL" 1.0 item
-      0.5 cell  "VIBRATO" 1.0 item
+      0.75 cell  "TOUCH" 1.0 item
   "BASS" page
     1.0 row
       1.2 cell  "PICKUPS" 1.0 item

@@ -140,6 +140,7 @@ ustruct: SamplerState
   ( octave copy: read position = ph * lsc + loff, likewise the release's )
   f64 lsc  f64 loff
   f64 r-lsc  f64 r-loff
+  f64 seam  f64 seam-inv  f64 edge
 ;
 
 ustruct: SamplerParams
@@ -179,6 +180,7 @@ ustruct: SamplerParams
   f64 rr-count 128  ( per key: note-ons so far, for round robin )
   EnvRcCoefs co
   f64 chk-c      ( choke fade coefficient, 99% in 4 ms )
+  f64 stop  f64 crossfade  f64 slices
   f64 xf-c       ( take-over decay, 99% in 3 ms )
 ;
 
@@ -280,7 +282,18 @@ dsp: sampler-note-on | ctx:Ctx state:SamplerState params:SamplerParams |
   zt c 10.0 f+ f@i | zls |
   zt c 11.0 f+ f@i | zle |
   start -> state.start
-  start len f+ -> state.end
+  ( Equal chops of a single source, repeated from C at the native pitch.
+    Multi-zone instruments keep their key mapping. )
+  params.zone-count 1.0 f= params.slices 1.0 f> and | chop |
+  chop params.slices 1.0 select | count |
+  kk 60.0 f- 128.0 count f* f+ count f/ ffrac count f* 0.5 f+ floor | slot |
+  params.stop len f* | stop |
+  params.start len f* stop fmin | begin |
+  stop begin f- count f/ | width |
+  begin slot width f* f+ | from |
+  chop  from width f+ stop fmin  stop  select | until |
+  start until f+ -> state.end
+  chop params.stop 1.0 f< or  1000.0 zsr f/  1.0  select -> state.edge
   params.edits& p@64 | ed:ZoneEdits |
   k 0.0 fmax | k0 |
   zt c 8.0 f+ f@i  ed.level& k0 f@i db>lin  f* -> state.gain
@@ -296,21 +309,24 @@ dsp: sampler-note-on | ctx:Ctx state:SamplerState params:SamplerParams |
   oneshot mask>f -> state.oneshot
   zle zls f> | has-pts |
   params.loop-mode 0.5  zmode 0.5 f> mask>f  params.loop-mode 1.5 0.0 1.0 fsel-lt  fsel-lt | lon |
-  oneshot 0.0 lon select -> state.loop-on
+  oneshot chop or 0.0 lon select -> state.loop-on
   params.loop-mode 1.5 f<  has-pts and | use-file |
-  use-file  zls  params.loop-start len f*  select  start f+ | ls |
-  use-file  zle  params.loop-end len f*  select  start f+  ls 1.0 f+ fmax | le |
-  ls -> state.ls
+  use-file  zls  params.loop-start len f*  select  until 1.0 f- 0.0 fmax fmin start f+ | ls |
+  use-file  zle  params.loop-end len f*  select  until fmin start f+  ls 1.0 f+ fmax | le |
+  state.loop-on params.crossfade f* zsr f* le ls f- 0.5 f* fmin | seam |
+  seam -> state.seam
+  1.0 seam 0.000001 fmax f/ -> state.seam-inv
+  ls seam f+ -> state.ls
   le -> state.le
   ( pitch: semitones from the root; the clock ratio includes the rates )
   zroot 0.0  params.root zroot fsel-lt | root |
-  key params.tune f+  ed.tune& k0 f@i f+  root f- 0.08333333333333333 f* exp2 | ratio |
+  chop root key select params.tune f+  ed.tune& k0 f@i f+  root f- 0.08333333333333333 f* exp2 | ratio |
   zsr ctx.sr f/ ratio f* 16.0 fmin -> state.inc
   state.inc -> state.inc0
   zt c state.inc start smp-octave
   -> state.loff -> state.lsc
   0.0 -> state.bend
-  start  params.start len f* f+ -> state.ph
+  start from f+ -> state.ph
   0.0 -> state.held
   0.0 -> state.pend
   -1.0 -> state.i-prev
@@ -425,7 +441,13 @@ dsp: smp-clock | state:SamplerState buf params:SamplerParams -- y |
     before it )
   state.ph state.start f-  state.kr f* | sp |
   sp floor | j |
-  buf  j state.kr f/ state.start f+  smp-hermite  params.step params.qmode quantize-mode | q |
+  j state.kr f/ state.start f+ | pos |
+  buf pos smp-hermite | raw |
+  state.seam 0.0 f> pos state.le state.seam f- f>= and
+    [ state.le pos f- 0.0 state.seam fclamp | left |
+      buf state.ls left f- smp-hermite | next |
+      raw next f- left f* state.seam-inv f* next f+ ]
+    [ raw ] ifte params.step params.qmode quantize-mode | q |
   ( VARI: the read crossed stored sample j, frac[sp]/[inc kr] ago )
   j state.i-prev f= not | ev-v |
   j -> state.i-prev
@@ -452,17 +474,26 @@ dsp: smp-clock | state:SamplerState buf params:SamplerParams -- y |
 dsp: k-sampler-voice | out:Io ctx state:SamplerState params:SamplerParams -- |
   params.pool& p@64 | buf |
   state.ph | ph |
-  ph state.end f< mask>f | alive |
+  state.end ph f- state.edge f* 0.0 1.0 fclamp | tail |
+  state.loop-on 0.5 f> state.edge 1.0 f= or ph state.end f< mask>f tail select | alive |
   ( ENGINE is a mode: CLEAN reads the zone, the others run its clock )
   params.engine 0.5 f<
-    [ buf  ph state.lsc f* state.loff f+  state.inc state.lsc f*  smp-sinc ]
+    [ buf ph state.lsc f* state.loff f+ state.inc state.lsc f* smp-sinc | raw |
+      state.seam 0.0 f> ph state.le state.seam f- f>= and
+        [ state.le ph f- 0.0 state.seam fclamp | left |
+          buf state.ls left f- state.lsc f* state.loff f+ state.inc state.lsc f* smp-sinc | next |
+          raw next f- left f* state.seam-inv f* next f+ ]
+        [ raw ] ifte ]
     [ state buf params smp-clock ]  ifte | x |
   state.f1& state.f2& x state.fg BW-D1 tpt-svf-lp-step | a |
   state.f3& state.f4& a state.fg params.fd2 tpt-svf-lp-step | y |
   ( advance: wrap inside the loop, else park at the end )
   ph state.inc f+ | p2 |
   state.loop-on 0.5 f>  p2 state.le f>=  and | wrap |
-  wrap  p2 state.le state.ls f- f-  p2  select  state.end fmin -> state.ph
+  wrap
+    [ state.le state.ls f- 0.000001 fmax | period |
+      p2 state.le f- period f/ ffrac period f* state.ls f+ ]
+    [ p2 ] ifte state.end fmin -> state.ph
   ( choke: a newer note in the group this voice is off-by )
   params.choke& state.off-by f@i state.seq f>  state.off-by 0.5 f>  and | choked |
   state.age params.inv-sr f+ | age |

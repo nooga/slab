@@ -22,6 +22,248 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 - ARM64 Linux can now render saved songs, bench complete machines and run
   the DSP kernel probe headlessly. An experimental X11 build adds the
   desktop interface and live audio playback on ARM64 Linux.
+
+- Session Kit pairs a Wilkinson ride for funk or a DRSKit ride for jazz
+  with a Muldjord crash and the original hi-hats. Play 53 for the bell.
+  These cymbals require attribution under CC BY 4.0 (see NOTICE). Choose
+  the new `vcsl` preset for the all-CC0 recordings.
+
+## 0.0.26 — 2026-12-24
+
+- Open two new Fretwire demos in songs, Loose Change (funk) and Riptide Motel (surf rock).
+
+- Explore seven Fretwire Guitar presets with humanized pick contact, fretting and strum timing.
+
+- Bring out the fundamental of ringing Fretwire chords with FUND, as in the Pocket preset. HUMANIZE now varies how each string stops.
+
+- Play dead strokes and ringing chords on one Fretwire Guitar patch with DEAD VEL.
+
+- Automate Fretwire Guitar’s WHAMMY bar across a chord, even as the strings ring out after release.
+
+- Shape Fretwire Guitar notes with palm muting, pick direction and feedback on the GUITAR page.
+
+- Fretwire Guitar’s HUMANIZE now shapes the pick release, harmonic decay
+  and delayed finger vibrato on high fretted electric notes.
+
+- Convo now plays the wet signal on time at zero predelay. Projects
+  with this setting lose the unintended 19,456-sample delay.
+
+- Ampstack adds STACK for asymmetric high-gain guitar and PORT for bass
+  with a dedicated 4x10 response. Existing voice selections are unchanged.
+
+- Drag Ampstack’s mic across the cone or back from the grille. The rig
+  display shows the selected speakers, drive and tone response. Existing
+  projects open at the original close distance.
+
+- Open TUNE on a monophonic audio clip to edit detected notes on piano
+  keys. Drag notes in pitch, Shift-drag for gain, or choose TIME to move
+  a note boundary. Switch ROLL off to inspect the pitch trace.
+
+- Choose CHORD → COMP to harmonize against the other piano-roll tabs.
+  Audition eight alternatives, choose a register and draw the voicing
+  into the active clip.
+- Switch piano-roll layers with the clip tabs. Draw notes and start box
+  selections directly over ghost notes without switching clips.
+- Set note chance in the piano roll, link chord tones, preview adjustable
+  timing and velocity humanization, and edit clip automation over the grid.
+- Draw scale-aware chords, mirror selected notes in time or pitch and
+  humanize velocity alone. Choose smooth, page or off for playhead follow.
+  Pan during playback to pause following and press RESUME to return.
+- Tame sharp consonants with De-Esser, a stereo insert with two factory
+  presets and a DIFF mode to audition what it removes.
+- Balance sung notes with LEVEL in the audio clip editor. Set the amount
+  and maximum dB change independently of TUNE.
+
+- Pinch to zoom and scroll to pan in Sampler, the arrangement, clip editors
+  and timeline minimaps. Option-pinch changes piano-roll row height. The
+  piano roll zooms in eight times further. Sampler also has − and + buttons.
+
+- Sampler’s new MAP view shows incoming hits and lets you move samples,
+  edit key and velocity ranges, and set root notes. Shift-drag to move a
+  stack of layers. Projects and presets keep your edits. On WAVE, drag
+  the blue loop grip to set the crossfade in milliseconds.
+  ROLL switches between automatic detection, piano keys and named lanes.
+  Weresax now opens with piano keys by default.
+
+- New demo song **Knuckle Run Quartet** pairs the Knuckle Bass solo with
+  Fretwire Guitar, Rhodes and Session Kit. Open `songs/knuckle_run_quartet.slab`
+  to explore the arrangement and mix.
+
+- Fretwire Guitar gains pick flex, humanize, adjustable upstrokes and
+  downstrokes, a high-G ukulele body and six electric and acoustic presets.
+  Bends now stay on the original guitar string as pitch rises. Turn up
+  PLANES for two coupled directions of string vibration on held notes.
+
+- Fretwire Bass is now Knuckle Bass. Existing songs still load.
+  Velocity can switch fingerstyle to thumb slap or pop. Pops now rattle against four modeled frets.
+  HUMANIZE adds small variations in touch, finger noise and a hint of
+  vibrato on held notes. Choose FRETLESS for continuous slides without
+  fret clicks. Try Pocket Switch and Velvet Line.
+
+- Fixed playback interruptions when one busy track made Slab restart
+  the audio device despite plenty of time left in the audio buffer.
+
+- Hammerwork Grand blends velocity-layered Kawai attacks and damper
+  recordings with its physical strings and soundboard. The pedal now
+  excites shared sympathetic strings. Six new hybrid presets join the
+  updated default. Pure Strings and older projects keep the original model.
+  Sustained chords use less CPU without shortening the ringing strings.
+
+- Sampler adds waveform zoom, zero-crossing snap, end trim, loop crossfades
+  and up to 32 keyboard slices. AUTO shows the file’s active loop.
+- Unfairlight can reverse, flip, swap or repeat segments of voice RAM.
+  Both samplers show playback cursors and include eight new After Hours
+  presets each. Existing patches default to full length, one slice,
+  zero crossfade and unmodified segment order.
+
+- Session Kit (formerly Skinwork Kit) uses recorded hits with velocity layers,
+  alternating takes and a wires-on/off snare blend. Existing projects
+  keep their note maps and controls but will sound different. Simultaneous
+  strikes now keep inactive sample readers inside the sample pool.
+
+- Rhodes E-Piano adds STAGE touch and eight Stage presets. Hard strikes
+  settle faster into the sustained tone. ORIG keeps the existing response.
+
+- Squelch 33 starts on a diode ladder with eight Warehouse presets.
+  HOT and WET keep their saved mode numbers and original sound.
+
+- FM-7.11 gains Nightshift, 20 velocity-sensitive factory voices covering
+  slap bass, tine pianos, bells, mallets, brass, harmonica, organ and pads.
+
+- FM-7.11 no longer clicks on the first note of each voice in DX7 and
+  DX7 II mode. Modern is unchanged.
+
+- Verb opens on a dense Hall. Room and Hall gain smoothly wandering delays,
+  Bloom shapes the onset in all three spaces, and Afterglow adds 12 presets.
+  Existing projects retain their original reverb.
+
+- Mog Passenger gains 16 factory presets in Wildwood. Try Walnut for stereo bass.
+
+- SM-24 gains 16 factory presets in Basalt. Try Deep Fault for K35 sweeps.
+
+- Ju-Know gains 16 factory presets in Sodium. Try Bottle Green for resonant plucks.
+
+- C-Beam 80 starts in M BOARD mode with independent oscillator starts,
+  per-board envelope timing and revised resonant filters. Older projects
+  retain CLASSIC. The 16 Nocturne patches include pressure-sensitive
+  brass, strings, keys and metallic textures.
+
+- Juniper-8 starts in IR3109 mode. Try both filter slopes and the 18
+  new Aurora presets. Restored the second oscillator on 13 factory
+  patches and adjusted Lo Brass and Lo Strings against recordings.
+  Older projects and user presets keep their Classic sound.
+
+- Profit-5 gains Halation, a bank of 40 REV 3 presets including eight
+  basses, eight plucks and five dark textures. Each includes a playing tip.
+
+- Profit-5 starts on REV 3, with fuller low notes, a more open top end,
+  independent oscillator starts and a four-pole filter that sustains
+  deep resonance. REV 3 also smooths hard sync, rounds off stacked
+  waveforms and adds more bite to audio-rate Poly-Mod. AGE varies
+  envelope timing across voices. Try the new Slow Sync Sweep factory
+  preset on a held chord. Saved patches keep their existing filter.
+
+- Fresh Mog Passenger instances start with ANALOG oscillators and the
+  SWEET ladder. Older patches keep their original circuit choices.
+
+- Prism adds two-band stereo width, a bass mono filter, optional phase
+  dispersion and slow panning, a live vectorscope and mono/side monitoring.
+  Try the four presets or open the nine-track Halation demo.
+
+- The unison panel shows each voice's pitch and pan. Pick a stack size
+  to resize the voice pool and use a wider stereo distribution. Existing
+  stacks retain their original sound, including the former WALL option.
+
+- Mog Passenger adds SPREAD for stereo oscillators within a single voice.
+  It defaults to zero so existing patches keep their sound.
+
+- Mog Passenger adds three bass presets. Try Highwater for sweeping
+  legato lines, Undercurrent for sustained low notes and Piston for
+  short, separated notes.
+
+- Mog Passenger adds Swell, a soft bass with legato glide. The Bloom
+  instrument rack layers a centered Passenger bass with two detuned
+  voices that open slowly on either side.
+
+## 0.0.25 — 2026-12-18
+
+- DS-404 adds kick impact, click length and pitch curve, snare shell
+  level, crack and pitch bend, hat noise, and tom bend time and click.
+  Try the four new kits, Studio Cut Rack for a gated backbeat, or
+  Short Fuse Arc for a layered snare on D2.
+- Racks show lane zones, gain, pan, mute and solo together. Open MACROS
+  to see named knobs and edit their destinations and ranges. Slabkit
+  now enforces the same eight-lane limit as Slab.
+- Mog Passenger adds 12 presets, including Amber Thread’s three voices
+  and Soft Current’s lighter bass. The panel groups each envelope with
+  its graph and shows oscillator ranges and waveforms by name.
+- Passenger adds ANALOG oscillator shapes, a SWEET ladder for low drive,
+  BODY saturation and velocity-sensitive filter contours. Existing
+  patches retain their original sound.
+- SM-24 Mono now offers K35, OTA and ACID on the panel, VCO1 noise and
+  eight new patches, including slow resonant bass sweeps. Existing mode
+  indices retain their original sound.
+- New Ju-Know instances and 21 factory patches use the IR3109 filter.
+  FILTER groups CUTOFF and RES with a MODE menu. CLASSIC and A are now
+  called SOFT and OPEN. Shape the attack with COLOR. Four new
+  patches cover bass, plucks, brass and pads.
+- New Chorus instances use a calibrated TONE cutoff. Older projects keep
+  their original Ju-Know filter and Chorus response.
+
+
+- Juniper-8 shows inverted and key-following envelopes. C-Beam 80 shows
+  both channels’ filter and amp envelopes. FM-7.11 highlights the current
+  stage and shows the four rate/level pairs for each operator and pitch.
+- DS-404 shows six live envelopes, including separate open and closed hats.
+- Concoction has a narrower panel, aligned oscillator controls, a pitch
+  envelope display and separate labels for built-in modulation routes.
+  Pressure and Slide are now draggable sources.
+
+- Concoction now follows tempo for all LFO divisions. Existing patches
+  using 1/16, 1/32, 1/16D, 1/8T or 1/16T previously used RATE in Hz.
+  Select HZ to keep that timing. FREE mode now aligns 1/8 to the beat too.
+
+- SM-24, Ju-Know, Profit-5, Mog Passenger and Concoction show live
+  envelope stages and levels. Filter and amp curves have separate
+  displays. SM-24 also shows filter delay and amp hold.
+
+- Skinwork Kit aligns six drum channels under a live twelve-piece MIDI map.
+
+- Verb shows four beats of input and stereo reverb alongside a selectable
+  decay estimate. Tape shows bandwidth, head bump and hiss as you edit.
+- Compressor meters now sit above the curves. Bus labels timing and filter
+  units. Multi shows crossover frequencies and meters upward compression
+  in blue.
+
+- Rotary Speaker, Phaser and Tape Echo show rotor motion, stereo sweep
+  and tape position during playback. Modal Bank shows tuning and mode
+  spacing. Sideband shows both channels in Hz. Eleven effects now take
+  less horizontal space in the bay.
+
+- The arpeggiator shows recent notes, explains the play order and marks
+  the current step on numbered pads with a symbol key.
+- More compact Chorus, Delay and Verb panels show the BBD sweep, stereo
+  echo timings and estimated decay times by frequency band.
+- **Repeat Fibonacci /8 here** cycles through 2, 3, 5, 8 and 13 eighth
+  notes from the chosen bar until the next meter change. The transport
+  now displays the meter at the playhead.
+
+- The instrument note LED now flashes on tracks 17–32 too.
+- Large note arrangements use less UI time during playback by reusing unchanged note data.
+- Smoother arrangement and mixer redraws during playback, especially in dense projects with many clips.
+- **No stuck notes when a MIDI source goes away.** Unplugging a device,
+  or quitting a program that sends MIDI, lets go of the notes it held,
+  even with other devices still connected.
+- **No stuck keys when tracks move.** A key held while a track is moved,
+  deleted, grouped, duplicated or inserted (a bounce) above it now lets go
+  when released, instead of sounding until panic.
+- **Long-held keys keep their tail.** Stopped, a key held past 30 s on a
+  track that feeds a bus or send now rings out after release instead of
+  being cut.
+- Slab and slabkit now support 64 tracks per project, including buses.
+
+## 0.0.24 — 2026-11-16
+
 - **Rhodes E-Piano barks.** The pickup is refitted to a sampled 1977
   Mark I: hard notes swing past the pickup and growl, most in the bass,
   soft ones stay round, the bell ping is as faint as the real one, and
@@ -61,6 +303,19 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 - **Rotary Speaker**, a new effect: a treble horn and a bass drum turning
   in front of two microphones. Switch SPEED between STOP, SLOW and FAST
   and the horn follows in a second while the drum takes four or five.
+- **Tune no longer roughens a voice.** A tuned voice kept a gritty,
+  bad-microphone edge in its upper harmonics; it now sounds as clean as
+  the take (harmonics-to-noise at or above the source's on speech, from
+  up to 2.6 dB below). Analysing a take for Tune takes about a third
+  longer the first time.
+- **Tune moves a voice's formants.** The tune row's new **FORM** control
+  (±12 semitones) shifts a tuned clip's resonances without changing its
+  pitch: up for a thinner, synthetic voice, down for a darker one.
+  slabkit: `audio(…, tune=…, formant=3)`.
+- Add an experimental sound-matching dataset generator with paired Slab
+  projects, correction labels, generation timing and disk-space guards,
+  plus local correction-model training, controlled ablations, auraloss-guided
+  parameter refinement and a local web app for fast blind listening labels.
 
 ## 0.0.23 — 2026-11-04
 

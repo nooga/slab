@@ -1,0 +1,1 @@
+{"slab": "preset", "schema": 1, "machine": "rhodes", "note": "Close pickup, fast hammer. Lean hard into the low middle keys.", "params": {"rd-touch": 1, "rd-tine-q": 0.59, "rd-bark": 0.31, "rd-bark-decay": 0.17, "rd-bar-q": 0.42, "rd-bar-detune": 0, "rd-pickup-drive": 0.83, "rd-voicing": 0.11, "rd-warmth": 0.94, "rd-damper": 0.84, "rd-level": 0.255}}

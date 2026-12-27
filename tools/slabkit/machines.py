@@ -44,6 +44,9 @@ class Param:
                 value = int(value)
             if isinstance(value, str):
                 labels = [o.upper() for o in self.options]
+                if self.id == "jn-model" and labels[:2] == ["SOFT", "OPEN"]:
+                    # Accept the original mode names in existing scripts.
+                    value = {"CLASSIC": "SOFT", "A": "OPEN"}.get(value.upper(), value)
                 if value.upper() not in labels:
                     raise SlabError(f"{where}: {self.id} has options {self.options}, not {value!r}")
                 return labels.index(value.upper())
@@ -87,6 +90,10 @@ class Machine:
     @property
     def mono(self):
         return self.voices == 1
+
+    def initial_params(self):
+        """Write new circuit choices explicitly. Missing keys recall legacy audio."""
+        return {key: self.params[key].default for key in ("jn-model", "chorus-lpf", "cr-vco", "cr-ladder", "p5-ftype", "jp-model", "cb-board", "verb-dens", "verb-algo", "gp-body", "gp-symp") if key in self.params}
 
     def resolve(self, key):
         """Map a kwarg-style name to a param id: exact id, underscores as

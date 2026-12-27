@@ -6,9 +6,8 @@
     MG + filter EG -> VCO1 + VCO2 + noise -> mixer -> series HPF
       -> LPF [ms20_lpf.fy, 4x, dec4] -> VCA -> DC block -> out
 
-  The mixer is clean: a quiet sum [0.62 per unit level, the level the
-  LPF was voiced at].  The grit belongs to the LPF's input stage, which
-  subtracts its clipped feedback from the hot input; clipping two detuned
+  The mixer is clean: a quiet sum [0.36 K35, 0.40 OTA, 0.62 for the old
+  and ACID paths]. The filter stages supply the grit. Clipping two detuned
   saws in the mixer first only made intermodulation mud on low notes.
 
   The oscillators free-run - a note never resets their phase - and the
@@ -18,8 +17,7 @@
   AGE is the analog layer, backported from Profit-5: the VCOs wander on
   a slow drift, mostly together [one board, one temperature], the cutoff
   wanders, each saw bows toward the capacitor ramp [vco.fy], the mix
-  goes through a coupling cap that sags pulse tops, the filter EG bleeds
-  into the audio, and the LPF's feedback diodes mismatch [a lopsided
+  goes through a coupling cap that sags pulse tops, the filter EG bleed is off, and the LPF's feedback diodes mismatch [a lopsided
   clip].  A -86 dB noise floor sits under it all.  The LPF is fed through
   a real 4x upsampler: holding each sample across the substeps sent its
   images into the hot input stage, which folded them back as grit that
@@ -99,7 +97,7 @@ ustruct: Ms20VoiceParams
   f64 pulse-width
   f64 vco-octave       ( VCO1 octave/SCALE frequency multiplier - switch )
   f64 vco2-octave      ( VCO2 octave/SCALE frequency multiplier - switch )
-  f64 vco1-wave        ( VCO1 waveform index 0=tri 1=saw 2=pulse - switch )
+  f64 vco1-wave        ( VCO1 waveform index 0=tri 1=saw 2=pulse 3=noise - switch )
   f64 vco2-wave        ( VCO2 waveform index 0=saw 1=square 2=pulse - switch )
   f64 noise-level      ( white-noise amount mixed into the VCO sum )
   f64 hpf-cutoff       ( series HPF cutoff Hz )
@@ -131,6 +129,8 @@ ustruct: Ms20VoiceParams
   f64 bleed
   f64 dro-a
   f64 bay-on           ( 1 when a cord is in )
+  f64 model            ( file index, resolved into lpf-mode at block rate )
+  f64 env-zero  f64 mix-g  f64 dc-a  f64 vca-drive
   f64 bay-hpf          ( 1 when a cord reaches HPF CUT )
 ;
 
@@ -219,12 +219,15 @@ dsp: v-noise-raw | state:Ms20VoiceState -- y |
   state.noise-rng rand-next  dup -> state.noise-rng  2.0 f* 1.0 f-
 ;
 
-( VCO1*lvl + VCO2*lvl + noise*lvl at 0.62 per unit: clean. )
+( VCO1*lvl + VCO2*lvl + noise*lvl at the circuit's input level. )
 dsp: v-osc-mix | state:Ms20VoiceState params:Ms20VoiceParams pmod1 pmod2 pw -- y |
-  state params pmod1 pw v-vco1  dup state.jk& 11.0 f!i  params.saw-level f*
+  ( One random draw per sample, also shared by the independent noise fader. )
+  state v-noise-raw | noise |
+  params.vco1-wave 2.5 f< state params pmod1 pw v-vco1 noise select
+  dup state.jk& 11.0 f!i  params.saw-level f*
   state params pmod2 pw v-vco2  dup state.jk& 12.0 f!i  params.pulse-level f*  f+
-  state v-noise-raw  params.noise-level f*  f+
-  0.62 f*
+  noise params.noise-level f*  f+
+  params.mix-g f*
 ;
 
 ( phase skew -- bipolar : variable-slope LFO shape. skew picks the peak
@@ -342,7 +345,8 @@ dsp: k-ms20-voice-sample | io ctx state:Ms20VoiceState params:Ms20VoiceParams --
   ( the noise floor reads the rng after the mixer's noise moved it )
   fenv params.bleed f*  state.noise-rng 2.0 f* 1.0 f- 0.0001 f*  din f+ | bl nf |
   ( cutoff in octaves, like control voltage: base * 2^[env + MG] )
-  fenv params.env-amount f*  mg params.mg-cutoff f*  f+
+  ( The normalled filter EG is relative to sustain on K35 and OTA. )
+  fenv params.env-zero f- params.env-amount f*  mg params.mg-cutoff f*  f+
   state.drc& params.cut-drift-c drift-step  params.age-amt 0.07 f* f*  f+
   dlc f+  exp2  params.cutoff f* | hz |
   hz -> state.cut-hz
@@ -374,11 +378,14 @@ dsp: k-ms20-voice-sample | io ctx state:Ms20VoiceState params:Ms20VoiceParams --
       state params x2 g v-sk-sub
       state params x3 g v-sk-sub
     dec4 ]  ifte | y |
-  ( VCA: envelope, velocity, level; then a ~20 Hz DC block )
+  ( VCA: envelope, velocity, level; then the output coupling cap )
   1.0 dvca f+ 0.0 fmax  params.level f* | lv |
   lv -> state.vca-v
-  y aenv f*  state.vel f*  lv f*  1.78 f* | v |
-  v state.dc-prev-x f-  state.dc-prev-y 0.9974 f*  f+ | o |
+  ( Current-limited output after the envelope. Keep LEVEL a trim. )
+  y aenv f* | amp |
+  amp 1.0 amp amp f* params.vca-drive f* f+ fsqrt f/
+  state.vel f* lv f* 1.78 f* | v |
+  v state.dc-prev-x f-  state.dc-prev-y params.dc-a f*  f+ | o |
   v -> state.dc-prev-x
   o -> state.dc-prev-y
   o state.jk& 13.0 f!i

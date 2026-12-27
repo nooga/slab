@@ -26,6 +26,8 @@ pub const NoteSnap = struct {
     length_beats: f64,
     pitch: u8,
     velocity: u8,
+    chance: u8 = 100,
+    chance_link: bool = false,
     /// Pitch bend points in `expr_points` (beats from the note's start,
     /// semitones), docs/22 §Note expression.
     expr_count: u8 = 0,
@@ -47,6 +49,8 @@ pub const NoteSnap = struct {
 };
 
 pub const ClipHeader = struct {
+    /// Producer-side change detection only. Never serialized.
+    revision: u64 = 0,
     start_beat: f64,
     length_beats: f64,
     notes_start: u32,
@@ -98,8 +102,18 @@ pub const AudioClipSnap = struct {
     smear_size: u8 = 1,
     /// Tuned (docs/30 §Tune): the source's pitch (the pool's, read-only
     /// once found) and the clip's settings. Null plays it as it is.
+    edit_start: u16 = 0,
+    edit_count: u16 = 0,
     tuning: ?*const tune.Tuning = null,
+    levels: []const @import("vocal.zig").Frame = &.{},
+
     tune: tune.Settings = .{},
+    level: @import("vocal.zig").Settings = .{},
+
+    pub fn levelGain(self: *const AudioClipSnap, pos: f64) f32 {
+        if (self.levels.len == 0) return 1;
+        return @import("vocal.zig").gain(self.levels, pos / self.source_rate, self.level);
+    }
 };
 
 /// A lane resolved for the audio thread: the target machine slot and its
@@ -224,6 +238,8 @@ pub const TrackSnapshot = struct {
     auto_point_count: u32 = 0,
     expr_points: [MAX_EXPR_POINTS_PER_TRACK]automation.Point = undefined,
     expr_point_count: u32 = 0,
+    tune_edits: [4096]tune.Edit = undefined,
+    tune_edit_count: u16 = 0,
     warp_points: [MAX_WARP_POINTS_PER_TRACK]warp.Marker = undefined,
     warp_point_count: u32 = 0,
     /// The track's stretchers (MIX), when it has warped clips that need

@@ -42,7 +42,7 @@
   Backported from Profit-5, on AGE: each saw bows toward the capacitor
   ramp [vco.fy], the mix passes a 10 Hz coupling cap before the ladder,
   the filter contour bleeds into the audio [the Minimoog's thump], the
-  ladder's loop saturates lopsided [moog-step-aged], and a -86 dB noise floor sits under it.  FEEDBACK is
+  ladder's loop saturates lopsided [moog-step-biased], and a -86 dB noise floor sits under it.  FEEDBACK is
   the Model D trick: the VCA output patched back into the mixer; past
   ~0.8 the loop has gain in the band and the voice growls. )
 
@@ -59,6 +59,7 @@ include "../08-analog/analog.fy"
 
 ustruct: CreamState
   f64 ph1  f64 ph2  f64 ph3
+  f64 out1 f64 out2 f64 out3
   f64 sub-count    ( OSC 1 cycles counted for the SUB, 0 .. 1/sub-oct - 1 )
   f64 vel
   f64 oct          ( current pitch, log2 Hz - glides toward target-oct )
@@ -73,6 +74,8 @@ ustruct: CreamState
   Dec4 dec
   Drift dr1  Drift dr2  Drift dr3  Drift drc
   f64 dro-x  f64 dro-y   ( the mix's coupling cap, at 4x )
+  MoogLadder side-lad  Dec4 side-dec
+  f64 side-lp1  f64 side-lp2
   f64 y-prev             ( VCA output, for FEEDBACK )
 ;
 
@@ -107,6 +110,10 @@ ustruct: CreamParams
   f64 lfo-pitch                           ( LFO -> pitch, semitones )
   f64 lfo-cut                             ( LFO -> cutoff, octaves )
   f64 fbk                                 ( FEEDBACK 0..1: VCA out -> mixer )
+  f64 body                                ( blend in the biased mixer and output stage )
+  f64 vel-depth                           ( velocity sensitivity of the filter contour )
+  f64 analog                              ( 0 classic, 1 analog for all VCOs )
+  f64 sweet                               ( 0 standard, 1 sweet ladder )
   ( derived by cream-block-prepare )
   f64 inv-sr
   f64 inv-osr
@@ -114,12 +121,15 @@ ustruct: CreamParams
   f64 glide-c
   f64 ratio2 f64 ratio3                   ( detune + AGE spread, as ratios )
   f64 drive-g
+  f64 post-g
   f64 lad-in                              ( mix -> ladder input: drive-g / 8 )
   f64 lad-out                             ( ladder makeup at this drive )
   f64 drift-c
   f64 cut-drift-c
   f64 comp                                ( bass compensation: 0.5 or 0 )
+  f64 pre-comp f64 pair-bias f64 resonance
   f64 mix-a f64 mix-b f64 mix-c f64 mix-d f64 mix-e   ( pole-mix taps )
+  f64 rise f64 fall
   f64 curve1 f64 curve2 f64 curve3        ( saw bows, from AGE )
   f64 dro-a
   f64 bleed
@@ -127,13 +137,18 @@ ustruct: CreamParams
   f64 lp-off f64 lp-toff f64 lp-slope f64 lp-hpa   ( the aged ladder loop )
   EnvRcCoefs f-co
   EnvRcCoefs a-co
+  f64 width  f64 side-coef
 ;
 
 ( ctx state params -- )
 dsp: cream-block-prepare | ctx:Ctx state params:CreamParams -- |
   ctx.inv-sr -> params.inv-sr
+  1.0 -753.98223686 ctx.inv-sr f* exp f- -> params.side-coef
   ctx.sr 4.0 f* | osr |
   osr -> params.osr
+  ( One-pole slew coefficients at 14 and 11 kHz, evaluated at 4x. )
+  1.0 -126907.0 osr f/ exp2 f- -> params.rise
+  1.0 -99714.0 osr f/ exp2 f- -> params.fall
   1.0 osr f/ -> params.inv-osr
   ( one-pole in the pitch domain: ~3 time constants over GLIDE )
   params.glide 0.001  1.0
@@ -151,10 +166,23 @@ dsp: cream-block-prepare | ctx:Ctx state params:CreamParams -- |
   a -> params.lad-in
   ( 1 / the ladder's large-signal gain, ~0.62 tanh[a / 0.62]; held from
     DRIVE 0.25 down, where the output just gets quieter )
-  0.5  a 0.125 fmax 1.6129032258064515 f* tanh 0.62 f*  f/ -> params.lad-out
+  0.5  a 0.125 fmax 1.6129032258064515 f* tanh 0.62 f*  f/ | makeup |
+  makeup -> params.lad-out
+  0.76 makeup f/ -> params.post-g
   0.35 ctx.inv-sr drift-coef -> params.drift-c
   0.15 ctx.inv-sr drift-coef -> params.cut-drift-c
-  params.bass-comp 0.5 f* -> params.comp
+  ( SWEET leaves hot drive and self-oscillation alone. At low drive,
+    soften the middle of EMPH and move part of BASS after the ladder.
+    The input pair gets a small offset, independent of AGE in the loop. )
+  0.65 params.drive f- 2.5 f* 0.0 1.0 fclamp
+  1.0 params.emphasis f- 5.0 f* 0.0 1.0 fclamp f*
+  params.sweet f* | sweet |
+  sweet 0.24 f* -> params.pair-bias
+  params.emphasis 1.0 params.emphasis f- params.emphasis f* 0.46 f* sweet f* f-
+    -> params.resonance
+  params.bass-comp 0.5 f* | comp |
+  comp -> params.comp
+  comp 1.0 sweet 0.47 f* f- f* -> params.pre-comp
   ( pole-mix taps for MODE )
   params.flt-mode | m |
   m 2.5  0.0 1.0  fsel-lt -> params.mix-a
@@ -220,22 +248,31 @@ dsp: cream-note-off | ctx state:CreamState params:CreamParams -- |
   state.a-env& params.a-co& env-rc-release
 ;
 
-( wave phase dt curve -- y : 0 tri 1 saw 2 square 3 wide 4 narrow
-  pulse; curve bows the saw. )
-dsp: cr-wave | w ph dt cv -- y |
-  ( a switch: only the chosen wave is computed )
+( Per-core trim skews the fold point, ramp bow and comparator threshold.
+  Zero trim preserves the original waveforms, including AGE on saws. )
+dsp: cr-wave | w ph dt cv trim -- y |
   w 0.5 f<
-  [ ph tri-raw ]
+  [ trim 0.0 f>
+    [ ph 1.0 ph f- f* trim f* 0.16 f* ph f+ tri-raw | x |
+      1.0 x x f* f-  x 0.24 f* 0.065 f+ f* x f+ ]
+    [ ph tri-raw ] ifte ]
   [ w 1.5 f<
-    [ ph dt cv vco-saw ]
-    [ w 2.5  0.5  w 3.5  0.7  0.88  fsel-lt  fsel-lt | width |
-      ph dt width pulse-polyblep ]  ifte ]  ifte
+    [ ph dt cv 0.32 trim f* f+ vco-saw ]
+    [ w 2.5 0.5 w 3.5 0.7 0.88 fsel-lt fsel-lt | width |
+      ph dt width trim 0.018 f* f- pulse-polyblep ] ifte ] ifte
+;
+
+( Finite, unequal rise and fall times at the oversampled rate. )
+dsp: cr-buffer | x prev params:CreamParams -- y |
+  params.analog 0.5 f>
+  [ x prev f-  prev x params.rise params.fall fsel-lt f* prev f+ ]
+  [ x ] ifte
 ;
 
 ( one 4x substep: OSC 1 leads; OSC 2 restarts when OSC 1 wraps if SYNC
   is on; OSC 3 as SUB restarts on every 1/sub-oct-th wrap of OSC 1, i.e.
   it follows OSC 1's phase exactly. )
-dsp: cr-sub | state:CreamState params:CreamParams dt1 dt2 dt3 nz g k fbx extra -- y |
+dsp: cr-sub | state:CreamState params:CreamParams dt1 dt2 dt3 nz g k pre post fbx extra -- y |
   state.ph1 dt1 f+ | q1 |
   q1 wrap01 | p1 |
   p1 -> state.ph1
@@ -255,25 +292,55 @@ dsp: cr-sub | state:CreamState params:CreamParams dt1 dt2 dt3 nz g k fbx extra -
   state.ph3 dt3 phase-advance01 | p3free |
   params.osc3-mode 0.5 f<  c2 p1 f+ params.sub-oct f*  p3free  select | p3 |
   p3 -> state.ph3
-  params.wave1 p1 dt1 params.curve1 cr-wave params.lvl1 f*
-  params.wave2 p2 dt2 params.curve2 cr-wave params.lvl2 f* f+
+  params.wave1 p1 dt1 params.curve1 params.analog cr-wave
+    state.out1 params cr-buffer | o1 |
+  params.wave2 p2 dt2 params.curve2 params.analog 0.74 f* cr-wave
+    state.out2 params cr-buffer | o2 |
   params.osc3-mode 0.5 f<
-    [ p3 dt3 0.5 pulse-polyblep ]  [ params.wave3 p3 dt3 params.curve3 cr-wave ]  ifte
-    params.lvl3 f* f+
+    [ p3 dt3 0.5 pulse-polyblep ] [ params.wave3 p3 dt3 params.curve3 params.analog 0.87 f* cr-wave ] ifte
+    state.out3 params cr-buffer | o3 |
+  o1 -> state.out1
+  o2 -> state.out2
+  o3 -> state.out3
+  o1 params.lvl1 f* o2 params.lvl2 f* f+ o3 params.lvl3 f* f+
   nz params.noise f* f+
-  fbx f+ | m |
+  fbx f+ | raw |
+  ( A biased mixer before the coupling capacitor. Subtract the idle
+    current with tanh[0.22]. DRIVE still sets ladder input. )
+  params.body 0.0 f>
+  [ raw 0.82 f* 0.22 f+ tanh-fast 0.216518061493029 f- 1.38 f*
+    raw f- params.body f* raw f+ ]
+  [ raw ] ifte | m |
   ( the coupling cap, then the bleed and noise floor )
   m state.dro-x state.dro-y params.dro-a droop-hp | md |
   m -> state.dro-x
   md -> state.dro-y
   md extra f+
-  params.lad-in f*  k params.comp f* 1.0 f+ f* | x |
-  state.lad& x g k  params.lp-off params.lp-toff params.lp-slope params.lp-hpa  moog-step-aged drop
-  state.lad&  params.mix-a params.mix-b params.mix-c params.mix-d params.mix-e  moog-mix
+  params.lad-in f* pre f* | x |
+  state.lad& x g k  params.lp-off params.lp-toff params.lp-slope params.lp-hpa params.pair-bias moog-step-biased drop
+  state.lad&  params.mix-a params.mix-b params.mix-c params.mix-d params.mix-e  moog-mix post f* | out |
+  ( A second softer knee after the ladder, still at 4x. Reference the
+    knee to the level after gain compensation so DRIVE can change the ladder separately. )
+  params.body 0.0 f>
+  [ out params.lad-out f* 1.65 f* tanh-fast params.post-g f*
+    out f- params.body f* out f+ ]
+  [ out ] ifte
+;
+
+( Stereo difference at 4x. Keep OSC 1, locked SUB and the feedback loop
+  centered. Follow the main filter taps but limit side resonance below
+  self-oscillation so a silent oscillator pair cannot sing on its own. )
+dsp: cr-side-step | state:CreamState params:CreamParams g k pre post -- side |
+  params.width 0.0 f>
+  [ state.out2 params.lvl2 f* state.out3 params.lvl3 f* params.osc3-mode f* f-
+    params.lad-in f* pre f* | x |
+    state.side-lad& x g k 3.4 fmin moog-step drop
+    state.side-lad& params.mix-a params.mix-b params.mix-c params.mix-d params.mix-e moog-mix post f* ]
+  [ 0.0 ] ifte
 ;
 
 ( io ctx state params -- : one output sample. )
-dsp: k-cream-voice | io ctx state:CreamState params:CreamParams -- |
+dsp: k-cream-voice | io:Io ctx state:CreamState params:CreamParams -- |
   ( LFO: TRI SQR SAW S&H, bipolar )
   state.lfo-ph params.lfo-rate params.inv-sr f* f+ | lq |
   lq wrap01 | lp |
@@ -305,21 +372,29 @@ dsp: k-cream-voice | io ctx state:CreamState params:CreamParams -- |
     fenv params.env-osc2 f* 0.08333333333333333 f* exp2 f* | dt2 |
   params.osc3-mode 0.5  dt1 params.sub-oct f*  base params.range3 f* params.ratio3 f* d3 f*  fsel-lt | dt3 |
   ( cutoff in octaves: contour, keyboard from middle C, drift )
-  fenv params.contour f*
+  ( Velocity scales only the filter contour, preserving full depth at 127. )
+  fenv params.contour f*  1.0 1.0 state.vel f- params.vel-depth f* f- f*
   oct 8.031359713524661 f-  params.kbd f*  f+
   state.drc& params.cut-drift-c drift-step  params.age-amt 0.07 f* f*  f+
   lfo params.lfo-cut f*  f+
   exp2 params.cutoff f*
-  params.osr params.emphasis moog-coeffs | g k |
+  params.osr params.resonance moog-coeffs | g k |
+  ( Preserve the total small-signal gain as k changes with cutoff. )
+  k params.pre-comp f* 1.0 f+ | pre |
+  k params.comp f* 1.0 f+ pre f/ | post |
   ( one noise sample, held across the substeps )
   state.noise-rng& rand-b | nz |
   state.y-prev params.fb-g f* | fbx |
   fenv params.bleed f*  nz 0.0001 f* f+ | extra |
   state.dec&
-    state params dt1 dt2 dt3 nz g k fbx extra cr-sub
-    state params dt1 dt2 dt3 nz g k fbx extra cr-sub
-    state params dt1 dt2 dt3 nz g k fbx extra cr-sub
-    state params dt1 dt2 dt3 nz g k fbx extra cr-sub
+    state params dt1 dt2 dt3 nz g k pre post fbx extra cr-sub
+    state params g k pre post cr-side-step | s0 |
+    state params dt1 dt2 dt3 nz g k pre post fbx extra cr-sub
+    state params g k pre post cr-side-step | s1 |
+    state params dt1 dt2 dt3 nz g k pre post fbx extra cr-sub
+    state params g k pre post cr-side-step | s2 |
+    state params dt1 dt2 dt3 nz g k pre post fbx extra cr-sub
+    state params g k pre post cr-side-step | s3 |
   dec4  params.lad-out f* | y |
   y aenv f* -> state.y-prev
   ( VCA, velocity a gentle 6 dB, then a ~10 Hz DC block )
@@ -327,5 +402,13 @@ dsp: k-cream-voice | io ctx state:CreamState params:CreamParams -- |
   x state.dc-x f-  state.dc-y 0.9987 f*  f+ | o |
   x -> state.dc-x
   o -> state.dc-y
-  io f@64 o f+ io f!64
+  ( Two 120 Hz high passes keep the bottom of the note near center. )
+  state.side-dec& s0 s1 s2 s3 dec4 params.lad-out f* | raw |
+  raw state.side-lp1 f- | hi |
+  state.side-lp1 hi params.side-coef f* f+ -> state.side-lp1
+  hi state.side-lp2 f- | band |
+  state.side-lp2 band params.side-coef f* f+ -> state.side-lp2
+  band params.width f* aenv f* 0.5 state.vel 0.5 f* f+ f* params.level f* 2.0 f* | side |
+  io.out-l o side f+ f+ -> io.out-l
+  io.out-r o side f- f+ -> io.out-r
 ;

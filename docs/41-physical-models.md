@@ -1,14 +1,11 @@
-# 41 — Physical models: Hammerwork Grand, Skinwork Kit, Fretwire bodies
+# 41 — Physical models and Session Kit
 
-Two machines synthesize their sound by simulating the instrument's
-mechanics, sample by sample:
+Hammerwork Grand simulates felt hammers striking stiff strings coupled
+to a soundboard through a moving bridge. Its default voice blends a
+recorded attack with those strings. Session Kit now uses recorded
+strikes and has its own playback section below.
 
-- `grand` (**Hammerwork Grand**) is a piano: per key, felt hammers strike
-  stiff strings that drive a soundboard through a moving bridge.
-- `kit` (**Skinwork Kit**) is a drum kit: sticks and beaters strike
-  membranes and cymbals.
-
-Fretwire's bass and guitar (`bass`, `guitar`) build the instrument around
+Knuckle Bass and Fretwire Guitar (`bass`, `guitar`) build the instrument around
 their waveguide strings the same way: pickups, wiring and a body every
 string shares (§Fretwire: pickups, wiring and bodies).
 
@@ -19,7 +16,7 @@ They share a small layer of physical-modeling kernels,
 **Clean-room.** Everything here comes from the published literature
 cited inline and from measurements of CC0 recordings. Nothing comes from
 another physical-modeling codebase or its data. The scale curves,
-hammer and kit constants are literature values or our own estimates, and
+hammer constants are literature values or our own estimates, and
 each is marked below.
 
 Code:
@@ -31,7 +28,7 @@ Code:
 - `kernels/06-voices/kit.fy` and `machines/kit/`: the kit.
 - `kernels/06-voices/string.fy` (the strings and pickups),
   `kernels/06-voices/string_body.fy` (bridge, body, wiring, open strings)
-  and `machines/bass/`, `machines/guitar/`: Fretwire.
+  and `machines/bass/`, `machines/guitar/`: Knuckle Bass and Fretwire Guitar.
 
 ## The building blocks (`kernels/10-physical`)
 
@@ -48,8 +45,7 @@ multiplies and adds. The words take physical units (metres, newtons,
 kilograms), so a striker's character comes from its mass and felt law,
 not from a filter.
 
-Other techniques the two voices use, each a candidate for its own kernel
-once a third machine needs it:
+Other techniques used by the piano
 
 - **Moving-bridge coupling.** A modal string whose end is shaken feels
   `−c_n b̈` with `c_n = 2(−1)^(n+1)/(nπ)`, and pushes on the bridge with
@@ -58,22 +54,45 @@ once a third machine needs it:
 - **Resistive dense-mode board.** Above its first modes a board acts like
   a resistance at the bridge (an infinite plate's mobility `1/(8√(D m''))`,
   Cremer). It is high-passed so the board stays stiff at low frequency.
-- **First-order tension modulation.** Each mode's step rotation is bent
-  by the head's strain energy. The step stays a rotation, so it stays
-  stable, where an explicit stiffness force diverges on the upper modes
-  (Berger's approximation; Bilbao 2009 ch. 13).
-- **Bounded cubic mode coupling.** One shared coordinate carries a
-  quartic potential, so the coupling only moves energy between modes.
-  Its stiffness is capped so the explicit step stays stable.
-- **Diffuse-field energy store.** The modes too dense to simulate are one
-  energy reservoir radiated as band noise: statistical energy analysis
-  (Lyon 1975). In the kit it is fed by the strike, not by the ringing
-  modes (see below).
-- **Lumped collision rattle.** A mass on a spring that collides with a
-  body through `contact-solve`. Its collision force, times noise, drives a
-  wide resonant bank. This is the snare wires.
 
 ## Hammerwork Grand
+
+### Hybrid voice
+
+The default voice uses the opening of each note from the bundled CC0
+[VCSL Kawai grand](../machines/sampler/assets/vcsl/grand-piano.sfz).
+The strings, hammer and soundboard run from the first sample. BODY
+sets the recorded contribution at note-on. It fades smoothly over the
+last 70% of the window, leaving the model to sustain the note. With
+BODY engaged, the outer registers have extra string loss to keep the
+handoff from swelling. If the keymap is absent the strings play alone.
+
+The keymap contains 144 sustain and 84 release regions. Each file
+contributes at most 49,152 native frames (1.11 s at 44.1 kHz). The
+sample pool is below 90 MB per instance, shared across all 16 voices.
+The pool loads even on the pure model, so switching sounds needs no
+disk I/O on the audio thread.
+
+HARD and FELT influence the hammer and the selection of adjacent
+velocity layers. The transition spans 32 velocity steps. At note-on,
+96 points from the first 175 ms estimate the layers’ relative energy
+and correlation. The engine corrects the blend toward the interpolated
+level in dB, with limited correction for near cancellation. FELT also
+rolls off the recorded top end.
+
+ACTION mixes in the recorded damper sound. It waits for the pedal to
+let the damper touch the string, even when note-off came earlier. The
+undamped top keys skip this step. SYMP drives 36 shared resonators
+(C3–B5) from the dry piano as the pedal lifts. Closing the pedal
+shortens their decay. This is one-way coupling. The resonators feed
+the stereo output and cannot excite the hammer model.
+
+Saved projects and presets missing BODY or SYMP recall zero for each
+missing control. Select `pure-strings` for the original voice. Try
+`paper-moon` for close felt, `blue-note` for an ensemble or
+`after-rain` to hear a chord bloom under the pedal.
+
+### String and board model
 
 Per voice (one key), from `piano.fy`:
 
@@ -89,7 +108,7 @@ Per voice (one key), from `piano.fy`:
 | output | Board acceleration seen from two microphone points. The dense-mode part pans by key (bass left, treble right). |
 | dampers | A released key adds decay to each mode by how far the damper point (strike + 3 %) moves in it. RELEASE sets the fundamental's T60. Keys above E7 (MIDI 88) have no damper. PEDAL lifts all dampers live, for held and released notes, re-blended every 32 samples. |
 
-**Measured against the CC0 VCSL Kawai grand** (`v3` layer against
+**Original model measured against the CC0 VCSL Kawai grand** (`v3` layer against
 velocity 0.7, partials relative to the fundamental over 0.05–0.35 s,
 analysis scripts kept in the session scratch):
 
@@ -104,120 +123,78 @@ Velocity runs from a 550 Hz centroid at velocity 0.1 to 2.2 kHz at 1.0,
 over 26 dB of level. Against the Kawai, the model's C4 is brighter in its
 2nd to 4th partials and decays about half as long.
 
-**Cost** (ReleaseFast): about 200 ns per ringing voice, 735 ns for the
-bench chord. The render word has more stores than lane mode can stash,
-so the 16 voices render scalar ("renders without NEON lanes"). Note-on is
-a `call:` composition of seven stages, each under the compiler's
-pending-store limit.
+### Hybrid measurements
 
-**Not modeled:** sympathetic resonance between keys (each voice has its
-own board), the duplex scale, longitudinal "phantom" partials, the
-second polarization, and key and pedal noise.
+The bridge force accumulates in the original order, with a store every
+eight modes to reduce register pressure in the unrolled fy kernel. Once
+the hammer rebounds, the voice skips the hammer terms and absent unison
+strings. When the 33rd main mode is already above the frequency limit,
+the remaining main modes have zero coupling and can also be skipped.
+These decisions use the key model, with no amplitude threshold on tails.
 
-## Skinwork Kit
+In a seven-preset live showcase at 48 kHz with 256-frame buffers on an
+M1 Pro, average callback load fell from 17.5% to 12.4% after these changes.
+Both passes used the same worker watchdog settings. The five bench cases
+and the showcase bounce matched the previous hybrid engine exactly.
 
-Twelve voices, `note-pitch`, on the GM map. Notes outside 35–59 fold
-into it by octave.
+For velocity 78 on C2, RMS from 1.875–2.5 s relative to the first
+250 ms measured −18.5 dB for the hybrid, −8.4 dB for the original
+model and −18.2 dB for the Kawai through Sampler with velocity gain
+disabled. The comparison shares the attack source. The sustained
+portion is modelled, and its beating and decay still vary from the
+recording, particularly in the treble.
 
-| note | piece | body | striker |
-|---|---|---|---|
-| 35, 36 | kick | membrane, 52 Hz, a 0.229 m head | felt beater, 35 g, p 2.3 |
-| 37, 39 | side stick | snare head struck at the rim, light wires | stick across the rim |
-| 38, 40 | snare | membrane, 185 Hz, 0.17 m, with wires | hickory stick, 12 g, Hertz p 1.5 |
-| 41, 43 | floor tom | membrane, 82 Hz | stick |
-| 45, 47 | mid tom | membrane, 118 Hz | stick |
-| 48, 50 | high tom | membrane, 165 Hz | stick |
-| 42 / 44 / 46 | closed / pedal / open hat | plate, 420 Hz | stick; closed and pedal choke open |
-| 49, 52, 55, 57 | crash | plate, 190 Hz | stick |
-| 51, 59 | ride | plate, 240 Hz | stick |
-| 53 | ride bell | plate, 560 Hz | stick |
+The duplex scale, longitudinal partials, second polarization and
+pedal mechanism noise remain outside the model.
 
-The lower note of each tom pair, and the second kick, sit a little lower
-(×0.86). Every size, mass, tuning and T60 is an estimate of a typical kit
-[G].
+## Session Kit
 
-- **Heads** use the Bessel ratios, compressed slightly (ratio^0.94) as
-  air loading does to a real drum. They are struck at a radius where
-  `J_m(j_mn r)` sets each mode's drive. A head's overtones die faster
-  than its fundamental, `σ = σ_a (f/f0)^g`: g is 1.6 for the damped kick,
-  1.3 for toms, 1 for the snare. (Until 2026-11-11 the loss was
-  `s0 + s1 f²` through T60s at f0 and 3 kHz, which left every overtone
-  under 1 kHz ringing as long as the fundamental: drums like timpani.)
-- **Tension modulation.** The gain is `G = 150/c²` per ply (c is the
-  head's wave speed). That follows from the Mylar's elastic stiffness
-  against its tension: at 1 mm of excursion a snare head runs 2–3 %
-  sharp. GLIDE scales it.
-- **Strikers.** A hickory stick is a Hertz contact, `K = 4/3 E* √R`:
-  4.4e8 on Mylar, 1.2e9 on bronze. The kick beater is felt. The stick's
-  impact force, high-passed twice at about 1 kHz, adds the click. The
-  kick's beater slap is a 15 ms burst of noise above 1.5 kHz, about
-  30 dB under the body.
-- **Snare wires.** A 4 g lumped mass on a 100 Hz spring, resting a hair
-  under the head center. WIRES sets the gap. Collisions drive eight wide
-  buzz modes from 2.1 kHz up, and the strands go on shaking after a
-  collision (T60 0.2 s × the snare's DECAY), which is the snare's tail:
-  the level of the last collision, decaying, drives the buzz modes with
-  noise and adds plain noise between them.
-- **Fitted to recordings (2026-11-11).** The kit is tuned against the
-  VCSL library's real suspended cymbal, hi-hat, snare (wires on and off)
-  and toms, by comparing band levels over time (five bands, six windows
-  to 3.5 s, relative to the peak). What that showed, against the
-  guesses before it: a cymbal's spectrum is flat per Hz from 150 Hz to
-  20 kHz at the hit; its lows ring for many seconds while the top falls
-  20 dB in 300 ms (`σ = s0 + s1 f²`, T60 8–12 s at the lowest mode,
-  1.4–1.8 s at 8 kHz); a hi-hat decays at nearly one rate across the
-  band (0.6 s closed, 3 s open); a snare's wires hold the 1–8 kHz band
-  for about 100 ms, 18 dB under the body; a tom's overtone band is as
-  loud as its fundamental at the hit.
-- **Stick on a head.** The 40 modes kept are too few to carry the local
-  give of a membrane under a stick, so with the Hertz stiffness the
-  stick left in two samples and chattered: a full-height click and a
-  body ten times quieter. That compliance is now in the contact
-  (K = 10^6.3–6.5 for toms and snare), which lasts about a millisecond.
-- **Cymbals (since 2026-11-11).** Three plates, hats, crash and ride,
-  live in the machine's shared region and persist between hits: a second
-  hit adds to a plate that is still ringing, and closing the hats is
-  damping written onto the same plate, which is the choke. Each is 160
-  modes at constant density from its lowest mode (380, 170, 230 Hz) to
-  13.5–15 kHz, each mode placed at random in its own cell, as exact
-  rotations with loss `σ = s0 + s1 f²` through T60s at the lowest
-  mode and at 8 kHz. A hit is a raised-cosine force pulse, two samples
-  at full velocity and up to 0.1 ms longer when soft (STICK scales it),
-  so the attack is flat to 20 kHz. Modes run to 19 kHz; those above
-  8 kHz stay off the springs, because near Nyquist the explicit kick
-  resonates with the step and gains energy. The
-  nonlinearity is four springs per plate: mode i hangs on spring
-  i mod 4, a spring's coordinate is `u = Σ a_i q_i` and its force
-  `g(u) = G u0 x²(β + x)/(1 + x²)`, `x = u/u0`. It is quadratic then
-  cubic, as a shallow shell's is, has a potential (so it only moves
-  energy between modes) and a bounded slope (so the explicit kick is
-  stable; G = 30 at 48 kHz, 60 is not). The products of the low modes
-  drive the high ones: a hard crash's top octave rises about 6 dB over
-  the first 20–100 ms, a soft one's less. BLOOM scales G, and past 1
-  lowers u0. This reduced coupling stands in for the von Kármán plate,
-  which needs some 800 modes at 100 kHz (Ducceschi & Touzé 2015; Nguyen
-  & Touzé 2019); a single shared cubic term, as before, is a Berger-type
-  model, which glides but does not cascade (Bilbao et al. 2023). There
-  is no noise source in the cymbals. The plates were prototyped in numpy
-  first. Each plate has its own gated shared word (docs/04), so it costs
-  nothing until hit; a ringing plate is about 1.5 µs per sample.
-- **Plates, the old per-voice model (unused for cymbals now).** 40 modes on a stretched, jittered series
-  `((i + 1.2)/1.2)^1.17`. Strike weights go as ratio^t: t is +0.7 for
-  hats, −0.35 crash, −0.2 ride, −0.7 bell. A bounded cubic coupling
-  (BLOOM) moves energy between them. The diffuse field is band noise,
-  1.8–4 kHz high-pass and 8.5 kHz two-pole low-pass, kept well under the
-  modes (a first pass had it louder and longer, which read as hiss). The stick's kinetic
-  energy passes into it over the piece's bloom time (2 ms closed hat,
-  4 ms open, 20 ms crash, 30 ms ride) and it decays at the piece's
-  high-frequency T60, so a cymbal is brightest just after the hit.
-  (Before, the field was fed continuously by the modes' strain energy:
-  it swelled over a second with no attack and lasted as long as the
-  lowest partial.) The diffuse field and the kick's noise slap are
-  switched off. The wires' tail is back, set from the recorded snare
-  and rolled off at 4.5 kHz.
+Session Kit plays 12 simultaneous one-shots. The machine ID, existing
+controls and MIDI mapping are unchanged. Existing projects and presets
+play through the new engine and will sound different. Bounce older
+projects on a previous Slab version to preserve the original sound.
 
-**Cost:** about 480 ns per sample in Debug for the bench hit sequence.
-The render word, like the piano's, renders without NEON lanes.
+| Notes | Articulation |
+|---|---|
+| 35, 36 | Kick |
+| 37, 39 | Side stick |
+| 38, 40 | Snare with variable wire blend |
+| 41, 43 / 45, 47 / 48, 50 | Low, mid and high toms |
+| 42, 44, 46 | Closed, pedal and open hi-hat |
+| 49, 52, 54–57 | Crash |
+| 51, 58, 59 / 53 | Ride / bell |
+
+Notes outside 35–59 fold by octave. The lower note of each tom pair and
+the alternate kick play 2.6 semitones lower. A closed or pedal strike
+quickly damps ringing open hats. Note length does not cut a drum short.
+
+The maps share VCSL drums and hi-hats. Each articulation advances
+its own take counter. Each preset selects a complete map, so switching
+from jazz back to funk changes the samples along with the controls.
+
+| Presets | Ride and bell | Crash |
+|---|---|---|
+| [default, funk-dry, rock, gong-wash](../machines/kit/assets/funk.sfz) | Wilkinson Naked Drums, five takes per layer | Muldjord left overhead |
+| [jazz](../machines/kit/assets/jazz.sfz) | DRSKit tip, five dynamics with up to three bow takes | Muldjord left overhead |
+| [vcsl](../machines/kit/assets/stage.sfz) | Original VCSL | Original VCSL |
+
+The new rides, bells and crash are CC BY 4.0. See [NOTICE](../NOTICE)
+for credits. The `vcsl` map uses only CC0 recordings. Keep the sampler
+VCSL folders and kit assets together when packaging Slab.
+
+Projects with an explicit map keep it, including the original
+`stage.sfz`. Without a map, Session Kit starts on `funk.sfz`. Reload
+the jazz preset to switch an older part to the new jazz recordings.
+All maps now play the ride bow and bell independently. A bow strike no
+longer adds a pitched bell or skips the first 9 ms at high velocities.
+
+The voice selects its layers at note-on and uses Sampler's band-limited
+reader. STICK biases velocity selection and shapes attack brightness.
+WIRES crossfades the recorded snare takes. BLOOM shapes cymbal sustain
+relative to the stick strike. GLIDE controls the initial pitch drop of
+heads, and WIDTH spreads the kit from mono to a drummer's perspective.
+TUNE changes playback speed and DECAY controls damping within the
+recorded tail. Start with `default`, then try `funk-dry` or `rock`.
 
 ## Fretwire: pickups, wiring and bodies
 
@@ -292,6 +269,7 @@ dense part matters: a dozen peaks alone sound boxy and honky.
 | SEMI (guitar) | a centre block | some wood, sustain kept |
 | HOLLOW | an archtop, or a violin bass | woody, shorter, an air resonance near 110 Hz (bass 88) |
 | ACOUSTIC | a flat-top, or an acoustic bass guitar | strong: 98 Hz air, 196 Hz top (bass 72 / 128) |
+| UKULELE (guitar) | small box with higher resonances | 205 Hz air, 358 Hz top, high G |
 
 The low modes follow published guitar mobility and radiation
 measurements in shape, not any one instrument (our own estimates).
@@ -311,7 +289,7 @@ measurements in shape, not any one instrument (our own estimates).
 
 ### Frets: buzz, slap and pop
 
-BUZZ puts the frets in reach. The string's displacement over the last
+In manual mode, BUZZ puts the frets in reach. The string's displacement over the last
 fret (0.3 of the open string from the bridge) is the running sum of its
 velocity there: this sample's loop write less the wave that passed that
 point one comb delay earlier. It cannot pass the gap. What would carry it
@@ -339,9 +317,154 @@ periods, and 3 to 8 kHz falls about 18 dB in the first 150 ms. The limiter
 this replaces had its highs 15 dB lower and gone in 200 ms. The model now
 has the bursts and the fall (thumbed E1, 3 to 8 kHz: −26, −30, −39 dB re
 peak at 6 to 20, 20 to 60 and 60 to 200 ms; the recording −25, −34, −43).
-Not matched: the recordings' scooped mids (theirs is 10 dB lower at 150
-to 800 Hz, likely EQ), and nothing here has been fitted to a clean DI
-slap note, because none was to hand.
+The manual model has more energy between 150 and 800 Hz than those
+recordings.
+
+### Playing Fretwire Guitar
+
+On GUITAR → HAND, PALM damps the ringing string, especially the upper
+partials. PICK sets stroke direction. Negative values give a shorter
+upstroke nearer the bridge. Positive values give a broader downstroke.
+Combine it with signed STRUM for chords. FEEDBACK feeds a bounded,
+DC-filtered signal back into the held string, fading in over a third
+of a second. It models sustain locally, without routing audio from an
+insert. Palm pressure reduces it and releasing the note cuts the return.
+WHAMMY moves the bridge for all ringing strings, including release tails.
+Automate it in semitones (±12) over a strum or after the last note-off.
+It adds to the individual finger bends without triggering a fret slide.
+Raise RELEASE to hear longer dips after letting go.
+
+DEAD VEL selects dead strokes at or below the indicated MIDI velocity.
+Dead strokes sound the pitched string with rapid damping, without added
+pick or finger noise. On ordinary guitar strokes, HUMANIZE also varies
+each string’s release time and delays damping by up to 23 ms after note-off.
+Feedback still stops on note-off and zero HUMANIZE keeps simultaneous releases.
+Try 70 with velocities 45–65 for scratches and 85–115 for
+chords. Keep each stroke on one side of the split for consistent muting.
+Unlike PALM, this decision stays with each string through release.
+FUND adds a broad displacement to the initial pluck for one string
+period, reinforcing the fundamental while leaving the pick attack intact.
+Try 0.5 for clean rhythm chords. Dead strokes and hammer-ons skip it.
+All six HAND controls default to zero.
+
+With HUMANIZE up, STRUM accelerates across the strings without changing
+the time between the first and last strings. PICK or STRUM can give a
+glancing contact. FLEX affects how long the pick catches, and pressure
+on fretted strings shifts the pitch by up to 3.5 cents. Existing patches
+with HUMANIZE above zero inherit these gestures. Set HUMANIZE to zero
+for uniform spacing, intonation and release.
+
+Try Middle Eight for single-coil funk, Switchyard for bridge double stops,
+Night Window for archtop chords, Undertow for surf leads, Porch Light for
+steel-string strumming and Burnt Orange into a driven amp for rhythm.
+
+PLUCK → FLEX smooths the pick release with two low-pass stages on the
+excitation. Higher velocities clear the pick faster. FEEL → HUMANIZE
+uses the same strike, winding and held-finger variation as Knuckle Bass.
+On electric bodies HUMANIZE also varies the speed of expression vibrato
+and adds a brief pick scrape scaled by NOISE on fresh strokes. Both
+controls and STRUM default to zero for existing projects.
+
+On fretted electric notes above 220 Hz, HUMANIZE also varies the pick
+release and lets upper partials fade sooner. A brief sharp attack settles
+before finger vibrato builds from 95 ms. The added bend is limited to
+22 cents and recedes under expression vibrato. The effect reaches full
+strength at 380 Hz. Existing electric patches with HUMANIZE turned up
+will sound different. Set it to zero to disable the gesture.
+
+Guitar string selection allows 0.1 cent for rounding at fret boundaries.
+An open high E previously assigned to the B string can now sound on its
+own string, changing pickup position and avoiding fretting motion.
+
+Guitar bends now keep the original string and fret as tension rises.
+Pitch still changes the travel time to the pickup. This changes the tone
+of bends in existing songs, especially across a string boundary. Slides
+continue to follow the moving fret. Bass retains its previous mapping.
+
+TOUCH → PLANES adds transverse motion parallel to the soundboard.
+Zero keeps the original single waveguide. A fresh pluck sets the amount
+and the direction of the stroke. Hammer-ons and pull-offs preserve both
+waves until PLANES reaches zero, which bypasses the second plane until
+the next fresh stroke. Each guitar voice reserves a second 30 ms delay line. At zero the
+second waveguide is idle. Bass does not allocate the extra line.
+
+The two waves share the bend, tension and vibrato. The lateral component
+follows the pick with a short lag and has its own dispersion memory,
+a slightly longer round trip and less high-frequency loss. Each pass
+exchanges a small fraction of the velocity difference at the bridge.
+The main wave drives the body and both reach the pickup taps. The
+different phase and decay of each partial are easiest to hear on a
+sustained clean note. A purely miked signal gets only the indirect
+effect of the bridge coupling and normal-plane loss.
+
+TOUCH → STRUM sets the time in milliseconds between adjacent strings.
+Positive values sweep from low E to high E, negative values reverse the
+stroke. The delay applies to individual picked notes too. Overlapping
+hammer-ons and pull-offs skip it. Note-offs stay on the grid, so a note
+that ends before the stroke reaches its string stays silent. The model
+assigns strings from pitch and HAND, so two notes on the same modeled
+string can begin together. Write playable voicings for a natural sweep.
+
+BODY → UKULELE uses four open pitches for fret selection and sympathetic
+resonance, with its own 48 body modes. The ascending internal order is
+C4 E4 G4 A4. Strumming restores the physical order G4 C4 E4 A4.
+The host still offers six voices and MIDI notes below C4 remain playable.
+Try Islander for a miked starting point. Spruce and Cedar use the same
+flat-top body with different excitation, stiffness and decay settings
+for steel and nylon sounds. Coastline, Hot Rail and Blue Hour cover neck
+single coil, bridge humbucker and hollow jazz guitar respectively.
+
+### Playing fingerstyle and slap on one bass track
+
+Load `pocket-switch` and play below MIDI velocity 105 for fingers. At
+105 and above, a fresh attack thumbs the E and A strings or pops the D
+and G strings. HAND picks the string, so the first popped pitch in this
+preset is E2. Overlap nearby notes for hammer-ons and pull-offs without
+triggering another slap.
+
+On the PLAY page, TOUCH → HUMANIZE varies strike position, width and
+force, with brief winding noise as the finger lands and lifts. It leaves
+MIDI timing and velocity thresholds intact. Each stopped note gets a
+slightly different vibrato, starting after 90 ms and fading in over
+250 ms. Its speed and depth drift gently around 4–5.3 Hz and at most
+±1.7 cents at full strength. Open strings skip this motion. VIB RATE and
+VIB DEP still control the separate expression vibrato.
+
+BOARD → FRETLESS selects fingerstyle at note-on. It bypasses slap, buzz
+and fret ticks. Pitch curves stay continuous and nearby overlapping notes
+glide. AUTO and SLIDE retain winding noise during pitch movement. Try
+Velvet Line. Existing projects default to FRETTED with HUMANIZE at zero.
+
+On the fretted board, FEEL → SLAP AT rounds to the nearest MIDI velocity. Zero retains the
+manual behavior used by existing projects and presets. At 1–127 the
+choice is latched at note-on. Only accents engage the fret collision,
+even with BUZZ at zero. BUZZ still adjusts the gap and SLAP sets the
+thumb drive with a minimum of 0.15.
+
+The thumb and pop use different contact widths and strike positions.
+A separate seeded random stream varies the position slightly per attack
+and the contact width on thumb hits. The reflected wave drives a short
+rattle envelope. The hand impact and rebound add a low thump at the
+pickup, outside the string feedback loop. Two tracking filters emphasize
+the lower partials (third harmonic, clamped to 165–800 Hz) and reduce the
+upper-mid ring near the eleventh harmonic (up to 2.2 kHz).
+These changes apply only to velocity-triggered accents.
+
+On a velocity-triggered pop, four contacts replace the single fret.
+Each sits two frets farther toward the nut than the preceding one, so
+the delay scales by 2^(2/12). Each integrates its own displacement and
+exchanges velocity with a distinct return tap. The exchange is limited
+to a fraction of the closing velocity. Taps outside the active delay
+or still holding the previous note cannot exchange energy. The strongest
+collision drives the rattle envelope. The high-frequency decay time is
+lengthened before the contacts dissipate energy. Thumb strokes and
+manual SLAP keep the single contact.
+
+Auditioned against Yamaha BB604 isolated notes from Jakob Abeßer's
+[IDMT-SMT-Bass](https://zenodo.org/records/7188892) dataset using
+neck pickup for fingers and both pickups for slap and pop. The preset
+uses both pickups throughout. All audio comes from the waveguide model.
+The reference recordings are excluded from Slab.
 
 ### Fitted against recordings
 
@@ -408,6 +531,19 @@ swing that rises layer by layer, so the law stays and the numbers change:
   the fundamental, for effect.
 - CHORUS (two fundamentals beating) is 0 in the presets: a tine has one.
 
+**TOUCH** is latched at note-on. ORIG (0, the default for existing
+projects) retains the velocity and decay laws above. STAGE (1) uses
+velocity^1.18 and multiplies displacement by
+`1 - (0.07 + 0.41 × velocity) × (1 - exp(-t / 0.8 s))`.
+This lets a hard strike shed more of its initial bark while DECAY still
+controls the long tail. The curve approximates the first eight harmonics
+of five [jRhodes3d](https://sfzinstruments.github.io/pianos/jrhodes3d/)
+D3 layers. Estimated swing fell from 2.26 to 1.73 pickup widths between
+the 60 and 460 ms analysis windows on the hardest layer, and from 0.50
+to 0.43 on the softest. The sample set is EQ'd and the velocity mapping
+is approximate. Start with `stage/harp-73` for the direct sound.
+
+
 Not modeled: a low thud in the first 40 ms of the recording (a 60 to
 100 Hz mode, heard as sidebands 30 dB down), the hammer tip's change of
 hardness across the keyboard, the damper's felt, and the author's EQ
@@ -428,13 +564,12 @@ hardness across the keyboard, the damper's felt, and the author's EQ
 
 ## Next
 
-- **Fretwire and Rhodes.** Fretwire's frets are one point; a slap could
-  use the whole fingerboard, and the fingered decay is still a first-order
+- **Fretwire and Rhodes.** Extend the pop contacts to thumb strokes.
+  The fingered decay is still a first-order
   shelf where the measured bass's low partials ring 2 to 3 times longer.
   Rhodes has no hammer or tonebar yet: a struck tine-and-tonebar pair
   would give the attack thud the recording has.
 - **Lane mode.** Splitting the render into a lane-eligible word, or
   raising the stash limit, would roughly halve the cost.
-- **Sympathetic strings in the Grand.** Fretwire's open strings show the
-  way: a shared region holding the undamped strings, driven by the
-  bridge.
+- **Hammerwork coupling.** Extend the shared resonators to respond to
+  individually held keys when the pedal is up.

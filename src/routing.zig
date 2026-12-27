@@ -6,16 +6,16 @@
 
 const std = @import("std");
 
-pub const MAX_TRACKS: usize = 32;
+pub const MAX_TRACKS: usize = 64;
 pub const MAX_SENDS: usize = 8;
 /// Keyed effects per track.
 pub const MAX_KEYS: usize = 8;
 /// No track: an output to the master, an unset key.
 pub const NONE: u8 = 0xff;
 
-const Mask = u32;
+pub const Mask = u64;
 comptime {
-    std.debug.assert(MAX_TRACKS <= @bitSizeOf(Mask));
+    std.debug.assert(MAX_TRACKS == @bitSizeOf(Mask));
 }
 
 pub const SendSlot = struct { bus: u8, pre: bool = false, level: f32 = 1 };
@@ -311,4 +311,20 @@ test "a muted key source still renders" {
     try testing.expectEqual(@as(Mask, 0b11), r.rendered(on));
     // Nothing renders for a key whose reader is silent.
     try testing.expectEqual(@as(Mask, 0), r.rendered(0));
+}
+
+test "64 tracks: high sends, sidechains, solo, mute and cycle detection" {
+    var nodes: [64]Node = @splat(.{});
+    nodes[63] = busNode();
+    nodes[32].output = 63;
+    sendTo(&nodes[31], 63, false);
+    keyFrom(&nodes[32], 1, 62);
+    const r = Routing.build(&nodes);
+    try testing.expectEqual(~@as(Mask, 0), r.audible(0, 0));
+    try testing.expectEqual(bit(31) | bit(32) | bit(63), r.audible(0, bit(63)));
+    const heard = r.audible(bit(31) | bit(62), bit(63));
+    try testing.expectEqual(bit(32) | bit(63), heard);
+    try testing.expectEqual(heard | bit(62), r.rendered(heard));
+    try testing.expect(r.wouldCycle(63, 62));
+    try testing.expect(!r.wouldCycle(63, 0));
 }

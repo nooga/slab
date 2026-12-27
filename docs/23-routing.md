@@ -86,7 +86,7 @@ as the fader does (docs/22 §Track volume and pan).
 
 ## Render order
 
-The graph is small (at most 32 nodes) and changes only when a routing
+The graph is small (at most 64 nodes) and changes only when a routing
 edit happens, so the UI thread computes the order and publishes it
 (§Engine). A node's dependencies are:
 
@@ -177,10 +177,10 @@ every `output`, `sends[].bus` and `key` (`Track.forgetTrack`,
 `Track.makeRoomAt`), as automation remaps effect uids. Reordering, when
 it lands, will do the same.
 
-`MAX_TRACKS` goes from 16 to 32, counting buses. The cost is the
-snapshots: a `TrackSnapshot` is ~400 KB (note and point arrays), two per
-track, so ~26 MB of heap at 32. A bus doesn't need them, but trimming
-that isn't worth a second track type yet.
+Projects can hold 64 tracks including buses. The master is separate.
+Routing, mute, solo, capture and stem selection use a shared 64-bit track
+mask. Saved track references remain zero-based indices. Older builds with
+a 32-track limit reject projects above that limit.
 
 ### Publishing
 
@@ -195,10 +195,11 @@ audible set from them and the snapshot's edges once per block. See
 
 ### Buffers
 
-Engine-owned, fixed, no allocation (512 KB at 32 tracks):
+Engine-owned buffers allocated at startup (1.5 MiB for 64 tracks at 1,024 frames):
 
 - `pre[MAX_TRACKS]` stereo, one block each: every track's pre tap, kept
   until the block ends so keys and pre sends can read it.
+- `post[MAX_TRACKS]` stereo, one block per track for post-fader mixing.
 - `bus_in[MAX_TRACKS]` stereo accumulators, zeroed per block for buses
   only.
 
@@ -416,7 +417,7 @@ return until something is routed into it). One undo step.
 
 1. **Engine: buses, outputs, sends.** `Kind.bus`, the routing snapshot
    and order, cycle checks, mute/solo propagation, per-track pre taps
-   and bus accumulators, `MAX_TRACKS` 32, the project format, slabkit,
+   and bus accumulators, the project format, slabkit,
    engine tests (a send renders as the sum of its dry and wet paths; a
    group equals the sum of its members through the group's chain;
    unrouted projects render bit-exact). A minimal UI to create a bus and

@@ -133,11 +133,29 @@ pub const Keymap = struct {
         self.* = .{};
     }
 
-    /// Whether every zone sits on one key: a kit, whose keys get names.
+    /// One-key regions can also be a fully sampled melodic instrument.
+    /// Use the source pitches so remapping an individual key does not
+    /// change the editor layout. Sample libraries differ on octave names.
+    pub fn pitchedNames(self: *const Keymap) bool {
+        if (self.names.len != self.count) return false;
+        var pitches: std.StaticBitSet(128) = .empty;
+        for (self.zones[0..self.count], self.names) |z, nm| {
+            if (z.trigger != 0) continue;
+            if (z.loop_mode == LOOP_ONESHOT) return false;
+            // Keep numbered sample banks in named lanes.
+            if (std.fmt.parseInt(u8, nm.slice(), 10)) |_| return false else |_| {}
+            const pitch = noteFromName(nm.slice()) orelse return false;
+            if (@mod(z.lo_key - pitch, 12) != 0) return false;
+            pitches.set(@intFromFloat(pitch));
+        }
+        // Avoid inferring an instrument from a single tuned hit or pair.
+        return pitches.count() >= 3;
+    }
+
     pub fn isKit(self: *const Keymap) bool {
         if (self.count == 0) return false;
         for (self.zones[0..self.count]) |z| if (z.lo_key != z.hi_key) return false;
-        return true;
+        return !self.pitchedNames();
     }
 
     /// The zone's samples, without guards.
@@ -508,7 +526,12 @@ pub const Error = error{
 
 /// Load a keymap from a sample file (WAV, AIFF, FLAC), a .sfz or a folder.
 pub fn load(alloc: std.mem.Allocator, path: []const u8) Error!Keymap {
+    return loadWindow(alloc, path, 0);
+}
+
+pub fn loadWindow(alloc: std.mem.Allocator, path: []const u8, window: usize) Error!Keymap {
     var b = Builder.init(alloc);
+    b.window = window;
     defer b.deinit();
     if (endsWithIgnoreCase(path, ".sfz")) {
         try loadSfz(&b, path);
@@ -600,6 +623,7 @@ fn exists(path: []const u8) bool {
 const File = struct { path: []u8, s: wav.Sample };
 
 const Builder = struct {
+    window: usize = 0,
     alloc: std.mem.Allocator,
     files: std.ArrayList(File) = .empty,
     zones: std.ArrayList(Zone) = .empty,
@@ -625,8 +649,11 @@ const Builder = struct {
     /// Index of the loaded sample at `path`, loading it the first time.
     fn sample(self: *Builder, path: []const u8) Error!usize {
         for (self.files.items, 0..) |f, i| if (std.mem.eql(u8, f.path, path)) return i;
-        var s = if (endsWithIgnoreCase(path, ".vc")) try loadVc(self.alloc, path) else try wav.load(self.alloc, path);
+        var s = if (endsWithIgnoreCase(path, ".vc")) try loadVc(self.alloc, path) else try wav.loadPrefix(self.alloc, path, self.window);
         errdefer s.deinit(self.alloc);
+        if (self.window > 0 and s.data.len > self.window) {
+            s.data = self.alloc.realloc(s.data, self.window) catch return Error.OutOfMemory;
+        }
         const owned = self.alloc.dupe(u8, path) catch return Error.OutOfMemory;
         errdefer self.alloc.free(owned);
         self.files.append(self.alloc, .{ .path = owned, .s = s }) catch return Error.OutOfMemory;

@@ -42,6 +42,17 @@ pub const Ledger = struct {
     items: [CAP]Entry = undefined,
     n: usize = 0,
     next_id: i32 = 0,
+    chance_pass: u64 = 0,
+    track_index: usize = 0,
+
+    /// Deterministic at an attack or a chase, independent of block size,
+    /// worker order and edits to other notes. Linked chord tones share a roll.
+    pub fn plays(self: *const Ledger, note: snap_mod.NoteSnap, on: f64) bool {
+        if (note.chance >= 100) return true;
+        if (note.chance == 0) return false;
+        const key = [_]u64{ self.track_index, @bitCast(on), if (note.chance_link) 128 else note.pitch };
+        return std.hash.Wyhash.hash(self.chance_pass, std.mem.asBytes(&key)) % 100 < note.chance;
+    }
 
     pub fn clear(self: *Ledger) void {
         self.n = 0;
@@ -112,7 +123,8 @@ pub const Ledger = struct {
                 at = 0;
             } else {
                 const keep = chase and e.on < beat_start and e.off > beat_start and
-                    (e.off - beat_start) * samples_per_beat >= chase_min;
+                    (e.off - beat_start) * samples_per_beat >= chase_min and
+                    (!jumped or self.plays(snap.notes[e.si], e.on));
                 if (jumped and !keep) at = 0 else if (e.off <= beat_start) at = 0 else if (e.off <= beat_end) at = offsetIn(e.off - beat_start, samples_per_beat, frames);
             }
             if (at) |fo| {

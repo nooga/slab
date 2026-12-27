@@ -1,0 +1,34 @@
+{
+  "slab": "preset",
+  "schema": 1,
+  "machine": "sampler",
+  "note": "Finger bass through a fixed 12-bit clock. Dig in for a harder front.",
+  "params": {
+    "smp-tune": 0,
+    "smp-root": 60,
+    "smp-start": 0,
+    "smp-stop": 1,
+    "smp-slices": 1,
+    "smp-loop": 1,
+    "smp-loop-start": 0,
+    "smp-loop-end": 1,
+    "smp-xfade": 0,
+    "smp-model": 9,
+    "smp-engine": 2,
+    "smp-rate": 26040,
+    "smp-bits": 12,
+    "smp-quant": 0,
+    "smp-filter": 3100,
+    "smp-trk": 0,
+    "smp-res": 0.18,
+    "smp-atk": 0.002,
+    "smp-dec": 0.39,
+    "smp-sus": 0.52,
+    "smp-rel": 0.074,
+    "smp-vel": 0.38,
+    "smp-level": 0.82
+  },
+  "assets": {
+    "smp": "factory:machines/sampler/assets/karoryfer/fashionbass.sfz"
+  }
+}

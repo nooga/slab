@@ -10,7 +10,7 @@ project or preset stores (docs/19): real units for knobs, the option
 |---|---|---|---|---|
 | [`acid`](#acid) | Squelch 33 | instrument | mono | `—` |
 | [`ambika`](#ambika) | Ambika | instrument | 6 | `am-` |
-| [`bass`](#bass) | Fretwire | instrument | 4 | `bs-` |
+| [`bass`](#bass) | Knuckle Bass | instrument | 4 | `bs-` |
 | [`concoction`](#concoction) | Concoction | instrument | 8 | `cn-` |
 | [`cream`](#cream) | Mog Passenger | instrument | mono | `cr-` |
 | [`cs80`](#cs80) | C-Beam 80 | instrument | 8 | `—` |
@@ -20,7 +20,7 @@ project or preset stores (docs/19): real units for knobs, the option
 | [`guitar`](#guitar) | Fretwire Guitar | instrument | 6 | `gt-` |
 | [`jp8`](#jp8) | Juniper-8 | instrument | 8 | `jp-` |
 | [`juno2`](#juno2) | Ju-Know | instrument | 8 | `jn-` |
-| [`kit`](#kit) | Skinwork Kit | instrument | 12 | `sk-` |
+| [`kit`](#kit) | Session Kit | instrument | 12 | `sk-` |
 | [`ms20`](#ms20) | SM-24 Mono | instrument | mono | `—` |
 | [`organ`](#organ) | Tonewheel Organ | instrument | 16 | `or-` |
 | [`profit5`](#profit5) | Profit-5 | instrument | 8 | `p5-` |
@@ -36,6 +36,7 @@ project or preset stores (docs/19): real units for knobs, the option
 | [`chorus2`](#chorus2) | Chorus | effect | — | `chorus-` |
 | [`comp2`](#comp2) | Comp | effect | — | `comp-` |
 | [`convo`](#convo) | CONVO | effect | — | `convo-` |
+| [`deesser`](#deesser) | De-Esser | effect | — | `ess-` |
 | [`delay2`](#delay2) | Delay | effect | — | `delay-` |
 | [`echo2`](#echo2) | Tape Echo | effect | — | `echo-` |
 | [`eq2`](#eq2) | EQ | effect | — | `eq-` |
@@ -50,6 +51,7 @@ project or preset stores (docs/19): real units for knobs, the option
 | [`multi2`](#multi2) | Multi | effect | — | `—` |
 | [`oct2`](#oct2) | Octaver | effect | — | `oct-` |
 | [`phaser2`](#phaser2) | Phaser | effect | — | `ph-` |
+| [`prism`](#prism) | Prism | effect | — | `pr-` |
 | [`resonator2`](#resonator2) | Modal Bank | effect | — | `rs-` |
 | [`rotary`](#rotary) | Rotary Speaker | effect | — | `ro-` |
 | [`sat2`](#sat2) | Saturator | effect | — | `sat-` |
@@ -74,8 +76,8 @@ project or preset stores (docs/19): real units for knobs, the option
 | `accent` | PLAY | ACC | 0 … 1 | 0.7 | linear |
 | `slide` | PLAY | SLIDE | 0.02 … 0.3 | 0.06 | exp |
 | `drive` | DRIVE | DRV | 0.25 … 4 | 1 | exp |
-| `mode` | DRIVE | MODE | 0 HOT / 1 WET | 0 | switch |
-| `level` | OUT | LVL | 0 … 1 | 0.68 | pow |
+| `mode` | DRIVE | MODE | 0 HOT / 1 WET / 2 DIODE | 2 | switch |
+| `level` | OUT | LVL | 0 … 1 | 0.355 | pow |
 
 Presets:
 
@@ -83,6 +85,14 @@ Presets:
 - `round-line` — Low RES and little sweep: a round bassline under a mix
 - `square-bounce` — Square, short decay, moderate RES: a hollow rubbery line
 - `wet-scream` — WET mode driven, RES near the top: screaming accents
+- `warehouse/dawn-patrol` — Bright open saw for slow portamento leads.
+- `warehouse/lockstep` — Saw. Alternate ordinary and accented sixteenths, then tie up an octave.
+- `warehouse/night-market` — Soft woody square. Finger the short notes lightly.
+- `warehouse/pressure` — Driven square with a short biting accent.
+- `warehouse/rubber-sole` — Hollow square with a low bend. Leave gaps between slides.
+- `warehouse/siphon` — Long falling saw. Leave a bar open after the first hit.
+- `warehouse/subway` — Short low saw. Play below C3 with occasional hard octave pops.
+- `warehouse/switchblade` — Narrow screaming sweep. Chain accents into a slide.
 
 ## ambika
 
@@ -573,7 +583,7 @@ Presets:
 
 ## bass
 
-**Fretwire**, instrument, 4 voices.
+**Knuckle Bass**, instrument, 4 voices.
 
 | param | section | label | range | default | notes |
 |---|---|---|---|---|---|
@@ -608,8 +618,11 @@ Presets:
 | `bs-motion` | FEEL | MOTION | 0 AUTO / 1 BEND / 2 SLIDE | 0 | switch |
 | `bs-slide` | FEEL | SLIDE | 0 … 1 | 0.4 | linear |
 | `bs-level` | FEEL | LEVEL | 0 … 1 | 0.55 | pow |
-| `bs-vibrate` | VIBRATO | RATE | 2 … 9 | 5 | linear |
-| `bs-vibdepth` | VIBRATO | DEPTH | 0 … 2 | 0.5 | linear |
+| `bs-slap-at` | FEEL | SLAP AT | 0 … 127 | 0 | linear |
+| `bs-vibrate` | TOUCH | VIB RATE | 2 … 9 | 5 | linear |
+| `bs-vibdepth` | TOUCH | VIB DEP | 0 … 2 | 0.5 | linear |
+| `bs-humanize` | TOUCH | HUMANIZE | 0 … 1 | 0 | linear |
+| `bs-fretless` | TOUCH | BOARD | 0 FRETTED / 1 FRETLESS | 0 | switch |
 
 Presets:
 
@@ -622,9 +635,11 @@ Presets:
 - `p-bass` — A split-coil P-type pickup, roundwounds, tone a little back: the punchy middle of a mix
 - `palm-mute` — Muted with the palm: a short pick thud
 - `pick` — Played with a pick near the bridge: bright attack, click, rounder sustain
+- `pocket-switch` — Fingerstyle below velocity 105. Hit harder for thumb on E and A or pop on D and G. Overlap nearby notes for hammer-ons and pull-offs.
 - `pop` — Every note popped: pulled from under and let go against the frets, both single coils
 - `slap` — Slap, both single coils: the thumb on the low strings, the upper two popped (E2 and up at this HAND). Velocity is how hard the string meets the fret
 - `thumb` — Every note thumbed, both single coils: SLAP with the hand high so nothing is popped
+- `velvet-line` — Fretless fingerstyle with continuous slides. Overlap nearby notes to glide and use the slide expression lane for vibrato.
 
 ## concoction
 
@@ -668,7 +683,7 @@ Presets:
 | `cn-f-res` | FILTER | RES | 0 … 1 | 0 | linear |
 | `cn-f-drive` | FILTER | DRIVE | 0 … 1 | 0 | linear |
 | `cn-f-key` | FILTER | KEY | 0 … 1 | 0 | linear |
-| `cn-f-env` | FILTER | ENV | -1 … 1 | 0 | linear |
+| `cn-f-env` | FILTER | ENV2 | -1 … 1 | 0 | linear |
 | `cn-e1-a` | AMP | ATK | 0.0005 … 10 | 0.0005 | exp |
 | `cn-e1-h` | AMP | HOLD | 0 … 2 | 0 | pow |
 | `cn-e1-d` | AMP | DEC | 0.001 … 20 | 1 | exp |
@@ -770,18 +785,18 @@ Presets:
 | `cr-drive` | MIXER | DRIVE | 0 … 1 | 0.45 | linear |
 | `cr-cutoff` | FILTER | CUTOFF | 20 … 18000 | 700 | exp |
 | `cr-emphasis` | FILTER | EMPH | 0 … 1.1 | 0.35 | linear |
-| `cr-contour` | FILTER | AMOUNT | 0 … 6 | 3 | linear |
+| `cr-contour` | FILTER | ENV | 0 … 6 | 3 | linear |
 | `cr-kbd` | FILTER | KBD | 0 … 1 | 0.33 | linear |
 | `cr-flt-mode` | FILTER | MODE | 0 LP24 / 1 LP12 / 2 BP12 / 3 HP24 | 0 | switch |
 | `cr-bass-comp` | FILTER | BASS | 0 OFF / 1 ON | 1 | switch |
-| `cr-f-atk` | F CONTOUR | ATK | 0.001 … 10 | 0.003 | exp |
-| `cr-f-dec` | F CONTOUR | DEC | 0.005 … 10 | 0.35 | exp |
-| `cr-f-sus` | F CONTOUR | SUS | 0 … 1 | 0.25 | linear |
-| `cr-f-rel` | F CONTOUR | REL | 0.005 … 10 | 0.25 | exp |
-| `cr-a-atk` | L CONTOUR | ATK | 0.001 … 10 | 0.002 | exp |
-| `cr-a-dec` | L CONTOUR | DEC | 0.005 … 10 | 0.6 | exp |
-| `cr-a-sus` | L CONTOUR | SUS | 0 … 1 | 0.8 | linear |
-| `cr-a-rel` | L CONTOUR | REL | 0.005 … 10 | 0.15 | exp |
+| `cr-f-atk` | FILTER ENV | ATK | 0.001 … 10 | 0.003 | exp |
+| `cr-f-dec` | FILTER ENV | DEC | 0.005 … 10 | 0.35 | exp |
+| `cr-f-sus` | FILTER ENV | SUS | 0 … 1 | 0.25 | linear |
+| `cr-f-rel` | FILTER ENV | REL | 0.005 … 10 | 0.25 | exp |
+| `cr-a-atk` | AMP ENV | ATK | 0.001 … 10 | 0.002 | exp |
+| `cr-a-dec` | AMP ENV | DEC | 0.005 … 10 | 0.6 | exp |
+| `cr-a-sus` | AMP ENV | SUS | 0 … 1 | 0.8 | linear |
+| `cr-a-rel` | AMP ENV | REL | 0.005 … 10 | 0.15 | exp |
 | `cr-lfo-rate` | LFO | RATE | 0.1 … 20 | 5 | exp |
 | `cr-lfo-wave` | LFO | WAVE | 0 TRI / 1 SQR / 2 SAW / 3 S&H | 0 | switch |
 | `cr-lfo-pitch` | LFO | PITCH | 0 … 12 | 0 | pow |
@@ -789,19 +804,56 @@ Presets:
 | `cr-glide` | OUT | GLIDE | 0 … 5 | 0 | pow |
 | `cr-age` | OUT | AGE | 0 … 1 | 0.4 | linear |
 | `cr-level` | OUT | LEVEL | 0 … 1 | 0.6 | pow |
-| `cr-fbk` | OUT | FEEDBACK | 0 … 1 | 0 | linear |
+| `cr-fbk` | OUT | FEEDBK | 0 … 1 | 0 | linear |
+| `cr-body` | MIXER | BODY | 0 … 1 | 0 | linear |
+| `cr-vel` | FILTER ENV | VEL | 0 … 1 | 0 | linear |
+| `cr-vco` | MODEL | VCOs | 0 CLASSIC / 1 ANALOG | 1 | switch |
+| `cr-ladder` | MODEL | LADDER | 0 STD / 1 SWEET | 1 | switch |
+| `cr-spread` | OUT | SPREAD | 0 … 1 | 0 | linear |
 
 Presets:
 
+- `amber-glass` — Amber Thread / Glass. Hollow square reply. Play short high notes into a plate.
+- `amber-low-a` — Amber Thread / Low A. Resonant low saw sweep. Hold A1 and let the contour close.
+- `amber-silk` — Amber Thread / Silk. Velocity-sensitive single saw pluck. Try a dotted delay.
 - `bass-mog`
+- `broadside` — Wide beating bass with a sustained low midrange. Try a held F1.
+- `broadside-light` — Soft Current bass with a lighter sub and less mixer drive. Try G1.
+- `butter` — Soft attack, close saws and legato glide. Overlap the notes.
+- `chestnut` — Low two-octave pluck for syncopated bass lines.
 - `cream-lead` — Singing lead: saws a hair apart, OSC 3 a free square an octave up, glide, legato
 - `deep-sub-bass` — Round sub bass: 16' triangle over a sub two octaves down, filter nearly closed
+- `dew` — Quiet single saw with a short bright edge and a longer tail. Vary velocity.
 - `growl` — Mixer driven to the rail: fat, compressed, dirty
+- `heavy-water` — Slowly beating saws and a locked sub. Hold G1 and ease up on DRIVE.
+- `highwater` — Three detuned oscillators. Overlap E1 and B2. The audition adds pitch bends, level and cutoff automation.
+- `honey-drop` — Single saw, singing ladder and a velocity-sensitive pluck. Try G3 to D5.
+- `ironwood` — Octave square over a saw. Short accents open the filter.
 - `outstanding-funk-bass` — Snappy funk bass: two 16' saws and a sub, fast filter pluck, a little glide
+- `pearl` — Soft square pluck with a rounded attack. Play lightly for a hollow bell.
+- `piston` — Short, separated notes around E1 with upper-register answers.
+- `swell` — Hold low notes and overlap transitions for a soft attack and long glide.
 - `sync-scream` — Hard-sync lead: OSC 2 synced and swept by the filter contour
 - `synthwave-bass` — Driving 16th-note bass: saw + square, snappy contour, resonant bite
+- `undercurrent` — Slowly beating low D. Overlap higher notes. The audition adds bends and level automation.
 - `whistle` — The ladder alone: oscillators off, emphasis past 1, full keyboard tracking - a pure sine that follows the keys
 - `afterimage/v8-bass` — Short saw/pulse octave bass with a restrained sub and snappy filter; Afterimage Express. Dry, before saturation and ducking.
+- `wildwood/beeswax` — Pluck. A hollow square through a slowly closing ladder. Let the high note sing.
+- `wildwood/blackstrap` — Bass. Saturated saw and octave square. Use separated low notes.
+- `wildwood/brown-sugar` — Bass. A wide pulse and a resonant ladder. Play with a light swing.
+- `wildwood/buckshot` — Bass. Sync transient over a solid root. Play quick octave jumps.
+- `wildwood/canary` — Lead. Triangle and narrow pulse with a whistling peak. Hold D5.
+- `wildwood/dulcimer` — Pluck. A thin saw strike with a little noise. Alternate accents.
+- `wildwood/flare-stack` — Lead. A bright sync sweep with a long vowel. Let the contour rise.
+- `wildwood/low-slung` — Bass. Rounded single saw with a trace of sub. Overlap the last two notes.
+- `wildwood/maple-drop` — Pluck. A single narrow pulse with a sweet tail. Try a broken ninth.
+- `wildwood/redwood` — Bass. A slow stack of three saws. Glide between long roots.
+- `wildwood/reed-bed` — Lead. Wide pulse through a moving band-pass. Leave room below.
+- `wildwood/satin` — Lead. Two close saws with restrained vibrato. Play legato.
+- `wildwood/sea-glass` — Pluck. A high fifth catches the light over a triangle. Play above A3.
+- `wildwood/switchgrass` — Texture. A stepped filter with a fraying edge. LFO rate sets the pulse.
+- `wildwood/timberline` — Texture. A slow fifth suspended above a wide octave. Hold D2.
+- `wildwood/walnut` — Bass. Two upper saws against a centered triangle. Hold a low A.
 
 ## cs80
 
@@ -894,6 +946,7 @@ Presets:
 | `cb-porta-t` | PITCH | TIME | 0.00017 … 0.16 | 0.01 | exp |
 | `cb-sus-mode` | SUSTAIN | MODE | 0 OFF / 1 I / 2 II | 0 | switch |
 | `cb-sus-t` | SUSTAIN | TIME | 0.01 … 10.24 | 2 | exp |
+| `cb-board` | MASTER | VOICE | 0 CLASSIC / 1 M BOARD | 1 | switch |
 | `cb-age` | MASTER | AGE | 0 … 1 | 0.5 | linear |
 
 Presets:
@@ -925,6 +978,22 @@ Presets:
 - `manual/solo-violin` — Owner's Manual §III, SOLO VIOLIN: Channel II
 - `manual/timpani` — Owner's Manual §III, TIMPANI: both channels
 - `manual/trumpet` — Owner's Manual §III, TRUMPET: Channel II
+- `nocturne/carbon-paper` — Keys. Soft reeds with wood in the attack. Alternate hard and soft notes.
+- `nocturne/downpour` — Texture. A gust of resonant wind over a low bowed note. Press to open the sky.
+- `nocturne/frostline` — Pluck. Glassy fifth falling into a low sine. Play broken chords.
+- `nocturne/gold-leaf` — Brass. Short fanfare with a pulse edge. Release each chord cleanly.
+- `nocturne/harbour` — Brass. A soft low horn behind a bright pressure swell. Play open triads.
+- `nocturne/high-tide` — Pad. A fifth slowly emerges from the lower strings. Try a two-note chord.
+- `nocturne/keel` — Bass. Smooth weight below a fast falling saw. Keep the notes short.
+- `nocturne/meridian` — Lead. Lean into a long high note to bring out the upper brass and vibrato.
+- `nocturne/nightfall` — Pad. A low string section. Press only the top note for a moving octave.
+- `nocturne/oxide` — Texture. A dark metallic swell. Hold a fifth and move the ring speed.
+- `nocturne/pendulum` — Bell. A slow ring carrier gives each chime two beating pitches.
+- `nocturne/porcelain` — Pluck. A fine struck octave. Play the high register with a light touch.
+- `nocturne/slow-glass` — Pad. A drifting sine core under two moving pulses. Hold a major seventh.
+- `nocturne/solstice` — Lead. Two flutes a fifth apart. Increase pressure for a slow vibrato.
+- `nocturne/switchyard` — Bass. A short high-pass growl over a hard pulse.
+- `nocturne/vesper` — Keys. A warm electric piano with a faint oscillating high tine.
 
 ## drum2
 
@@ -963,6 +1032,15 @@ Drum notes: kick = 36, snare = 38, clap = 39, ch = 42, tom = 45, oh = 46.
 | `master-accent` | MASTER | ACC | 0 … 1 | 0.7 | linear |
 | `master-drive` | MASTER | DRIVE | 0.5 … 5 | 1 | exp |
 | `master-level` | MASTER | LVL | 0 … 1 | 0.9 | pow |
+| `kick-tick` | KICK | TICK | 0.0005 … 0.0645 | 0.0015 | pow |
+| `snare-shell` | SNARE | SHELL | 0 … 1 | 1 | linear |
+| `hat-air` | HAT | AIR | 0 … 1 | 0 | linear |
+| `tom-bend` | TOM | BEND | 0.01 … 0.33 | 0.09 | pow |
+| `tom-click` | TOM | CLICK | 0 … 0.8 | 0.05 | linear |
+| `kick-hit` | KICK | HIT | 0 … 1 | 0 | linear |
+| `kick-curve` | KICK | CURVE | 0 … 1 | 0 | linear |
+| `snare-crack` | SNARE | CRACK | 0 … 1 | 0 | linear |
+| `snare-bend` | SNARE | BEND | 0 … 1 | 1 | linear |
 
 Presets:
 
@@ -974,14 +1052,18 @@ Presets:
 - `gated-snare-kit` — Euro romance: gated snare, big entries
 - `light-disco-kit` — 707-ish clean lightweight beach disco
 - `lofi-kit` — Soft, dark lo-fi kit
+- `long-wire` — Long clean sub, dry wires and a metallic open hat. Leave space between kicks.
+- `paper-room` — Quiet, high-pitched kit with brushed noise, soft ticks and a tuned wooden tom.
 - `polite-studio-kit` — RAI studio: TV-theme drums, dry and polite
 - `soft-disco-kit` — Library: softer funk/disco kit
+- `studio-cut` — Short kick, low shell and airy hats. Try Era / linndrum, then a short gated plate.
 - `synthetic-tom-kit` — Simmons-ish synthetic toms for fills
 - `thin-hat-kit` — Poolside 606: thin hats, little kick, charming
 - `tight-funk-kit` — Tighter kick/snare, percussion-friendly
 - `tom-fill-kit` — Casello: tom-heavy transition kit
 - `tough-night-kit` — DMX-ish tougher night-drive kit
 - `trap-808` — Long booming trap 808 kit, tight hats
+- `warehouse` — Short driven pitch drop, bright snare and a sharp hat choke for four-on-the-floor patterns.
 - `afterimage/chrome-hats` — Short bright closed hats and restrained open hats; Afterimage Express. Hat-focused full kit; no song EQ or gain inserts.
 - `afterimage/kick` — 55 Hz outrun kick with a short body and firm attack; Afterimage Express. Other kit voices remain available.
 - `afterimage/snare` — Snappy 194 Hz synth snare; Afterimage Express. Dry patch: the song adds a keyed gated-room return.
@@ -1145,6 +1227,26 @@ Presets:
 Presets:
 
 - `afterimage/prism-answer` — Sparse FM glass accents with restrained feedback; Afterimage Express. Dry, before chorus, EQ and makeup gain.
+- `nightshift/belfry` — Tubular bell. Play isolated notes around C4 for a long bronze tail.
+- `nightshift/blue-steel` — Vibraphone. A soft mallet gives way to slow motor tremolo. Let the chords overlap.
+- `nightshift/boardwalk` — Bright electric grand. Octave hammer, woody mids and a quick release for house stabs.
+- `nightshift/body-double` — Hard dance bass. A clean low octave under a hollow, growling fifth.
+- `nightshift/chromatic` — Harmonica. Lean into a high note and wait for the vibrato.
+- `nightshift/cirrus` — Air choir. Hold open voicings for a slow shift from oo to ah.
+- `nightshift/concierge` — Ballad piano. Soft ninths give a rounded reed. Lean into the top voice for a silver tine.
+- `nightshift/hot-section` — Brass section. Hit short chords hard for a double tongue.
+- `nightshift/icicle` — Glass pluck. A brittle strike resolves to a pure octave. Try a dotted eighth echo.
+- `nightshift/jetty` — Drawbar organ. A high percussion tab over a hollow lower manual.
+- `nightshift/low-light` — Mellow tremolo piano. Warm low mids for sparse voicings behind a singer.
+- `nightshift/night-busker` — Finger bass. Rounded fundamental, small fret buzz and a long sustain.
+- `nightshift/pearl-diver` — Wide beating tines. A pair of upper partials drifts above the body of a long chord.
+- `nightshift/rip-current` — Vocal bass. Hold A2 for a beat, then strike the octave hard.
+- `nightshift/rosewood` — Marimba. Hard notes expose the short, hollow fourth harmonic above a wooden knock.
+- `nightshift/silver-screen` — String ensemble. Bow noise recedes as the octave swells.
+- `nightshift/snapback` — Popped string and a tight palm mute. Leave a gap between sixteenths.
+- `nightshift/strike-zone` — Hard fusion tines. Dig in above velocity 95 for a short metallic crack over a sustained bark.
+- `nightshift/thumbprint` — Slap bass. Play ghost notes below 60 and pop the octave above 110.
+- `nightshift/water-clock` — Bell flute. A breathy reed takes over from the struck glass while the key stays down.
 - `slab/bass` — Slab: rubber bass. A pick click and a thump on the attack, then a round, slightly hollow sustain that holds while the key is down; velocity opens the thump.
 - `slab/bell-pad` — Slab: bell pad. A soft bell strike that fades into a slow, detuned swell; hold chords.
 - `slab/bells` — Slab: struck bells. A clangorous, inharmonic strike that fades to a nearly pure ring over several seconds; the third carrier adds a high shimmer.
@@ -1190,15 +1292,25 @@ Presets:
 | `gp-release` | DAMPER | RELEASE | 0.05 … 2 | 0.25 | exp |
 | `gp-pedal` | DAMPER | PEDAL | 0 … 1 | 0 | linear |
 | `gp-level` | DAMPER | LEVEL | 0 … 1 | 0.7 | pow |
+| `gp-body` | VOICE | BODY | 0 … 1 | 0.83 | linear |
+| `gp-action` | VOICE | ACTION | 0 … 1 | 0.48 | linear |
+| `gp-symp` | VOICE | SYMP | 0 … 1 | 0.32 | linear |
 
 Presets:
 
+- `after-rain` — Open pedal and long, sympathetic tails for sparse arpeggios.
+- `arc-lamp` — Forward upper mids and short dampers for syncopated pop chords.
+- `blue-note` — Focused low end and a clear upper register for a small jazz group.
 - `bright-pop` — Hard-voiced hammers and a lively board: cuts through a band mix
-- `default` — Concert grand at its own voicing: medium felt, long sustain
+- `default` — Player’s perspective. Kawai attack, modelled strings and pedal resonance.
 - `dry-studio` — Short, focused and close: dampers quick, sustain trimmed
 - `felt-ballad` — Soft felt and a dark top, dampers half lifted: intimate and round
 - `honky-tonk` — Unisons pulled apart and a bright hammer: the saloon upright
+- `north-window` — Long, dark sustain with a little movement between strings.
+- `paper-moon` — Close felt piano with soft hammers and audible dampers. Play gently.
+- `pure-strings` — The original Hammerwork physical model.
 - `sustain-wash` — Pedal down: every note rings into the next, wide board
+- `upright-cinema` — Dry, narrow and slightly out of tune. Try short octaves.
 
 ## guitar
 
@@ -1216,6 +1328,7 @@ Presets:
 | `gt-shape` | PLUCK | SHAPE | 0 … 1 | 0.4 | linear |
 | `gt-noise` | PLUCK | NOISE | 0 … 1 | 0.15 | pow |
 | `gt-hand` | PLUCK | HAND | 0 … 12 | 0 | linear |
+| `gt-flex` | PLUCK | FLEX | 0 … 1 | 0 | linear |
 | `gt-pickup` | PICKUPS | NECK | 0.04 … 0.5 | 0.24 | linear |
 | `gt-pickup-b` | PICKUPS | BRIDGE | 0.04 … 0.5 | 0.07 | linear |
 | `gt-sel` | PICKUPS | SELECT | 0 NECK / 1 BOTH / 2 BRIDGE / 3 OUT | 0 | switch |
@@ -1226,7 +1339,7 @@ Presets:
 | `gt-res` | WIRING | PEAK | 0 … 1 | 0.4 | linear |
 | `gt-tpot` | WIRING | TONE | 0 … 1 | 1 | linear |
 | `gt-vol` | WIRING | VOL | 0 … 1 | 1 | linear |
-| `gt-body` | BODY | BODY | 0 SOLID / 1 SEMI / 2 HOLLOW / 3 ACOUSTIC | 0 | switch |
+| `gt-body` | BODY | BODY | 0 SOLID / 1 SEMI / 2 HOLLOW / 3 ACOUSTIC / 4 UKULELE | 0 | switch |
 | `gt-couple` | BODY | COUPLE | 0 … 2 | 1 | linear |
 | `gt-air` | BODY | AIR | 0 … 1 | 0 | pow |
 | `gt-piezo` | BODY | PIEZO | 0 … 1 | 0 | pow |
@@ -1236,22 +1349,37 @@ Presets:
 | `gt-motion` | FEEL | MOTION | 0 AUTO / 1 BEND / 2 SLIDE | 0 | switch |
 | `gt-slide` | FEEL | SLIDE | 0 … 1 | 0.4 | linear |
 | `gt-level` | FEEL | LEVEL | 0 … 1 | 0.5 | pow |
-| `gt-vibrate` | VIBRATO | RATE | 2 … 9 | 5 | linear |
-| `gt-vibdepth` | VIBRATO | DEPTH | 0 … 2 | 0.8 | linear |
+| `gt-humanize` | FEEL | HUMANIZE | 0 … 1 | 0 | linear |
+| `gt-vibrate` | TOUCH | VIB RATE | 2 … 9 | 5 | linear |
+| `gt-vibdepth` | TOUCH | VIB DEP | 0 … 2 | 0.8 | linear |
+| `gt-strum` | TOUCH | STRUM | -12 … 12 | 0 | linear |
+| `gt-planes` | TOUCH | PLANES | 0 … 1 | 0 | linear |
+| `gt-palm` | HAND | PALM | 0 … 1 | 0 | bridge damping |
+| `gt-stroke` | HAND | PICK | −1 … 1 | 0 | up to down |
+| `gt-feedback` | HAND | FEEDBACK | 0 … 1 | 0 | held string sustain |
+| `gt-dead-vel` | HAND | DEAD VEL | 0 … 127 | 0 | dead strokes at or below this velocity, 0 off |
+| `gt-fund` | HAND | FUND | 0 … 1 | 0 | reinforce the fundamental of fresh ringing strokes |
+| `gt-whammy` | HAND | WHAMMY | −12 … 12 | 0 | bridge bend in semitones, including release tails |
 
 Presets:
 
 - `acoustic` — A flat-top acoustic, miked, with a little under-saddle piezo and the open strings ringing along
+- `blue-hour` — Hollow archtop, neck humbucker with subtle body resonance. For jazz comping.
 - `bridge` — Picked on the bridge pickup: thin, bright, cutting; for crunch and leads into an amp
+- `cedar` — Round fingerpicked nylon strings with a soft attack and close body sound.
+- `coastline` — Neck single coil for glassy clean lines. Light pick and a little movement.
 - `default` — Picked, neck pickup, open position: the clean electric
 - `fingers` — Fingerstyle, thumb and fingers over the neck: round and soft
 - `funk` — Middle and bridge single coils together: the bright, quacky funk chop
+- `hot-rail` — Bridge humbucker, firm attack and a round bottom. Feed a driven amp.
+- `islander` — High-G ukulele, four open strings G4 C4 E4 A4. Try C4 E4 G4 C5 for a C chord.
 - `jazz` — Archtop jazz: a hollow body, the neck humbucker, tone rolled back, a little air
 - `out-of-phase` — Neck and middle out of phase: the thin, hollow, nasal tone
 - `p90-crunch` — A bridge P-90 set close to the strings: fat, raw mids that break up early in an amp
 - `palm-mute` — Palm-muted picking on a bridge humbucker: a short, tight chug for a high-gain amp
 - `semi-hollow` — A semi-hollow with two humbuckers: warm, woody, a touch of sympathetic ring
 - `slide` — Bottleneck slide: long sustain, pitch curves glide fret by fret with the rasp
+- `spruce` — Steel strings, flat-top body and a small amount of saddle pickup. Let the open strings ring.
 - `twin-humbucker` — Two humbuckers together, picked near the bridge, direct: fitted to Karoryfer's Emily
 
 ## jp8
@@ -1307,6 +1435,7 @@ Presets:
 | `jp-porta-t` | PORTA | TIME | 0 … 3 | 0.15 | pow |
 | `jp-tune` | MASTER | TUNE | -50 … 50 | 0 | linear |
 | `jp-age` | MASTER | AGE | 0 … 1 | 0.3 | linear |
+| `jp-model` | MASTER | MODEL | 0 CLASSIC / 1 IR3109 | 1 | switch |
 | `jp-vol` | MASTER | VOLUME | 0 … 1 | 0.7 | pow |
 
 Presets:
@@ -1376,6 +1505,24 @@ Presets:
 - `87-upright-bass` — 87 UPRIGHT BASS: triangle under a synced pulse, ENV-1 on VCO-2 for the pluck
 - `88-harmonica` — 88 HARMONICA: Blues harp: VCO-2 saw at 4' synced to a square VCO-1, with ENV-1 (A 3.5, D 5, S 5) sweeping VCO-2 pitch at 2.5 for a sync reed bite; 12 dB filter at 5, res 3, HPF 2.5, full key follow; env key follows on. Left third of the sheet is washed out.
 - `cross-bells` — (ours) CROSS MOD: VCO-2's sine a fifth up drives VCO-1's pitch, clangorous bells
+- `aurora/blue-hour` — Lead. A square lead with a trace of vibrato and a low sine.
+- `aurora/celeste` — Pluck. A quiet FM chime with a glassy aftertone. Leave space above C5.
+- `aurora/crystal-radio` — Pluck. High pulse and a sine root. Let the top of a broken ninth ring.
+- `aurora/deep-blue` — Bass. A saw above a sine foundation. Hold A1 and answer an octave up.
+- `aurora/eclipse` — Pad. A distant fifth moving under a low pulse. Hold a minor ninth.
+- `aurora/flashbulb` — Brass. Bright pulse stabs for offbeats. Keep the chords short.
+- `aurora/grand-prix` — Brass. A wide brass stab that opens behind the beat. Try a major sixth.
+- `aurora/ion-tail` — Pad. A rising high octave through a four-pole sweep. Hold for four seconds.
+- `aurora/laser-harp` — Pluck. Narrow pulse, fast rising filter and a short octave answer.
+- `aurora/night-bus` — Bass. A moving pulse behind a solid saw. Sustain the last note.
+- `aurora/opal` — Pluck. A soft triangle with a bright upper fifth. Play in the middle register.
+- `aurora/pacific` — Pad. Wide saws with a gentle delayed vibrato. Play open sevenths.
+- `aurora/panther` — Bass. Two octaves of saw into an inverted envelope. Leave gaps for the snap.
+- `aurora/polar-night` — Texture. Shifting sidebands from a low modulator. Play a low fifth.
+- `aurora/silk-road` — Pad. Slow PWM strings. Spread the left hand and let the voices overlap.
+- `aurora/sunflare` — Lead. A climbing sync vowel. Let the attack finish before the next note.
+- `aurora/torque` — Bass. A short sync snarl with the low root left intact.
+- `aurora/white-dwarf` — Texture. A narrow band of wind through a resonant filter. Try high inversions.
 
 ## juno2
 
@@ -1395,11 +1542,11 @@ Presets:
 | `jn-noise` | DCO | NOISE | 0 … 1 | 0 | pow |
 | `jn-detune` | DCO | DETUNE | 0 … 1 | 0 | linear |
 | `jn-hpf` | HPF | FREQ | 0 0 / 1 1 / 2 2 / 3 3 | 1 | switch |
-| `jn-cutoff` | VCF | FREQ | 30 … 16000 | 1800 | exp |
-| `jn-res` | VCF | RES | 0 … 1 | 0.1 | linear |
-| `jn-env` | VCF | ENV | -1 … 1 | 0.17 | linear |
-| `jn-lfovcf` | VCF | LFO | 0 … 1 | 0 | pow |
-| `jn-kybd` | VCF | KYBD | 0 … 1 | 0.5 | linear |
+| `jn-cutoff` | FILTER | CUTOFF | 30 … 16000 | 1800 | exp |
+| `jn-res` | FILTER | RES | 0 … 1 | 0.1 | linear |
+| `jn-env` | FILTER MOD | ENV | -1 … 1 | 0.17 | linear |
+| `jn-lfovcf` | FILTER MOD | LFO | 0 … 1 | 0 | pow |
+| `jn-kybd` | FILTER MOD | KYBD | 0 … 1 | 0.5 | linear |
 | `jn-atk` | ENV | ATK | 0.001 … 3 | 0.01 | exp |
 | `jn-dec` | ENV | DEC | 0.002 … 12 | 0.3 | exp |
 | `jn-sus` | ENV | SUS | 0 … 1 | 0.6 | linear |
@@ -1407,6 +1554,8 @@ Presets:
 | `jn-vca-mode` | VCA | MODE | 0 ENV / 1 GATE | 0 | switch |
 | `jn-level` | VCA | LEVEL | 0 … 1 | 0.6 | pow |
 | `jn-age` | VCA | AGE | 0 … 1 | 0.3 | linear |
+| `jn-color` | VCA | COLOR | 0 … 1 | 0 | linear |
+| `jn-model` | FILTER | MODE | 0 SOFT / 1 OPEN / 2 IR3109 | 2 | switch |
 
 Presets:
 
@@ -1415,9 +1564,12 @@ Presets:
 - `breezy-string-pad` — Soft breezy string pad, chorus-ready
 - `bright-brass-stab` — Bright synth brass stab
 - `clean-chorus-keys` — Clean chorused poly keys
+- `cut-brass` — Fast brass for syncopated chord stabs
+- `glass-reed` — Pulse pluck with a short glassy tail
 - `hazy-slow-attack-pad` — Hazy slow-attack modulated pad
 - `juno-bass` — Round mono-style Juno bass
 - `lush-pad` — Lush detuned pad
+- `night-ferry` — Slow PWM and staggered chord attacks
 - `party-chord-stab` — Short party chord stab
 - `pluck-keys` — Short electric pluck, no sustain
 - `polite-synth-pop-keys` — Polite synth-pop chords
@@ -1425,13 +1577,30 @@ Presets:
 - `string-machine-wash` — String-machine-ish ensemble wash
 - `strings` — Classic Juno string ensemble
 - `tv-intro-brass` — Optimistic TV-intro poly brass
+- `voltage-bass` — Short bass with a restrained sub under the saw
 - `warm-chord-plucks` — Warm short chord plucks
 - `wide-sunny-pad` — Wide sunny melancholic pad
 - `afterimage/horizon` — Slow detuned pad without sub, with two-voice stereo unison; Afterimage Express. Upper chord voicings leave space for bass.
+- `sodium/alley-cat` — Bass. The inverted envelope opens as the note falls away. Hold the root.
+- `sodium/bottle-green` — Pluck. A resonant droplet. Let notes overlap.
+- `sodium/curtain-call` — Keys. Bright brass scoop with a little drift. Play wide triads.
+- `sodium/eastbound` — Bass. A focused saw with an octave below. Play short low octaves.
+- `sodium/floorboard` — Bass. Long square bass with a slow moving top. Try the second octave.
+- `sodium/lifeline` — Lead. Singing saw with delayed vibrato. Hold the highest note.
+- `sodium/mirrorball` — Pluck. An octave up with a square underneath. Alternate high and low notes.
+- `sodium/pinlight` — Pluck. Glassy pulse over a quiet octave. Use broken sevenths.
+- `sodium/rubber-stamp` — Bass. Hollow pulse snap. Play gaps between the notes.
+- `sodium/shortwave` — Texture. Tuned static through the resonant filter. Try minor ninths.
+- `sodium/sodium-lamps` — Pad. A slow pulse against a steady saw. Hold a major ninth.
+- `sodium/soft-focus` — Pad. A dark bank of bowed squares. Spread both hands.
+- `sodium/soft-pedal` — Keys. A gentle square and sub. Let notes run together.
+- `sodium/square-mile` — Lead. A hollow octave with a rapid pulse shimmer.
+- `sodium/teletype` — Pluck. Dry, muted sixteenths with a little key noise.
+- `sodium/thin-air` — Pad. High filtered strings. Leave room for bass underneath.
 
 ## kit
 
-**Skinwork Kit**, instrument, 12 voices.
+**Session Kit**, instrument, 12 voices.
 Drum notes: kick = 36, snare = 38, side = 37, lt = 41, mt = 45, ht = 48, ch = 42, ph = 44, oh = 46, crash = 49, ride = 51, bell = 53.
 
 | param | section | label | range | default | notes |
@@ -1463,11 +1632,12 @@ Drum notes: kick = 36, snare = 38, side = 37, lt = 41, mt = 45, ht = 48, ch = 42
 
 Presets:
 
-- `default` — A studio kit: 18-inch kick, 14-inch snare, three toms, hats, crash and ride
-- `funk-dry` — Tight and dead: short heads, crisp snare, closed hats up front
-- `gong-wash` — Cymbals left to bloom: heavy coupling and long decays for swells
-- `jazz` — Small kit tuned high, light sticks, long washy cymbals, loose wires
-- `rock` — Big low tuning, hard sticks, the toms drop in pitch when hit hard
+- `default` — A studio kit: 18-inch kick, 14-inch snare, three toms, hats, crash and ride. Naked Drums ride and Muldjord crash (CC BY 4.0, see NOTICE).
+- `funk-dry` — Tight and dead: short heads, crisp snare, closed hats up front. Naked Drums ride and Muldjord crash (CC BY 4.0, see NOTICE).
+- `gong-wash` — Cymbals left to bloom: heavy coupling and long decays for swells. Naked Drums ride and Muldjord crash (CC BY 4.0, see NOTICE).
+- `jazz` — Small kit tuned high, light sticks, long washy cymbals, loose wires. DRSKit ride and Muldjord crash (CC BY 4.0, see NOTICE).
+- `rock` — Big low tuning, hard sticks, the toms drop in pitch when hit hard. Naked Drums ride and Muldjord crash (CC BY 4.0, see NOTICE).
+- `vcsl` — Original VCSL recordings throughout, including hats, crash, ride and bell (CC0).
 
 ## ms20
 
@@ -1475,7 +1645,7 @@ Presets:
 
 | param | section | label | range | default | notes |
 |---|---|---|---|---|---|
-| `vco1-wave` | VCO1 | WAVE | 0 TRI / 1 SAW / 2 PUL | 1 | switch |
+| `vco1-wave` | VCO1 | WAVE | 0 TRI / 1 SAW / 2 PUL / 3 NOISE | 1 | switch |
 | `vco-octave` | VCO1 | SCALE | 0 32 / 1 16 / 2 8 / 3 4 | 2 | switch |
 | `vco2-wave` | VCO2 | WAVE | 0 SAW / 1 SQR / 2 PUL / 3 RING | 2 | switch |
 | `vco2-octave` | VCO2 | SCALE | 0 16 / 1 8 / 2 4 / 3 2 | 1 | switch |
@@ -1489,7 +1659,7 @@ Presets:
 | `cutoff` | LPF | CUT | 20 … 18000 | 1200 | exp |
 | `resonance` | LPF | PEAK | 0 … 2 | 1 | linear |
 | `drive` | LPF | DRV | 0.25 … 4 | 1 | exp |
-| `lpf-mode` | LPF | MODE | 0 HOT / 1 WET / 2 K35 / 3 OTA | 2 | switch |
+| `lpf-mode` | LPF | MODE | 0 HOT / 1 WET / 2 OLD K35 / 3 OLD OTA / 4 K35 / 5 OTA / 6 ACID | 4 | switch |
 | `env-amount` | LPF | ENV | 0 … 8 | 2 | linear |
 | `level` | VCA | LVL | 0 … 1 | 0.44 | pow |
 | `age` | VCA | AGE | 0 … 1 | 0.4 | linear |
@@ -1526,16 +1696,24 @@ Presets:
 Presets:
 
 - `acid-bass` — Squelchy resonant bass — play low, ride LPF CUT
+- `acid-wire` — Fast bright accent with a hot input and a sharply peaked ACID return.
 - `aggressive-fill-lead` — Short aggressive lead / fill
 - `buzz-lead` — Bright buzzy lead with a touch of MG wobble
+- `k35-cellar` — Short low-pass bends with a little VCA output fed back into the mixer.
+- `k35-claw` — Square through two resonant peaks. The filter envelope pulls the high-pass up under the low-pass.
+- `k35-cone` — Single low square with a slow opening filter. Try F1.
+- `k35-dredge` — Long low sweep with detuned ramps and a little post-VCA feedback.
+- `k35-rasp` — Bright double peak with moving high-pass and overdriven oscillators.
 - `k35-round-bass` — K35 bass: full low end, a gentle peak, short EG2 sweep
 - `k35-scream` — K35 filters both peaked and driven: the early MS-20 scream
+- `k35-undertow` — Twin saws through a low resonant sweep. Hold F1 for the closing growl.
 - `mild-acid-bass` — Mild acid, not techno
 - `minimal-8th-bass` — Minimal 8th-note spoken-verse bass
 - `nasal-sneer-lead` — Nasal sneering mono lead
 - `octave-night-bass` — Faster octave night-drive bass
+- `ota-glass` — Clear high resonance, light input and slow pitch drift.
 - `ota-singing-lead` — OTA LPF, peak high and clean: the later MS-20, symmetric and singing
-- `patch-feedback-growl` — VCA OUT back into FLT IN: the OTA growls and sings as the note swells
+- `patch-feedback-growl` — VCA OUT back into FLT IN: the K35 growls and sings as the note swells
 - `patch-fm-metal-bass` — VCO2 a fifth up into LPF CUT at audio rate: a metallic, clangy bass
 - `patch-sh-bubbles` — S&H on LPF CUT, clocked by the MG: random bubbling under a peaked K35
 - `patch-tracking-lead` — KBD on LPF CUT for full tracking, MG on PITCH for a slow vibrato, PRESS opens it
@@ -1550,6 +1728,22 @@ Presets:
 - `tight-pulse-bass` — Tight tollgate pulse bass
 - `vibrato-lead` — Vibrato + portamento lead
 - `afterimage/ion-trail` — Resonant mono call with brief portamento and a soft onset; Afterimage Express. Overlap notes for glide.
+- `basalt/blue-flame` — Lead. OTA singing triangle with a light vibrato. Hold high notes.
+- `basalt/caustic` — Lead. Acid squelch. Run a slide between octaves.
+- `basalt/deep-fault` — Bass. K35 low sweep with a small feedback return. Hold a low A.
+- `basalt/flint` — Pluck. K35 woody short pluck. Velocity moves the low-pass cutoff.
+- `basalt/jackhammer` — Bass. K35 hard initial pitch dive. Play dry sixteenths.
+- `basalt/live-wire` — Lead. K35 audio-rate cutoff movement. Bend a sustained note.
+- `basalt/magma` — Texture. K35 slowly moving feedback drone. Sustain D2.
+- `basalt/obsidian` — Pluck. OTA bright pulse pluck with key tracking. Play above C4.
+- `basalt/quarry` — Bass. K35 saw over a firm triangle. Play short, hard octaves.
+- `basalt/red-clay` — Bass. K35 pressure pushes the high-pass peak up into a nasal snarl.
+- `basalt/sheet-metal` — Hit. K35 filtered noise and ring percussion. Sequence octave jumps.
+- `basalt/sinkhole` — Hit. K35 low tom. Trigger short notes below C3.
+- `basalt/siren` — Lead. OTA sweeping band with a delayed envelope. Leave a long gap.
+- `basalt/slipstream` — Bass. OTA rounded pulse bass with a slow width sweep.
+- `basalt/tar-pit` — Bass. K35 ring modulation and a resonant low shelf. Play a sparse riff.
+- `basalt/telemetry` — Texture. OTA stepped noise and resonant chirps. MG sets the clock.
 
 ## organ
 
@@ -1625,7 +1819,7 @@ Presets:
 | `p5-lvl-a` | MIXER | OSC A | 0 … 1 | 1 | pow |
 | `p5-lvl-b` | MIXER | OSC B | 0 … 1 | 0.8 | pow |
 | `p5-lvl-n` | MIXER | NOISE | 0 … 1 | 0 | pow |
-| `p5-ftype` | FILTER | TYPE | 0 P5 / 1 OB / 2 OB BP | 0 | switch |
+| `p5-ftype` | FILTER | TYPE | 0 P5 / 1 OB / 2 OB BP / 3 REV 3 | 3 | switch |
 | `p5-cutoff` | FILTER | CUTOFF | 20 … 18000 | 1600 | exp |
 | `p5-res` | FILTER | RES | 0 … 1.1 | 0.15 | linear |
 | `p5-env` | FILTER | ENV | 0 … 1 | 0.35 | linear |
@@ -1658,9 +1852,50 @@ Presets:
 - `poly-strings` — String ensemble pad: detuned saws, slow vibrato, soft attack
 - `prophet-brass` — Classic 5-voice brass: two detuned saws, slow filter swell
 - `shred-lead` — Serious shred: FEEDBACK past unity, hot DRIVE and HEAT, sputtering lead
+- `slow-sync-sweep` — Rev 3 pulse brass. Hold a chord for three seconds as the voices rise through the sync sweep.
 - `sync-lead` — Sync sweep lead: filter env sweeps synced OSC A through POLY-MOD
 - `afterimage/solar-brass` — Short Oberheim-mode brass with a soft attack and detuned oscillators; Afterimage Express.
 - `afterimage/vector-arp` — Narrow-pulse pluck with two-voice unison; Afterimage Express. Try sixteenths above middle C; delay is not included.
+- `halation/alloy` — Bell. Inharmonic triangle FM over a pitched low tine. Leave space between strikes.
+- `halation/black-chrome` — Bass. Sync growl over a steady root. Dig into the first note of each bar.
+- `halation/black-ice` — Texture. A cracked high partial rises through a dark root. Hold a low fifth and vary Poly-Mod OSC B.
+- `halation/brass-knuckle` — Bass. Slow brass scoop and a wide pair of saws. Leave room between notes.
+- `halation/breakwater` — Bass. Dense low saw with a triangle foundation. Hold the root, then answer an octave up.
+- `halation/carbon` — Bass. Hard pulse bite and a short resonant snap for clipped sixteenths.
+- `halation/chandelier` — Pluck. A high silvery chime above the root. Let the notes ring.
+- `halation/clavinetta` — Keys. A short nasal pulse with velocity-sensitive bite.
+- `halation/copper-cut` — Brass. Short sync stabs with a bright upward flick. Play off the beat.
+- `halation/dewpoint` — Pluck. Rounded square with a bright octave that fades into the tail.
+- `halation/drowned-bell` — Texture. Fixed-frequency modulation bends a struck bell into a metallic drone. Play slow single notes around C3.
+- `halation/dust-storm` — Texture. A pitched gust of filtered noise. Hold a wide chord and raise resonance gently.
+- `halation/felt` — Keys. A quiet triangle and a dusty pulse. Play close voicings softly.
+- `halation/flare` — Lead. A singing sync octave. Lean into long high notes.
+- `halation/foundry` — Percussion. Noise and a diving sync saw for low industrial hits.
+- `halation/high-cloud` — Pad. A bright octave floats above a triangle. Voice it in the middle register.
+- `halation/ice-nine` — Pluck. A glassy filter ping tuned by the keyboard. Accent the top note.
+- `halation/kiln` — Bass. Rough filter modulation over a solid low octave. Try a slow riff.
+- `halation/lightwell` — Pluck. Shimmering high partials over a quiet triangle. Let adjacent notes overlap.
+- `halation/low-tide` — Bass. A deep rounded triangle with just enough saw to read on small speakers.
+- `halation/marquee` — Brass. Broad twin saws that open just after the downbeat.
+- `halation/night-train` — Pad. A dark fifth with a trace of air and a low beating filter.
+- `halation/parade` — Brass. A firm octave stack for a two-handed hook.
+- `halation/polaroid` — Keys. Detuned saws mellow into a sustained bed under the melody.
+- `halation/quartz` — Pluck. Narrow resonant glint from a short noise burst and a fifth.
+- `halation/radio-star` — Bell. A fixed modulator splinters the upper notes. Try octave jumps.
+- `halation/red-shift` — Texture. A slow sync climb breaks into a ragged choir. Voice a minor ninth across two octaves.
+- `halation/relay` — Bass. A hollow pulse steps through a changing duty cycle on held notes.
+- `halation/rubber-sole` — Bass. Springy filter accent. Alternate soft ghost notes and hard octaves.
+- `halation/silk-screen` — Pad. Two pulses narrow and widen together. Hold open chords.
+- `halation/slow-orbit` — Pad. A low oscillator bends pulse width and cutoff together. Hold for two bars.
+- `halation/sugar-wire` — Pluck. Fine metallic edge from audio-rate pulse modulation. Try quick arpeggios.
+- `halation/sundown` — Pad. Warm detuned saws with a slow filter tide. Spread the left hand.
+- `halation/switchback` — Lead. A stepped octave trill. Hold one note and change LFO rate.
+- `halation/tines` — Pluck. A quick sync strike falls into a soft fundamental.
+- `halation/torch` — Lead. Biting saws with feedback and a broad fifth.
+- `halation/undertow` — Texture. Two slow modulations pull a sub pulse in and out of focus. Sustain a low octave.
+- `halation/velour` — Lead. A mellow square and a light vibrato for lyrical lines.
+- `halation/viola-section` — Strings. A soft bow and a gently moving pulse. Join adjacent chords.
+- `halation/vitreous` — Pluck. A thin pulse over a clean triangle. Play broken ninths above middle C.
 
 ## rack
 
@@ -1680,11 +1915,14 @@ Presets:
 
 Presets:
 
-- `bass-di-amp` — Fretwire Bass split into a compressed DI and a 15-inch amp. BLEND crossfades them, GROWL drives the amp, PUNCH squeezes the DI.
+- `bass-di-amp` — Knuckle Bass split into a compressed DI and a 15-inch amp. BLEND crossfades them, GROWL drives the amp, PUNCH squeezes the DI.
 - `bass-pad-split` — Juno bass under the split point, string pad over it
+- `bloom` — One centered bass and two slowly opening detuned voices. Overlap notes for glide. Try E1 through B2.
 - `epiano-pad-layer` — FM e-piano layered over a quiet Juno pad
 - `fretwire-clean-rig` — Fretwire into a clean amp, slapback and a small room. PICKUP picks neck, both or bridge; TONE opens the tone pot and the amp's treble together.
 - `fretwire-crunch-rig` — Fretwire into a crunch amp. DRIVE turns the gain up and the amp's level down with it, so the rig holds its loudness.
+- `short-fuse-arc` — Layered DS-404 snare on D2 (38). HEAD sets the 144 Hz strike, RETURN the 132 Hz tail, CHEST the low thump and WIRES the delayed rattle.
+- `studio-cut-rack` — DS-404 through Era with a gated plate on snare and clap. Play 36, 38, 39, 42, 45, 46.
 
 ## rhodes
 
@@ -1697,6 +1935,7 @@ Presets:
 | `rd-bark-decay` | TINE | SNAP | 0 … 1 | 0.2 | linear |
 | `rd-bar-q` | BODY | DECAY | 0 … 1 | 0.4 | linear |
 | `rd-bar-detune` | BODY | CHORUS | 0 … 1 | 0.3 | linear |
+| `rd-touch` | BODY | TOUCH | 0 ORIG / 1 STAGE | 0 | switch |
 | `rd-pickup-drive` | PICKUP | DRIVE | 0 … 1 | 0.3 | linear |
 | `rd-voicing` | PICKUP | VOICE | 0 … 1 | 0.4 | linear |
 | `rd-warmth` | AMP | TONE | 0 … 1 | 0.5 | linear |
@@ -1709,6 +1948,14 @@ Presets:
 - `default` — A 1977 Mark I, direct: fitted to a sampled piano. Soft is round, hard barks
 - `mellow` — Tines backed off, dark amp: round at any touch
 - `tine-bell` — The tine's ping pushed far past the real thing, over a clean note
+- `stage/blue-hour` — Wide dynamic range with a mellow upper register.
+- `stage/harp-73` — Direct Stage piano. From a soft round tine to a hard double pulse.
+- `stage/ice-bucket` — Chiming upper register. Leave space between the chords.
+- `stage/matchbook` — Close pickup, fast hammer. Lean hard into the low middle keys.
+- `stage/motel` — Dark felted comping with the pickup set back.
+- `stage/porcelain` — Bright bell and a slow shimmer on long notes.
+- `stage/smoke-ring` — Softly beating long chords for the back of a mix.
+- `stage/turnpike` — Clipped funk comping. Play offbeats around C4.
 
 ## sampler
 
@@ -1736,6 +1983,9 @@ Presets:
 | `smp-rel` | ENV | REL | 0.01 … 5 | 0.3 | exp |
 | `smp-vel` | AMP | VEL | 0 … 1 | 1 | linear |
 | `smp-level` | AMP | LEVEL | 0 … 1 | 0.7 | pow |
+| `smp-stop` | PITCH | STOP | 0 … 1 | 1 | linear |
+| `smp-slices` | PITCH | SLICES | 1 … 32 | 1 | integer |
+| `smp-xfade` | LOOP | XFADE | 0 … 0.25 | 0 | pow |
 
 Presets:
 
@@ -1748,6 +1998,14 @@ Presets:
 - `octave-down` — Pitched an octave down, longer tail
 - `raw` — Clean one-shot, no loop
 - `sp1200-kit` — SP-1200 drums: 12-bit drop-sample, pitched-down grit, fixed filter
+- `after-hours/blue-hour` — Short, woody upright bass. Leave air between notes.
+- `after-hours/cut-glass` — Slow the ring down into a glass harp. Try C4 through C6.
+- `after-hours/halo` — Breathy vowel pad. A long crossfade keeps the sustain moving.
+- `after-hours/lobby-lights` — Velvety electric keys through a tracking compander. Try open ninths.
+- `after-hours/night-shift` — Finger bass through a fixed 12-bit clock. Dig in for a harder front.
+- `after-hours/silver-dust` — Thumb piano with a bright attack and a soft, crossfaded shimmer under held notes.
+- `after-hours/tabla-cuts` — Eight equal chops at 120 BPM. Play MIDI 60 through 67 in any order.
+- `after-hours/velour` — Bowed strings with a long overlap in the body of the note.
 - `karoryfer/emilyguitar` — Emily, Epiphone electric with flatwounds, direct, clean (Karoryfer, CC0)
 - `karoryfer/fashionbass` — Fashionbass, fingered electric bass direct, five velocity layers (Karoryfer, CC0)
 - `karoryfer/growlybass` — Growlybass, Squier Jazz Bass fingered, clean (Karoryfer, CC0)
@@ -1794,6 +2052,7 @@ Presets:
 | `cmi-vib-rate` | VIB | SPEED | 0 … 12 | 5.5 | linear |
 | `cmi-vel` | OUT | VEL | 0 … 1 | 0 | linear |
 | `cmi-vol` | OUT | VOL | 0 … 1 | 0.8 | pow |
+| `cmi-edit` | LOOP | EDIT | 0 PLAY / 1 REV / 2 FLIP / 3 SWAP / 4 HOLD | 0 | switch |
 
 Presets:
 
@@ -1806,6 +2065,14 @@ Presets:
 - `ocarina-loop` — VCSL ocarina with a segment loop in the sustain, the CMI way
 - `pluck` — The bundled pluck as CMI voice RAM: 24 kHz, 8-bit
 - `pluck-grit` — Pluck sampled at 10 kHz: the card's clock grain up front
+- `after-hours/clockwork` — Metal percussion with an eight-segment ratchet loop.
+- `after-hours/cold-front` — Fretless bass with a reversed sustain and a restrained vibrato.
+- `after-hours/ghost-wire` — A flute fragmented into mirrored grains. Hold close voicings.
+- `after-hours/moon-tide` — Choir with the attack intact and a long reversed vowel loop.
+- `after-hours/porcelain` — Glass chime with the noisy strike skipped. The tail runs backwards.
+- `after-hours/relay` — String pluck dissolving into swapped segment pairs.
+- `after-hours/rewind` — Orchestral swell with the transient at the end. Hold the chord.
+- `after-hours/rubber-room` — Thumb slap, then freeze a single 128-byte cycle for the sustain.
 - `slab/alto-sax` — Slab: an alto sax, looped. Source made with Stable Audio 3 Small Music (Stability AI), prompt "solo alto saxophone playing one long sustained note, breathy warm jazz tone, dry close microphone, no accompaniment", seed 308; stored as CMI voice RAM, 8-bit at 20 kHz. CC0.
 - `slab/anvil` — Slab: a hammer on steel. Source made with Stable Audio 3 Small SFX (Stability AI), prompt "a single hit on a heavy steel plate with a hammer, piercing metallic clang that rings out, close microphone", seed 402; stored as CMI voice RAM, 8-bit at 24 kHz. CC0.
 - `slab/bari-sax` — Slab: a short baritone sax honk. Source made with Stable Audio 3 Small Music (Stability AI), prompt "solo baritone saxophone playing one deep low staccato note, big gritty honk, dry, no accompaniment", seed 405; stored as CMI voice RAM, 8-bit at 16 kHz. CC0.
@@ -1889,9 +2156,23 @@ Presets:
 
 **Ampstack**, stereo insert effect.
 
+STACK uses an offset second gain stage with independent coupling and
+a harder-driven third stage. For a head-only signal, select CAB OFF and
+follow with Convo and a cabinet IR. PORT uses the bass stack with a
+25 Hz coupling corner. Pair it with 4x10 for a 235 Hz lift and 700 Hz dip.
+These are listening matches to specific settings, not circuit replicas.
+
+Drag the microphone left to right from cone center to edge, and up to
+pull back from the grille. DIST reduces the low resonance by up to 5 dB
+and lowers the high cut by up to 18%. Zero keeps the original response.
+Both axes are normalized and available as knobs. CAB OFF bypasses both.
+The speaker icons follow the selected cabinet. DRIVE follows the power
+stage envelope. The curve shows the passive tone stack, presence and
+active cabinet from 30 Hz to 16 kHz, excluding distortion, DI and output gain.
+
 | param | section | label | range | default | notes |
 |---|---|---|---|---|---|
-| `amp-voice` | PREAMP | VOICE | 0 BASS / 1 CLEAN / 2 BRIT / 3 HIGAIN | 1 | switch |
+| `amp-voice` | PREAMP | VOICE | 0 BASS / 1 CLEAN / 2 BRIT / 3 HIGAIN / 4 STACK / 5 PORT | 1 | switch |
 | `amp-gain` | PREAMP | GAIN | 0 … 1 | 0.3 | linear |
 | `amp-tight` | PREAMP | TIGHT | 10 … 400 | 20 | exp |
 | `amp-bass` | TONE | BASS | 0 … 1 | 0.5 | linear |
@@ -1902,6 +2183,7 @@ Presets:
 | `amp-sag` | POWER | SAG | 0 … 1 | 0.3 | linear |
 | `amp-cab` | CAB | CAB | 0 OFF / 1 1x12 / 2 4x12 / 3 1x15 / 4 8x10 / 5 4x10 | 1 | switch |
 | `amp-mic` | CAB | MIC | 0 … 1 | 0.2 | linear |
+| `amp-distance` | CAB | DIST | 0 … 1 | 0 | linear |
 | `amp-blend` | OUT | BLEND | 0 … 1 | 0 | linear |
 | `amp-level` | OUT | LEVEL | -24 … 24 | 0 | linear |
 
@@ -2022,6 +2304,7 @@ Presets:
 | `chorus-fb` | CHOKE | FDBK | 0 … 0.9 | 0 | linear |
 | `chorus-hp` | CHOKE | WET HP | 0 … 800 | 0 | pow |
 | `chorus-invert` | CHOKE | INVERT | 0 OFF / 1 ON | 0 | switch |
+| `chorus-lpf` | CHOKE | LPF | 0 OLD / 1 HZ | 1 | switch |
 
 Presets:
 
@@ -2079,7 +2362,7 @@ Presets:
 
 | param | section | label | range | default | notes |
 |---|---|---|---|---|---|
-| `convo-predelay` | SPACE | PREDELAY | 0 … 200 | 10 | pow |
+| `convo-predelay` | SPACE | PREDELAY | 0 … 200 | 10 | pow, zero bypasses the predelay ring |
 | `convo-lowcut` | SPACE | LO CUT | 20 … 1000 | 80 | exp |
 | `convo-highcut` | SPACE | HI CUT | 1000 … 20000 | 16000 | exp |
 | `convo-width` | OUT | WIDTH | 0 … 1.5 | 1 | linear |
@@ -2090,6 +2373,23 @@ Presets:
 
 - `bowed-cymbal` — A bowed cymbal as the room: every note swells through it
 - `hall` — The synthetic stereo hall
+
+## deesser
+
+**De-Esser**, stereo insert effect.
+
+| param | section | label | range | default | notes |
+|---|---|---|---|---|---|
+| `ess-freq` | VOICE | FREQ | 2500 … 10000 | 5000 | exp |
+| `ess-thresh` | VOICE | THRESH | -30 … -2 | -12 | linear |
+| `ess-range` | VOICE | RANGE | 0 … 18 | 8 | linear |
+| `ess-rel` | VOICE | REL | 0.005 … 0.15 | 0.035 | exp |
+| `ess-listen` | VOICE | LISTEN | 0 OUT / 1 DIFF | 0 | switch |
+
+Presets:
+
+- `low-sh` — Lower split for broad sh and ch sounds
+- `soft-air` — Gentle top end control for close vocals
 
 ## delay2
 
@@ -2530,6 +2830,29 @@ Presets:
 - `steel-vortex` — Wide resonant twelve-stage movement for industrial foley; compensated drive
 - `twelve-stage-orbit` — Deep twelve-stage sweep; opposite stereo LFOs for sustained synths
 
+## prism
+
+**Prism**, stereo insert effect.
+
+| param | section | label | range | default | notes |
+|---|---|---|---|---|---|
+| `pr-bass` | FIELD | BASS | 0 … 400 | 0 | linear |
+| `pr-cross` | FIELD | SPLIT | 100 … 10000 | 1100 | exp |
+| `pr-low` | FIELD | LOW | 0 … 2 | 1 | linear |
+| `pr-high` | FIELD | HIGH | 0 … 2 | 1 | linear |
+| `pr-air` | DRIFT | AIR | 0 … 1 | 0 | linear |
+| `pr-motion` | DRIFT | MOVE | 0 … 1 | 0 | linear |
+| `pr-rate` | DRIFT | RATE | 0.01 … 5 | 0.12 | exp |
+| `pr-listen` | OUT | LISTEN | 0 STEREO / 1 MONO / 2 SIDE | 0 | switch |
+| `pr-out` | OUT | LEVEL | -24 … 6 | 0 | linear |
+
+Presets:
+
+- `glass-rain` — Moving high reflections for short FM notes.
+- `single-source` — Static phase dispersion for mono sources.
+- `slow-orbit` — A long sweep for sustained chords. Bass stays centered.
+- `solid-floor` — Narrow the low end and lift existing stereo detail.
+
 ## resonator2
 
 **Modal Bank**, stereo insert effect.
@@ -2677,11 +3000,11 @@ Presets:
 
 | param | section | label | range | default | notes |
 |---|---|---|---|---|---|
-| `verb-algo` | SPACE | ALGO | 0 PLATE / 1 ROOM / 2 HALL | 0 | switch |
+| `verb-algo` | SPACE | ALGO | 0 PLATE / 1 ROOM / 2 HALL | 2 | switch |
 | `verb-size` | SPACE | SIZE | 0.5 … 1.5 | 1 | linear |
 | `verb-decay` | SPACE | DECAY | 0.2 … 40 | 3 | exp |
 | `verb-diff` | SPACE | DIFF | 0 … 1 | 1 | linear |
-| `verb-dens` | SPACE | DENSITY | 0 CLASSIC / 1 VELVET | 0 | switch |
+| `verb-dens` | RECALL | DENSITY | 0 CLASSIC / 1 VELVET / 2 WANDER | 2 | switch |
 | `verb-predelay` | INPUT | PREDLY | 0.001 … 0.25 | 0.02 | exp |
 | `verb-pre-sync` | INPUT | SYNC | 0 FREE / 1 1/64 / 2 1/32 / 3 1/16 / 4 1/8 | 0 | switch |
 | `verb-lowcut` | INPUT | LO CUT | 20 … 1000 | 20 | exp |
@@ -2698,6 +3021,7 @@ Presets:
 | `verb-gate-thr` | GATE | THRESH | -60 … 0 | -30 | linear |
 | `verb-gate-hold` | GATE | HOLD | 0.05 … 1 | 0.35 | exp |
 | `verb-gate-shape` | GATE | SHAPE | -1 … 1 | 0 | linear |
+| `verb-bloom` | SPACE | BLOOM | 0 … 1 | 0 | linear |
 
 Presets:
 
@@ -2723,6 +3047,18 @@ Presets:
 - `velvet-room` — Dense, flutter-free room for drums and guitars: velvet scattering, no input smear
 - `vocal-hall` — Smooth hall for a lead vocal: a sixteenth of predelay, the bottom cut
 - `vocal-plate` — Aperitivo: vocal / lead plate
+- `afterglow/afterimage` — Slowly moving high wash for a pluck that should outlive the bar.
+- `afterglow/backdraft` — A rising gated room for a snare pickup or a reversed chord.
+- `afterglow/glasshouse` — Clear upper mids and little pitch movement for piano or glassy keys.
+- `afterglow/loading-bay` — Uneven concrete reflections around low toms and industrial percussion.
+- `afterglow/night-terminal` — A dark swell behind brass. Hold the chord, then listen to the low strings fall away.
+- `afterglow/red-curtain` — Warm concert hall for strings. Let a slow bow carry into the next chord.
+- `afterglow/relay` — Short tiled room for rim shots. The first reflections do most of the work.
+- `afterglow/satin` — A vocal plate with a clear gap for consonants and a silky tail.
+- `afterglow/shutter` — A fast gated burst that leaves space for the next sixteenth.
+- `afterglow/silver-leaf` — A bright plate for snare and claps with a quick soft edge.
+- `afterglow/vapor-trail` — Wide, dark return for a mono lead. The dry attack stays in front.
+- `afterglow/velour` — Close and warm for a dry electric piano or soft vocal.
 
 ## wob2
 

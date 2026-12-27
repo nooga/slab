@@ -41,6 +41,7 @@ ustruct: CmiState
   ( per-note expression: the key, the unquantized clock it asked for, and
     the filter latch plus the zone's TONE, in steps )
   f64 key  f64 clock  f64 fsteps
+  f64 edit  f64 first  f64 limit
   f64 gain0  ( the zone's level at note-on; per-note gain scales it )
 ;
 
@@ -67,6 +68,7 @@ ustruct: CmiParams
   f64 note-seq
   f64 choke 16
   f64 rr-count 128
+  f64 edit
 ;
 
 ( The master oscillator, 34.291712 MHz / 2 scaled by the master-tune
@@ -123,6 +125,9 @@ dsp: cmi-note-on | ctx:Ctx state:CmiState params:CmiParams |
   ( the segment loop )
   params.loop-start 128.0 f* slen fmin | lss |
   params.loop-end 1.0 f+ 128.0 f* slen fmin | les |
+  params.edit -> state.edit
+  lss -> state.first
+  les -> state.limit
   start  lss kr f/  f+ -> state.ls
   start  les kr f/  f+ -> state.le
   params.loop-mode 0.5 f>  les lss f>  and mask>f -> state.loop-on
@@ -192,12 +197,30 @@ dsp: cmi-note-off | ctx state:CmiState params:CmiParams |
   state.oneshot 0.5  state.age  state.gate-time  fsel-lt -> state.gate-time
 ;
 
+( Transform only the selected RAM window. Addresses are integer bytes,
+  independent of pitch. SWAP leaves a short final pair untouched. )
+dsp: cmi-address | state:CmiState j -- addr |
+  state.edit | mode |
+  mode 0.5 f> j state.first f>= and j state.limit f< and
+  [ j state.first f- | p |
+    p 0.0078125 f* floor 128.0 f* | base |
+    state.limit state.first f- | size |
+    p 0.00390625 f* floor 256.0 f* | pair |
+    pair 256.0 f+ size f<=
+      p  p pair f- 128.0 f< 128.0 -128.0 select f+  p select | swapped |
+    p base f- | offset |
+    mode 1.5 f<  size 1.0 f- p f-
+    mode 2.5 f<  base 128.0 f+ size fmin 1.0 f- offset f-
+    mode 3.5 f<  swapped  offset select select select state.first f+ ]
+  [ j ] ifte
+;
+
 ( state buf -- y : the stored sample under the read position, 8-bit,
   held, its step polyBLEPed at its true time. )
 dsp: cmi-clock | state:CmiState buf -- y |
   state.ph state.start f-  state.kr f* | sp |
   sp floor | j |
-  buf  j state.kr f/ state.start f+  smp-hermite
+  buf  state j cmi-address state.kr f/ state.start f+  smp-hermite
     128.0 f* 0.5 f+ floor -128.0 127.0 fclamp 0.0078125 f* | q |
   j state.i-prev f= not | ev |
   j -> state.i-prev

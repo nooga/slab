@@ -219,6 +219,10 @@ dsp: dx-op-on | o:DxOpS p:DxOpP note vel srm isr oks -- |
   p.mode 0.5 f>  lfx lfr select exp2 isr f* -> o.binc
   p.mode -> o.fixed
   p.ams 0.5 f< 0.0  p.ams 1.5 f< 0.25881969928741455  p.ams 2.5 f< 0.42744630575180054 1.0  select select select -> o.ams
+  ( On a fresh voice gout is zero, but zero chip attenuation is full
+    scale. Start its first ramp at envelope level 0 [15 - 0 octaves].
+    A running voice keeps its previous target on retrigger. )
+  o.gout 0.0 f=  15.0 o.aout select -> o.aout
   ( the envelope starts from silence at stage 0 [Env::init] )
   0.0 -> o.lvl
   0.0 -> o.ix

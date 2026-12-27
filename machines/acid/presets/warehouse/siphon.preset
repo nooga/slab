@@ -1,0 +1,1 @@
+{"slab": "preset", "schema": 1, "machine": "acid", "note": "Long falling saw. Leave a bar open after the first hit.", "params": {"wave": 0, "cutoff": 114, "resonance": 0.93, "env-mod": 0.92, "decay": 1.28, "accent": 0.78, "slide": 0.109, "drive": 0.86, "level": 0.34, "tune": 0, "mode": 2}}

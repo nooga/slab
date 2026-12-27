@@ -14,10 +14,9 @@ const Rect = core.Rect;
 const Arp = arp_mod.Arp;
 
 pub const TITLE_H: i32 = 20;
-pub const W: i32 = 332;
-const PAD: i32 = 6;
+pub const W: i32 = 352;
+const PAD: i32 = 4;
 const LEGEND_H: i32 = 10;
-const KNOB: ctl.Size = .s;
 
 pub const Out = struct {
     /// The × was clicked.
@@ -56,8 +55,8 @@ pub fn draw(ui: *Ui, card: Rect, a: *Arp) Out {
 
     // Row 1: what and when.
     var row = rest.cutTop(LEGEND_H + ctl.displayHeight(false));
-    out.changed = selectCell(ui, &row, 78, "MODE", "mode", &a.mode, &arp_mod.MODE_LABELS, 0) or out.changed;
-    out.changed = selectCell(ui, &row, 58, "RATE", "rate", &a.rate, &arp_mod.RATE_LABELS, 0) or out.changed;
+    out.changed = selectCell(ui, &row, 92, "ORDER", "mode", &a.mode, &arp_mod.MODE_LABELS, 0) or out.changed;
+    out.changed = selectCell(ui, &row, 60, "RATE", "rate", &a.rate, &arp_mod.RATE_LABELS, 0) or out.changed;
     {
         const labels = [_][]const u8{ "1", "2", "3", "4" };
         const oct = a.octaves.load(.monotonic);
@@ -70,10 +69,10 @@ pub fn draw(ui: *Ui, card: Rect, a: *Arp) Out {
         }
         _ = row.cutLeft(PAD);
     }
-    out.changed = selectCell(ui, &row, 66, "VELOCITY", "vel", &a.vel_mode, &arp_mod.VEL_LABELS, 0) or out.changed;
+    out.changed = selectCell(ui, &row, 72, "VELOCITY", "vel", &a.vel_mode, &arp_mod.VEL_LABELS, 0) or out.changed;
     {
         var latch = a.latch.load(.monotonic) != 0;
-        const lr = selectRect(row.cutLeft(54));
+        const lr = selectRect(row.cutLeft(56));
         if (ctl.button(ui, lr, "latch", &latch, .{ .kind = .latch, .label = "LATCH", .led = style.accent })) {
             a.latch.store(@intFromBool(latch), .monotonic);
             out.changed = true;
@@ -81,16 +80,19 @@ pub fn draw(ui: *Ui, card: Rect, a: *Arp) Out {
         menu.tip(ui, lr, "Hold the notes after the keys are up; the next keys replace them");
     }
 
-    // Row 2: feel.
-    _ = rest.cutTop(2);
-    const cell = ctl.knobCell(KNOB, true);
+    // Keep length and all pads accessible down to the bay minimum.
+    const short = rest.h < 140;
+    const knob: ctl.Size = if (short) .s else .m;
+    const gap: i32 = if (short) 4 else 8;
+    _ = rest.cutTop(gap);
+    const cell = ctl.knobCell(knob, !short);
     var knobs = rest.cutTop(cell[1]);
-    const cw = cell[0] + 12;
+    const cw = @divFloor(knobs.w, 5);
     var buf: [16]u8 = undefined;
     {
         var v = Arp.getF(&a.gate_bits);
         const s = std.fmt.bufPrint(&buf, "{d:.0}%", .{v * 100}) catch "";
-        if (ctl.knob(ui, knobs.cutLeft(cw), "gate", &v, .{ .size = KNOB, .label = "GATE", .readout = s, .default = 0.6 })) {
+        if (ctl.knob(ui, knobs.cutLeft(cw), "gate", &v, .{ .size = knob, .show_readout = !short, .label = "GATE", .readout = s, .default = 0.6 })) {
             Arp.setF(&a.gate_bits, v);
             out.changed = true;
         }
@@ -98,7 +100,7 @@ pub fn draw(ui: *Ui, card: Rect, a: *Arp) Out {
     {
         var v = Arp.getF(&a.swing_bits) / 0.75;
         const s = std.fmt.bufPrint(&buf, "{d:.0}%", .{v * 75}) catch "";
-        if (ctl.knob(ui, knobs.cutLeft(cw), "swing", &v, .{ .size = KNOB, .label = "SWING", .readout = s, .default = 0 })) {
+        if (ctl.knob(ui, knobs.cutLeft(cw), "swing", &v, .{ .size = knob, .show_readout = !short, .label = "SWING", .readout = s, .default = 0 })) {
             Arp.setF(&a.swing_bits, v * 0.75);
             out.changed = true;
         }
@@ -106,7 +108,7 @@ pub fn draw(ui: *Ui, card: Rect, a: *Arp) Out {
     {
         var v = Arp.getF(&a.accent_bits);
         const s = std.fmt.bufPrint(&buf, "{d:.0}%", .{v * 100}) catch "";
-        if (ctl.knob(ui, knobs.cutLeft(cw), "accent", &v, .{ .size = KNOB, .label = "ACCENT", .readout = s, .default = 0.5 })) {
+        if (ctl.knob(ui, knobs.cutLeft(cw), "accent", &v, .{ .size = knob, .show_readout = !short, .label = "ACCENT", .readout = s, .default = 0.5 })) {
             Arp.setF(&a.accent_bits, v);
             out.changed = true;
         }
@@ -114,53 +116,110 @@ pub fn draw(ui: *Ui, card: Rect, a: *Arp) Out {
     {
         var v = Arp.getF(&a.human_bits);
         const s = std.fmt.bufPrint(&buf, "{d:.0}%", .{v * 100}) catch "";
-        if (ctl.knob(ui, knobs.cutLeft(cw), "human", &v, .{ .size = KNOB, .label = "HUMAN", .readout = s, .default = 0 })) {
+        if (ctl.knob(ui, knobs.cutLeft(cw), "human", &v, .{ .size = knob, .show_readout = !short, .label = "HUMAN", .readout = s, .default = 0 })) {
             Arp.setF(&a.human_bits, v);
             out.changed = true;
         }
     }
     {
-        const fixed = a.vel_mode.load(.monotonic) == @intFromEnum(arp_mod.VelMode.fixed);
-        var v = @as(f32, @floatFromInt(a.vel_fixed.load(.monotonic) - 1)) / 126.0;
+        const fixed = a.vel_mode.load(.monotonic) == @backingInt(arp_mod.VelMode.fixed);
+        var v = @as(f32, @floatFromInt(a.vel_fixed.load(.monotonic) -| 1)) / 126.0;
         const s = std.fmt.bufPrint(&buf, "{d}", .{a.vel_fixed.load(.monotonic)}) catch "";
-        if (ctl.knob(ui, knobs.cutLeft(cw), "fixed", &v, .{ .size = KNOB, .label = "VEL", .readout = s, .default = 99.0 / 126.0, .disabled = !fixed })) {
+        if (ctl.knob(ui, knobs.cutLeft(cw), "fixed", &v, .{ .size = knob, .show_readout = !short, .label = "VEL", .readout = s, .default = 99.0 / 126.0, .disabled = !fixed })) {
             a.vel_fixed.store(@intFromFloat(@round(v * 126) + 1), .monotonic);
             out.changed = true;
         }
     }
 
-    // Row 3: the pattern. Click a step to cycle rest, note, accent, tie.
-    _ = rest.cutTop(2);
-    var pat = rest.cutTop(18);
-    const len = std.math.clamp(a.steps.load(.monotonic), 1, arp_mod.MAX_STEPS);
-    {
-        var v: u8 = @intCast(len - 1);
-        var labels: [arp_mod.MAX_STEPS][]const u8 = undefined;
-        for (0..arp_mod.MAX_STEPS) |i| labels[i] = LEN_LABELS[i];
-        const lr = pat.cutLeft(40);
-        if (ctl.displaySelectEx(ui, lr, "len", &v, &labels, "STEPS", .{})) {
-            a.steps.store(@as(u32, v) + 1, .monotonic);
-            out.changed = true;
+    const live = if (on) a.display.load(.monotonic) else 0;
+    const cursor = live >> 56;
+    const small = &ui.fonts.legend;
+    if (rest.h >= 152) {
+        _ = rest.cutTop(8);
+        const mode: arp_mod.Mode = @fromBackingInt(@intCast(@min(a.mode.load(.monotonic), arp_mod.MODE_LABELS.len - 1)));
+        var screen = ui.well(rest.cutTop(48), style.well).inset(4);
+
+        const top = screen.cutTop(16);
+        const hint = switch (mode) {
+            .up => "Lowest to highest",
+            .down => "Highest to lowest",
+            .up_down => "Up then down, skip repeated ends",
+            .down_up => "Down then up, skip repeated ends",
+            .converge => "Outside notes toward the centre",
+            .diverge => "Centre notes toward the outside",
+            .random => "Pick a random note on each hit",
+            .played => "Follow the order you play",
+            .chord => "All held notes together, one octave",
+        };
+        ui.textIn(small, top, hint, style.text, .left, false);
+        if (cursor == 0) {
+            ui.textIn(small, screen, if (on) "Play notes to see the sequence" else "BYPASS   Notes pass through", style.vfd, .left, false);
+        } else {
+            const pitches = [_]([]const u8){ "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+            ui.textIn(small, screen.cutLeft(40), "OUT >", style.text_dim, .left, false);
+            const width = @divFloor(screen.w, 7);
+            for (0..7) |i| {
+                const v: u8 = @truncate(live >> @intCast((6 - i) * 8));
+                const name = switch (v) {
+                    0 => "",
+                    Arp.rest_mark => "-",
+                    Arp.tie_mark => "~",
+                    Arp.chord_mark => "CHD",
+                    else => std.fmt.bufPrint(&buf, "{s}{d}", .{ pitches[(v - 1) % 12], @as(i32, (v - 1) / 12) - 1 }) catch "",
+                };
+                ui.textIn(&ui.fonts.body, screen.cutLeft(width), name, if (i == 6) style.vfd_hi else style.vfd, .center, false);
+            }
         }
-        menu.tip(ui, lr, "Pattern length in steps");
-        _ = pat.cutLeft(PAD);
     }
-    const step_w = @divFloor(pat.w, arp_mod.MAX_STEPS);
+    _ = rest.cutTop(gap);
+    const compact = rest.h < 72;
+    var header = if (compact) rest.cutTop(24) else rest.cutTop(20);
+    const len = std.math.clamp(a.steps.load(.monotonic), 1, arp_mod.MAX_STEPS);
+    if (!compact) ui.textIn(small, header.cutLeft(40), "STEPS", style.text_dim, .left, false);
+    var vlen: u8 = @intCast(len - 1);
+    const lr = header.cutLeft(44);
+    if (ctl.displaySelectEx(ui, lr, "len", &vlen, &LEN_LABELS, "STEPS", .{})) {
+        a.steps.store(@as(u32, vlen) + 1, .monotonic);
+        out.changed = true;
+    }
+    menu.tip(ui, lr, "Pattern length in steps");
+    if (!compact) ui.textIn(small, header, "Click a pad to change the step", style.text_dim, .right, false);
+    if (!compact) _ = rest.cutTop(4);
+    var pads = if (compact) header else rest.cutTop(48);
+    const step_w = @divFloor(pads.w - 12, 16);
     for (0..arp_mod.MAX_STEPS) |i| {
-        const r = pat.cutLeft(step_w);
-        const c = a.cell(i);
-        var lit = c != .rest;
+        if (i > 0 and i % 4 == 0) _ = pads.cutLeft(4);
+        var r = pads.cutLeft(step_w);
         const inside = i < len;
-        if (ctl.button(ui, r, i, &lit, .{
-            .kind = .latch,
-            .label = arp_mod.CELL_LABELS[@intFromEnum(c)],
-            .lit = if (c == .accent) style.accent else null,
-            .disabled = !inside,
-            .flush = true,
-        })) {
-            a.setCell(i, @enumFromInt(@intFromEnum(c) +% 1));
+        const c = a.cell(i);
+        const active = cursor == i + 1 and inside;
+        if (!compact) {
+            const number = r.cutTop(16);
+            ui.textIn(small, number, LEN_LABELS[i], if (active) style.accent else if (inside) style.text else style.text_mute, .center, false);
+        }
+        if (active) ui.rect(Rect.xywh(r.x + 1, r.y, r.w - 2, 3), style.accent);
+        _ = r.cutTop(4);
+        if (ctl.button(ui, r, i, null, .{ .disabled = !inside, .flush = true }) and inside) {
+            a.setCell(i, @fromBackingInt(@intCast(@backingInt(c) +% 1)));
             out.changed = true;
         }
+        if (inside) {
+            stepIcon(ui, r, c);
+            menu.tip(ui, r, switch (c) {
+                .rest => "Rest - skip this step",
+                .note => "Note - play the next pitch",
+                .accent => "Accent - boost velocity with ACCENT",
+                .tie => "Tie - extend a note still sounding",
+            });
+        }
+    }
+    if (compact or rest.h < 24) return out;
+    _ = rest.cutTop(4);
+    var key = rest.cutTop(20);
+    for (arp_mod.CELL_LABELS, 0..) |label, i| {
+        var entry = key.cutLeft(@divFloor(key.w, @as(i32, @intCast(4 - i))));
+        stepIcon(ui, entry.cutLeft(20), @fromBackingInt(@intCast(i)));
+        ui.textIn(small, entry, label, style.text, .left, false);
     }
     return out;
 }
@@ -189,4 +248,21 @@ fn selectCell(ui: *Ui, row: *Rect, w: i32, label: []const u8, key: []const u8, v
         return true;
     }
     return false;
+}
+
+fn stepIcon(ui: *Ui, r: Rect, c: arp_mod.Cell) void {
+    const x = r.x + @divFloor(r.w, 2);
+    const y = r.y + @divFloor(r.h, 2);
+    switch (c) {
+        .rest => ui.rect(Rect.xywh(x - 3, y, 6, 1), style.text_mute),
+        .note => ui.rect(Rect.xywh(x - 4, y - 4, 8, 8), style.text),
+        .accent => {
+            ui.rect(Rect.xywh(x - 4, y - 2, 8, 8), style.accent);
+            ui.rect(Rect.xywh(x - 4, y - 6, 8, 2), style.accent);
+        },
+        .tie => {
+            ui.rect(Rect.xywh(x - 6, y - 1, 12, 2), style.mod);
+            ui.rect(Rect.xywh(x + 4, y - 4, 2, 8), style.mod);
+        },
+    }
 }

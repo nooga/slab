@@ -13,13 +13,13 @@ include "../lib/manifest.fy"
   "Octaver" effect-block machine*
   "k-octaver-tick" render!  "octaver-block-prepare" block-prepare!
   OctState.size state-size!  OctParams.size params-size!
-  560.0 panel-w!
+  420.0 panel-w!
 
   "TRACK" "TRACK" "oct-track" OctParams.track-hz 150.0 2000.0 600.0 curve-exp knob
   "TRACK" "GLITCH" "oct-glitch" OctParams.glitch 0.0 1.0 0.0 curve-lin knob
   "TRACK" "THRESH" "oct-thresh" OctParams.thresh-db -70.0 -20.0 -50.0 curve-lin knob
   "TRACK" "MODE" "oct-mode" OctParams.mode 1.0 switch
-    "SQUARE" 0.0 opt "FLIP" 1.0 opt as-radio
+    "SQUARE" 0.0 opt "FLIP" 1.0 opt as-vradio
   "SUB" "OCT 1" "oct-oct1" OctParams.oct1 0.0 1.0 0.8 curve-pow knob
   "SUB" "CUT 1" "oct-cut1" OctParams.cut1 60.0 3000.0 700.0 curve-exp knob
   "SUB" "RES 1" "oct-res1" OctParams.res1 0.0 1.0 0.2 curve-lin knob

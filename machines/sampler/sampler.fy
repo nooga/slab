@@ -31,7 +31,7 @@ include "../lib/manifest.fy"
   8 voices!
   SamplerState.size  state-size!
   SamplerParams.size params-size!
-  760.0 panel-w!
+  912.0 panel-w!
 
   "smp" SamplerParams.pool SamplerParams.zones SamplerParams.zone-count SamplerParams.edits "assets/default.wav" keymap
 
@@ -93,10 +93,14 @@ include "../lib/manifest.fy"
   "AMP" "VEL" "smp-vel" SamplerParams.vel-amt 0.0 1.0 1.0 curve-lin knob
   "AMP" "LEVEL" "smp-level" SamplerParams.level 0.0 1.0 0.7 curve-pow knob as-fader
 
+  "PITCH" "STOP" "smp-stop" SamplerParams.stop 0.0 1.0 1.0 curve-lin knob
+  "PITCH" "SLICES" "smp-slices" SamplerParams.slices 1.0 32.0 1.0 int-step
+  "LOOP" "XFADE" "smp-xfade" SamplerParams.crossfade 0.0 0.25 0.0 curve-pow knob
   "WAVE" "smp" waveform-display
+  SamplerState.ph SamplerState.end sample-heads
   "ZONES" "smp" zone-display
-  "PITCH" 3 strip
-  "LOOP" 3 strip
+  "PITCH" 5 strip
+  "LOOP" 4 strip
   "ENGINE" 4 strip
   "ENV" 4 strip
   "AMP" 2 strip
@@ -107,8 +111,8 @@ include "../lib/manifest.fy"
     2.0 cell  "WAVE" 1.0 item
     1.0 cell  "ZONES" 1.0 item
   0.0 row
-    3.0 cell  "PITCH" 1.0 item
-    3.0 cell  "LOOP" 1.0 item
+    5.0 cell  "PITCH" 1.0 item
+    4.0 cell  "LOOP" 1.0 item
     5.0 cell  "ENGINE" 1.0 item
     4.0 cell  "ENV" 1.0 item
     2.0 cell  "AMP" 1.0 item
