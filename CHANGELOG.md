@@ -6,25 +6,14 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
-- GitHub Actions builds experimental ReleaseFast desktop packages for
-  Linux ARM64, Linux x86-64 and Windows x86-64 with two demo songs.
+## 0.0.27 — 2026-12-27
 
-- The experimental Windows x86-64 desktop adds native file dialogs and
-  a silent mode for opening projects in a VM without an audio device.
-
-- Experimental Windows x86-64 builds can run fy DSP kernels, bench
-  complete machines and render saved songs to WAV on one thread.
-
-- The x86-64 Linux desktop can now run the X11 interface and play live
-  stereo audio in a Rosetta-enabled Lima guest on Apple Silicon.
-
-- Experimental x86-64 Linux support adds native fy code generation for
-  headless machine benchmarks and saved-song rendering. Requires SSE4.1,
-  AVX and FMA3.
-
-- ARM64 Linux can now render saved songs, bench complete machines and run
-  the DSP kernel probe headlessly. An experimental X11 build adds the
-  desktop interface and live audio playback on ARM64 Linux.
+- Try the experimental Linux ARM64, Linux x86-64 and Windows x86-64
+  desktops. Each archive includes the factory sounds and two demo songs.
+  Open a project, try live playback or render a WAV from the command line.
+  Both x86-64 builds require SSE4.1, AVX and FMA3.
+- On Windows, use native file dialogs and set `SLAB_NULL_AUDIO=1` for
+  silent editing on machines without a sound device.
 
 - Play four velocity layers of recorded snare taps with Night Brushes
   in Session Kit. Each layer cycles through three takes.
