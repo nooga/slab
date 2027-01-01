@@ -277,8 +277,9 @@ critical path, the costliest chain from a source through its buses to
 the master, plus the master chain, which runs after the sums.
 
 **Threads.** `--threads N` sets the total, the audio thread included;
-the default is one per performance core. Workers sleep on a Mach
-semaphore between blocks, are woken at a block's start (at most one per
+the default is one per performance core on macOS and up to four logical
+CPUs on Linux and Windows. Workers sleep on a native counting semaphore
+between blocks, are woken at a block's start (at most one per
 node beyond the first), and help render. A worker returns to sleep when
 it has no ready node. The rendering thread renders available work itself;
 when unfinished nodes are already claimed it waits for completion signals,
@@ -287,7 +288,15 @@ A worker that wakes late can only enter an open block. No idle loop spins.
 This is still synchronous parallel rendering: a descheduled worker that has
 claimed a node can delay the block.
 
-**Real-time workers.** Each worker takes Mach's time-constraint policy
+**Live workers.** Use `--threads 1` to disable the pool or `--no-rt-workers`
+to keep helpers for offline work only. Windows workers register with MMCSS
+as Pro Audio. If any registration fails, playback stays serial. Linux workers
+inherit normal process scheduling and need no extra privileges. On both
+platforms, if helper waits exceed a quarter of the device period and parallel
+rendering uses at least three quarters of it twice in a row, the next 32
+graph blocks run serially before retrying. The device stays open.
+
+On macOS each worker takes Mach's time-constraint policy
 (period one block, up to half of it computing) and joins the output
 device's I/O workgroup (`kAudioDevicePropertyIOThreadOSWorkgroup`), so
 it is scheduled like CoreAudio's own I/O thread. When the device is

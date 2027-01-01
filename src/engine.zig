@@ -850,6 +850,9 @@ pub const Engine = struct {
     // this path never takes the control/compiler lock. Parallel rendering
     // still joins admitted realtime workers before reusing their block data.
     fn render(self: *Engine, out: [*]f32, frames: u32) void {
+        if (@import("builtin").os.tag != .macos) {
+            if (self.pool) |p| p.setPeriod(audio.blockPeriodNs(frames));
+        }
         self.live_callback = true;
         defer self.live_callback = false;
         self.transport.adoptLoop();
@@ -1448,9 +1451,7 @@ pub const Engine = struct {
         }
         self.nodes_done.store(0, .release);
         var scratch: Scratch = undefined;
-        // The worker pool uses Mach semaphores. Linux runs this graph serially.
-        const workers_supported = @import("builtin").os.tag == .macos;
-        const helped = if (!workers_supported) false else if (self.pool) |p| p.begin(order.len, self.live_callback) else false;
+        const helped = if (self.pool) |p| p.begin(order.len, self.live_callback) else false;
         while (true) {
             const done = self.nodes_done.load(.seq_cst);
             if (done >= order.len) break;
@@ -1463,7 +1464,7 @@ pub const Engine = struct {
                     @memset(out[0 .. @as(usize, frames) * audio.CHANNELS], 0);
                     return;
                 }
-                if (workers_supported) self.pool.?.waitForChange(&self.nodes_done, done);
+                self.pool.?.waitForChange(&self.nodes_done, done);
             }
         }
         if (helped) self.pool.?.end();

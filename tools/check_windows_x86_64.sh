@@ -30,6 +30,8 @@ render() (
     run bench verb2 delay2 comp2 --case=burst --no-sheets --out="$dir"
     for song in organ_demo rhodes_demo; do
         run slab "songs/$song.slab" --render "$dir/$song.wav" --threads 1 --bits 32f
+        run slab "songs/$song.slab" --render "$dir/$song-parallel.wav" --threads 4 --bits 32f
+        cmp "$dir/$song.wav" "$dir/$song-parallel.wav"
     done
 )
 render mac
