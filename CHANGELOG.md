@@ -6,6 +6,9 @@ GitHub are its section here (`tools/release.sh` copies them), so add to
 
 ## Unreleased
 
+- Windows and Linux now share independent tracks across up to four render
+  threads by default during playback and export. Use `--threads 1` for serial rendering.
+
 ## 0.0.27 — 2026-12-27
 
 - Try the experimental Linux ARM64, Linux x86-64 and Windows x86-64

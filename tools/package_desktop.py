@@ -2,6 +2,7 @@
 """Package a ReleaseFast desktop and test the extracted app outside the checkout."""
 import argparse
 import array
+import filecmp
 import hashlib
 import math
 from pathlib import Path
@@ -66,9 +67,13 @@ def package(target, wine):
         cwd = extracted / name
         cmd = ["wine", exe] if wine else [str(cwd / exe)]
         for song, seconds in [("organ_demo", 76.0), ("rhodes_demo", 71.6)]:
-            subprocess.run([*cmd, f"songs/{song}.slab", "--render", f"{song}.wav",
-                            "--threads", "1", "--bits", "32f"], cwd=cwd, check=True, timeout=600)
-            check_mix(cwd / f"{song}.wav", seconds)
+            for threads in (1, 4):
+                output = f"{song}-{threads}.wav"
+                subprocess.run([*cmd, f"songs/{song}.slab", "--render", output,
+                                "--threads", str(threads), "--bits", "32f"], cwd=cwd, check=True, timeout=600)
+                check_mix(cwd / output, seconds)
+            if not filecmp.cmp(cwd / f"{song}-1.wav", cwd / f"{song}-4.wav", shallow=False):
+                raise ValueError(f"{song}: parallel output differs from serial output")
     with archive.open("rb") as f:
         digest = hashlib.file_digest(f, "sha256").hexdigest()
     Path(str(archive) + ".sha256").write_text(f"{digest}  {archive.name}\n", encoding="ascii")

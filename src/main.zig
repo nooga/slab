@@ -794,10 +794,8 @@ fn applyPresetTo(t: *track_mod.Track, preset_idx: u16) void {
 /// renders dual-mono effects in two scalar passes (docs/05 §Lane mode).
 /// `--no-branches` computes both arms of every dsp `ifte` (docs/05
 /// §Branching). `--threads N` renders tracks on N threads, 1 on the audio
-/// thread alone (docs/07 §Parallel rendering; default: the performance
-/// cores). The render workers get real-time scheduling and join the
-/// device's I/O workgroup (render_pool.zig); `--no-rt-workers` leaves them
-/// at user-interactive QoS. `--no-machine-cache` compiles every machine
+/// thread alone (docs/07 §Parallel rendering). `--no-rt-workers` reserves
+/// the helpers for offline work. `--no-machine-cache` compiles every machine
 /// instance in a host of its own; `--flush-each` flushes fy's instruction
 /// cache per linked word instead of once per file (docs/25 §Load time).
 const Cli = struct {
@@ -984,7 +982,6 @@ pub fn main(init: std.process.Init) !void {
 
     if (!mac) {
         if (!desktop and (cli.gallery or cli.describe != null)) return error.HeadlessOnly;
-        if ((cli.threads orelse 1) != 1) return error.SingleThreadOnly;
     }
     if (desktop) {
         if (cli.gallery) return ui_gallery.run(alloc);
@@ -1114,8 +1111,8 @@ pub fn main(init: std.process.Init) !void {
     engine.click.setGain(storage.click_gain);
     try engine.initPdc(alloc);
     defer engine.deinitPdc(alloc);
-    if (mac) try engine.initPool(alloc, cli.workers(), if (cli.rt_workers) .{ .period_ns = audio_mod.blockPeriodNs(storage.buffer_frames) } else null);
-    defer if (mac) engine.deinitPool(alloc);
+    try engine.initPool(alloc, cli.workers(), if (cli.rt_workers) .{ .period_ns = audio_mod.blockPeriodNs(storage.buffer_frames) } else null);
+    defer engine.deinitPool(alloc);
 
     // The browser's preview data: declared before the device so it is
     // freed after the audio thread stops.
@@ -6725,10 +6722,8 @@ fn renderHeadless(alloc: std.mem.Allocator, project: []const u8, cli: Cli) !void
     };
     try engine.initPdc(alloc);
     defer engine.deinitPdc(alloc);
-    if (@import("builtin").os.tag == .macos) {
-        try engine.initPool(alloc, cli.workers(), null);
-    }
-    defer if (@import("builtin").os.tag == .macos) engine.deinitPool(alloc);
+    try engine.initPool(alloc, cli.workers(), null);
+    defer engine.deinitPool(alloc);
     engine.publishRouting();
     var last_beat: f64 = 0;
     for (tracks) |*t| for (t.clips.items) |*clip| if (!clip.muted) {

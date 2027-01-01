@@ -13,6 +13,8 @@ render() (
     "$dir/bench" verb2 delay2 comp2 --case=burst --no-sheets --out="$dir" >&2
     for song in organ_demo rhodes_demo; do
         "$dir/slab" "songs/$song.slab" --render "$dir/$song.wav" --threads 1 --bits 32f >&2
+        "$dir/slab" "songs/$song.slab" --render "$dir/$song-parallel.wav" --threads 4 --bits 32f >&2
+        cmp "$dir/$song.wav" "$dir/$song-parallel.wav"
     done
     cd "$dir"
     set -- ms20/held.wav rhodes/chord.wav organ/chord.wav juno2/chord.wav \

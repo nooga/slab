@@ -125,7 +125,8 @@ library into a temporary directory, then invokes Zig on the Mac. Use
 
 ### Current limits
 
-Rendering is serial. Low-latency scheduling, microphone recording and
+Playback and export use [parallel rendering](07-transport.md#parallel-rendering).
+Low-latency scheduling, microphone recording and
 device switching have not been verified. Linux estimates latency from
 the negotiated buffers. The Mac-only system menu, CoreMIDI input, CoreML
 extraction, pack importer and crash reporter are unavailable. Use the
@@ -151,7 +152,7 @@ zig-out/linux/bin/slab songs/organ_demo.slab --render /tmp/organ.wav --bits 32f
 
 The bench writes WAVs and text reports. PNG sheets require the Mac build.
 The exporter uses the normal project loader, routing graph and offline
-exporter with one render thread. WAV, AIFF and FLAC use the built-in
+exporter with configurable render threads. WAV, AIFF and FLAC use the built-in
 encoders. MP3, AAC and ALAC are unavailable. The headless build omits live
 device I/O. The static binary resolves
 the seven libSystem math symbols used by stock fy files against linked
@@ -298,7 +299,8 @@ slab-ui.exe songs/organ_demo.slab
 ```
 
 Omit the environment variable for normal miniaudio device discovery.
-The null backend is silent. The Windows build uses one render thread.
+The null backend is silent. Windows uses [parallel rendering](07-transport.md#parallel-rendering)
+with Pro Audio workers during playback. Use `--threads 1` for comparison.
 MIDI, pack import, sheet images, Core ML and MP3/AAC/ALAC export are
 unavailable. The default content folder is `%USERPROFILE%/Music/Slab`
 and settings live at `%APPDATA%/Slab/settings.json`.
@@ -332,8 +334,8 @@ and Linux x86-64 under Rosetta.
 | organ_demo.slab | 4 tracks, full 76.0 s mix |
 | rhodes_demo.slab | 5 tracks, full 71.6 s mix |
 
-Song comparisons use 48 kHz stereo float32 with one render thread and
-default tails. This checks offline output only. Deadline performance
+Song comparisons use 48 kHz stereo float32 and default tails. Compare
+one and four threads on each target, then compare serial output across targets. This checks offline output only. Deadline performance
 and device compatibility require separate testing.
 
 ## JIT constraints
